@@ -29,6 +29,22 @@ const FILE: &str = ".board/isolation.json";
 /// In the run's directory, until it ends
 pub const GIT_SETTINGS: &str = "gitconfig";
 pub const TEMPORARY: &str = "tmp";
+
+/// macOS's mktemp makes a file for which it is given no template in the user's temporary directory, whatever
+/// TMPDIR says, and a fenced run cannot write there; agent-fab's resolve.sh calls it so
+const MKTEMP: &str = r#"#!/bin/sh
+# by agent-fab-rs, for a fenced run: TMPDIR for a file or directory without a template
+skip=
+for arg; do
+  if [ -n "$skip" ]; then skip=; continue; fi
+  case $arg in
+    -p | -t) skip=1 ;;
+    -*) ;;
+    *) exec /usr/bin/mktemp "$@" ;;
+  esac
+done
+exec /usr/bin/mktemp -p "${TMPDIR:-/tmp}" "$@"
+"#;
 const EXAMPLE: &str = r#"e.g. { "network": ["api.anthropic.com"], "read": [], "write": [] }"#;
 
 #[derive(Debug, Default, Deserialize)]
@@ -139,7 +155,12 @@ impl Srt {
         // srt names /tmp/claude for temporary files, whether it is there or not
         command.extend(["/usr/bin/env".into(), format!("TMPDIR={}", text(&temporary))]);
         // within the fence, its relative entries are for the worktree, as without one
-        let path = std::env::var("PATH").unwrap_or_default();
+        let mut path = std::env::var("PATH").unwrap_or_default();
+        if cfg!(target_os = "macos") {
+            let bin = temporary.join(".bin");
+            write_program(&bin.join("mktemp"), MKTEMP)?;
+            path = format!("{}:{path}", text(&bin));
+        }
         if *path != *paths() {
             command.push(format!("PATH={path}"));
         }
@@ -177,6 +198,15 @@ fn write(file: &Path, text: &str) -> Result<(), String> {
     let mut options = OpenOptions::new();
     let file_for_you = options.write(true).create_new(true).mode(0o600).open(file);
     file_for_you.and_then(|mut file| file.write_all(text.as_bytes())).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// A program of the run, for you alone
+fn write_program(file: &Path, text: &str) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("{}: {e}", file.display());
+    std::fs::create_dir_all(file.parent().unwrap_or(file)).map_err(failed)?;
+    let mut options = OpenOptions::new();
+    let program = options.write(true).create_new(true).mode(0o700).open(file);
+    program.and_then(|mut program| program.write_all(text.as_bytes())).map_err(failed)
 }
 
 /// The user's git settings in one file: theirs may be a link or include others, all over the home directory

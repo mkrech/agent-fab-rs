@@ -197,6 +197,13 @@ impl Worktree {
         Ok(true)
     }
 
+    /// An annotated tag of HEAD; gives the commit
+    pub fn tag(&self, name: &str, message: &str) -> Result<String, String> {
+        let identity = ["-c", "user.name=agent-fab", "-c", "user.email=agent-fab@localhost"];
+        self.git(&[&identity[..], &["tag", "-a", name, "-m", message, "HEAD"]].concat())?;
+        Ok(self.git(&["rev-parse", "HEAD"])?.trim().into())
+    }
+
     /// Those of srt, which are no work of an agent
     fn placeholders(&self) -> Result<Vec<OsString>, String> {
         let tracked = self.git(&[&["ls-files", "-z", "--"], &PLACEHOLDERS[..]].concat())?;

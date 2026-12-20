@@ -9,16 +9,17 @@ mod pi;
 mod process;
 mod routing;
 mod steps;
+mod workflow;
 mod worktree;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use runtime::engine::RunError;
-use runtime::frontend::{CompileInputs, MapFiles};
+use runtime::frontend::CompileInputs;
 use runtime::ir::{CancelScopeId, Graph, RunStatus, TimeoutPolicy};
 use runtime::{RunOptions, Runtime};
 use serde::Serialize;
@@ -34,25 +35,20 @@ use journal::{About, Journal};
 use login::Login;
 use process::Place;
 use steps::{AgentStep, CommandStep, Run, StageStep, State};
+use workflow::{Extras, Files, Workflow};
 use worktree::{Worktree, current_branch, git};
 
 /// How often a login that pi renewed is taken over
 const SYNC: Duration = Duration::from_secs(5);
 
-pub const WORKFLOWS: [&str; 1] = ["implement-ticket"];
-
-/// The files of the workflows, by their names there
-fn file(name: &str) -> Option<&'static str> {
-    Some(match name {
-        "implement-ticket.dot" => include_str!("../../workflows/implement-ticket.dot"),
-        "prompts/ticket/implement.md" => include_str!("../../workflows/prompts/ticket/implement.md"),
-        "scripts/check.sh" => include_str!("../../workflows/scripts/check.sh"),
-        "scripts/ticket/resolve.sh" => include_str!("../../workflows/scripts/ticket/resolve.sh"),
-        _ => return None,
-    })
-}
-
-pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json: bool) -> Result<Outcome, String> {
+/// workflow: the one to run instead of the ticket's
+pub fn run(
+    repo: &Repo,
+    workflow: Option<&str>,
+    ticket: &str,
+    isolation: Isolation,
+    json: bool,
+) -> Result<Outcome, String> {
     if started_by_fab() {
         return Err(NOT_FOR_RUNS.into());
     }
@@ -62,15 +58,18 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         return Err(format!("run knows only pi so far, not {agent} (from {from}); --agent pi runs it with pi"));
     }
     let ticket = backlog::startable(top, ticket)?;
-    if let Some(named) = ticket.workflow.as_ref().filter(|named| *named != workflow) {
-        note(&format!("Note: The ticket names the workflow {named}; this runs {workflow}"));
+    let workflow = workflow::find(top, workflow.or(ticket.workflow.as_deref()).unwrap_or(workflow::DEFAULT))?;
+    if let Some(named) =
+        ticket.workflow.as_ref().filter(|named| workflow::find(top, named).ok() != Some(workflow.clone()))
+    {
+        note(&format!("Note: The ticket names the workflow {named}; this runs {}", workflow.name));
     }
     let srt = match isolation {
         Isolation::Local => None,
         Isolation::Srt => Some(Srt::find(top)?),
     };
     let base = current_branch(top)?;
-    let graph = graph(workflow, &ticket.path)?;
+    let (graph, extras) = graph(&workflow, &ticket.path)?;
 
     let name = top.file_name().unwrap_or_default().to_string_lossy();
     let parent = worktrees(repo)?;
@@ -132,7 +131,9 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         pi,
         sessions,
         ways: ways(&graph),
-        file,
+        source: workflow.source.clone(),
+        extras,
+        started: std::time::Instant::now(),
         state: Default::default(),
         stop: Default::default(),
     };
@@ -140,12 +141,14 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
     let _ = std::fs::remove_dir_all(dir.join(TEMPORARY));
     let Ended { status, error, journal, uncommitted } = ended?;
+    // what to merge: the last version, where the run has them
+    let target = journal.versions.last().map_or(&branch, |version| &version.tag).clone();
 
     let code = if status == "succeeded" { exit::OK } else { exit::FAILED };
     let result = Finished {
         version: JSON_FORMAT,
         id: &id,
-        workflow,
+        workflow: &workflow.name,
         ticket: &ticket.path,
         title: &title,
         status,
@@ -169,9 +172,9 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         .map(|why| format!("\n  NOT all of it is committed ({why}): see {worktree_path}"))
         .unwrap_or_default();
     let out = format!(
-        "run {id} {title}: {status}{error}{uncommitted}\n  its changes   git diff {}\n  to take them  git merge --no-ff {branch}\n  \
+        "run {id} {title}: {status}{error}{uncommitted}\n  its changes   git diff {}\n  to take them  git merge --no-ff {target}\n  \
          to clean up   git worktree remove --force {} && git branch -D {branch}\n  what was said {}",
-        word(&format!("{base}...{branch}")),
+        word(&format!("{base}...{target}")),
         word(&worktree_path),
         file.display()
     );
@@ -326,22 +329,21 @@ fn engine() -> Runtime {
     Runtime::standard().frontend(frontend_attractor::Attractor::new()).step(StageStep).step(CommandStep).step(AgentStep)
 }
 
-/// A workflow as Petri runs it
-fn graph(workflow: &str, ticket: &str) -> Result<Graph, String> {
-    let name = format!("{workflow}.dot");
-    let text = file(&name).ok_or_else(|| format!("There is no workflow {workflow}"))?;
-    let prompt = "prompts/ticket/implement.md";
-    // Petri drops a line break at the end of a template
-    let files: BTreeMap<_, _> = file(prompt).map(|text| (prompt.into(), format!("{text}\n"))).into_iter().collect();
+/// A workflow as Petri runs it, and what this program does beyond that
+fn graph(workflow: &Workflow, ticket: &str) -> Result<(Graph, Extras), String> {
+    let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
+    let (text, extras) = workflow::adapted(workflow).map_err(invalid)?;
     let inputs = CompileInputs::new().with_input("ticket", ticket);
-    let checked = engine().check_source(&name, text, &MapFiles(files), None, &inputs).map_err(|e| e.to_string())?;
+    let files = Files(&workflow.source);
+    let checked =
+        engine().check_source(&workflow.file, &text, &files, None, &inputs).map_err(|e| invalid(e.to_string()))?;
     let wrong: Vec<String> = checked.diagnostics.errors().map(ToString::to_string).collect();
-    let mut graph = checked.graph.filter(|_| wrong.is_empty()).ok_or_else(|| wrong.join("\n"))?;
+    let mut graph = checked.graph.filter(|_| wrong.is_empty()).ok_or_else(|| invalid(wrong.join("\n")))?;
     for node in &mut graph.body.nodes {
         // a stage that is out of time still has its commit to make
         node.budget.timeout_policy = TimeoutPolicy::HandlerManaged;
     }
-    Ok(graph)
+    Ok((graph, extras))
 }
 
 /// By node: the labels of the ways on, and the nodes they lead to, as the workflow has them
@@ -436,21 +438,23 @@ async fn follow(graph: Graph, run: Run, place: Place, mut login: Option<Login>, 
         Err(why) => Some(why),
         Ok(_) => run.worktree.is_merging().then(|| "a merge is not finished".into()),
     };
-    let State { journal, fatal, .. } = state;
+    let State { journal, fatal, dead_end, .. } = state;
     let (status, error) = match (fatal, report.status) {
         (Some(why), _) => ("failed", Some(why)),
         (None, RunStatus::Success) => ("succeeded", None),
         (None, RunStatus::Cancelled) => ("cancelled", None),
-        (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal))),
+        (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal, &run.extras, dead_end))),
     };
     Ok(Ended { status, error, journal, uncommitted })
 }
 
-fn why_failed(state: &runtime::engine::EngineState, journal: &Journal) -> String {
+/// As agent-fab says it. dead_end: no edge led on
+fn why_failed(state: &runtime::engine::EngineState, journal: &Journal, extras: &Extras, dead_end: bool) -> String {
     if let Some(RunError::BudgetExceeded { node, max_firings }) = state.errors().first() {
         let name = state.graph().node(*node).map(|n| n.name.to_string()).unwrap_or_default();
+        let of = if extras.limits.contains(&name) { "node" } else { "graph" };
         return format!(
-            "Node \"{name}\" visited {max_firings}× (graph limit {max_firings}); the run is stuck in a loop"
+            "Node \"{name}\" visited {max_firings}× ({of} limit {max_firings}); the run is stuck in a loop"
         );
     }
     if let Some(error) = state.errors().first() {
@@ -459,9 +463,10 @@ fn why_failed(state: &runtime::engine::EngineState, journal: &Journal) -> String
     match journal.stages.last() {
         Some(stage) if stage.status == "failed" => {
             let reason = stage.reason.as_ref().map(|r| format!(": {r}")).unwrap_or_default();
-            format!("\"{}\" failed{reason}", stage.node)
+            let why = if dead_end { " (no edge for failed)" } else { " (on_failure=exit)" };
+            format!("\"{}\" failed{reason}{why}", stage.node)
         }
-        Some(stage) => format!("No matching edge from \"{}\"", stage.node),
+        Some(stage) => format!("No matching edge from \"{}\" (no matching edge)", stage.node),
         None => "Petri could not start the run".into(),
     }
 }
@@ -515,15 +520,26 @@ mod tests {
 
     #[test]
     fn has_every_workflow_with_its_files() {
-        for workflow in WORKFLOWS {
-            let graph = graph(workflow, "a b.md").unwrap();
+        let none = Path::new("/nowhere");
+        for name in [
+            "implement-ticket",
+            "quick-ticket",
+            "thorough-ticket",
+            "research-ticket",
+            "audit-ticket",
+            "versions-ticket",
+        ] {
+            let workflow = workflow::find(none, name).unwrap();
+            let (graph, _) = graph(&workflow, "a b.md").unwrap();
             for node in &graph.nodes {
-                let script = node.step.config["script"].as_str().map(|s| s.trim_start_matches('@'));
-                assert!(script.is_none_or(|name| file(name).is_some()), "{script:?}");
+                let script = node.step.config["script"].as_str().and_then(|s| s.strip_prefix('@'));
+                let found = |name: &str| name == workflow::DEAD_END || workflow.source.read(name).is_some();
+                assert!(script.is_none_or(found), "{name}: {script:?}");
             }
-            let (labels, nodes) = &ways(&graph)["review"];
-            assert_eq!(*labels, ["Approve", "Changes"]);
-            assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);
         }
+        let (graph, _) = graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md").unwrap();
+        let (labels, nodes) = &ways(&graph)["review"];
+        assert_eq!(*labels, ["Approve", "Changes"]);
+        assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);
     }
 }

@@ -40,8 +40,32 @@ fn executable(file: &Path) {
     std::fs::set_permissions(file, all).unwrap();
 }
 
+/// The ticket of a run, which may name its workflow
+fn ticket_text(workflow: Option<&str>) -> String {
+    let workflow = workflow.map(|name| format!("**Workflow:** {name}\n")).unwrap_or_default();
+    format!("# 01: Add two numbers\n\n**Status:** ready-for-agent\n{workflow}\n- [ ] works\n")
+}
+
+/// The workflows of this program, as the repo's own
+fn copy_workflows(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_dir() {
+            copy_workflows(&entry.path(), &to.join(entry.file_name()));
+        } else {
+            std::fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+        }
+    }
+}
+
 impl Place {
     fn new(ticket: &str, check: &str, answers: &Value) -> Place {
+        Place::with(ticket, None, &json!({}), check, answers)
+    }
+
+    /// files: more of the repo, by path
+    fn with(ticket: &str, workflow: Option<&str>, files: &Value, check: &str, answers: &Value) -> Place {
         let dir = common::sockets();
         let root = dir.path().canonicalize().unwrap();
         let place = Place { dir, root };
@@ -49,8 +73,15 @@ impl Place {
         let fake = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fake-pi.mjs");
         place.write("pi/pi", &format!("#!/bin/sh\nexec '{}' '{fake}' \"$@\"\n", node()));
         executable(&place.root.join("pi/pi"));
-        place.write(&format!("app/{ticket}"), "# 01: Add two numbers\n\n**Status:** ready-for-agent\n\n- [ ] works\n");
+        place.write(&format!("app/{ticket}"), &ticket_text(workflow));
         place.write("app/.board/check.sh", check);
+        if workflow.is_some() {
+            let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("workflows");
+            copy_workflows(&ours, &place.root.join("app/.board/workflows"));
+        }
+        for (path, text) in files.as_object().unwrap() {
+            place.write(&format!("app/{path}"), text.as_str().unwrap());
+        }
         git(&place.repo(), &["init", "-q", "-b", "main"]);
         place.commit();
         place
@@ -72,7 +103,7 @@ impl Place {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let mut command = program(&self.dir, &["run", "implement-ticket"]);
+        let mut command = program(&self.dir, &["run"]);
         command.args(args).current_dir(self.repo()).env("HOME", &self.root);
         command.env("AGENT_FAB_PI", self.root.join("pi/pi"));
         command.env("FAKE_PI", self.root.join("pi")).env_remove("AGENT_FAB_WORKTREES").env_remove("AGENT_FAB_RUNS_DIR");
@@ -108,12 +139,13 @@ fn json_of(out: &Output) -> Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", said(out)))
 }
 
-/// Where the two are to differ: Petri reads JSON with other words for what is wrong with it, and the last node
-/// has no condition on its edge
+/// Where the two are to differ: Petri reads JSON with other words for what is wrong with it, and a version is
+/// another commit
 fn alike(text: &str) -> String {
     let why = regex::Regex::new(r"(no valid routing JSON) \((?:Expected|expected|Unexpected|EOF|key must)[^\n]*\)\.")
         .unwrap();
-    why.replace_all(text, "$1 (…).").replace(" (no edge for failed)", "")
+    let commit = regex::Regex::new(r"(\(latest v\d+), [0-9a-f]{7}\)").unwrap();
+    commit.replace_all(&why.replace_all(text, "$1 (…)."), "$1, <commit>)").into_owned()
 }
 
 #[test]
@@ -124,7 +156,9 @@ fn goes_the_way_agent_fab_goes() {
     for (run, ran) in runs.iter().zip(&ran) {
         let name = run["name"].as_str().unwrap();
         let ticket = run["ticket"].as_str().unwrap();
-        let place = Place::new(ticket, run["check"].as_str().unwrap(), &run["answers"]);
+        let (workflow, check) = (run["workflow"].as_str(), run["check"].as_str().unwrap());
+        let files = if run["files"].is_null() { json!({}) } else { run["files"].clone() };
+        let place = Place::with(ticket, workflow, &files, check, &run["answers"]);
         let out = output(&mut place.command(&[ticket, "--json"]));
         let got = json_of(&out);
         let (id, worktree) = (got["id"].as_str().unwrap(), got["worktree"].as_str().unwrap());
@@ -161,6 +195,11 @@ fn goes_the_way_agent_fab_goes() {
         files.retain(|line| !line.contains("\t.board/"));
         assert_eq!(json!(files), ran["files"], "{name}");
         assert_eq!(git(&place.repo(), &["status", "--porcelain"]), "", "{name}");
+        let tags =
+            git(&place.repo(), &["tag", "-l", &format!("run/{id}/*"), "--format=%(refname:short) %(contents:subject)"]);
+        assert_eq!(json!(lines(same(&tags))), ran["tags"], "{name}");
+        let versions = got["versions"].as_array().map_or(0, Vec::len);
+        assert_eq!(versions, ran["tags"].as_array().unwrap().len(), "{name}");
     }
 }
 
@@ -197,6 +236,9 @@ fn refuses_what_cannot_run_before_it_starts() {
     refused(&["calc/01"], 1, ".board/config.json: agent must be the name of an agent");
     std::fs::remove_file(place.repo().join(".board/config.json")).unwrap();
     refused(&["calc/01", "--isolation", "docker"], 2, "[possible values: local, srt]");
+    refused(&["calc/01", "--workflow", "nothing"], 1, "no workflow nothing; there are audit-ticket, implement-ticket");
+    place.write("app/.board/workflows/mine.dot", "digraph Mine { start -> exit }");
+    refused(&["calc/01", "--workflow", "mine"], 1, "workflow mine takes no ticket; there are ");
     let out = output(place.command(&["calc/01"]).env("AGENT_FAB", "1"));
     assert_eq!((out.status.code(), said(&out).trim()), (Some(1), "The agent of a run cannot use the board it runs on"));
 
@@ -221,7 +263,7 @@ fn refuses_what_cannot_run_before_it_starts() {
     fenced("srt does not work: no sandbox here");
     place.write(
         "bin/srt",
-        "#!/bin/sh\nshift 5\n[ \"$1\" = true ] || [ \"$1\" = git ] || { echo 'cannot read it' >&2; exit 1; }\n",
+        "#!/bin/sh\nshift 4\nwhile [ \"${1#*=}\" != \"$1\" ]; do shift; done\n[ \"$1\" = true ] || [ \"$1\" = git ] || { echo 'cannot read it' >&2; exit 1; }\n",
     );
     fenced(
         "pi/pi does not start with --isolation srt (.board/isolation.json can name more folders to \"read\"): cannot read it",

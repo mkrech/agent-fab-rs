@@ -1,0 +1,53 @@
+// Audit Ticket: the last ticket of a feature asks whether all its tickets together do what the spec
+// promises (.scratch/<feature>/spec.md). Each ticket was reviewed on its own; nobody looked at the
+// whole. An agent goes through the spec point by point, tries each one, and writes
+// .scratch/<feature>/audit.md and a ticket for every gap. No code changes. The ticket asks for it with
+//   **Workflow:** audit-ticket
+// and is blocked by the feature's other tickets, so that it runs last.
+//
+// A script checks that no point of the spec is left out; a second agent tries to prove the first one
+// wrong. If there are gaps, the run also writes the next audit ticket, blocked by the gaps' tickets.
+// Merging (D diff, m merge) brings the new tickets into the backlog; the next autopilot pass takes them.
+
+digraph AuditTicket {
+    graph [goal="Audit the feature of the ticket {{ inputs.ticket }} against its spec", max_node_visits=6]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    // without a spec there is nothing to compare with: fail before an agent starts
+    spec [label="Find the spec", timeout="1m", shape=parallelogram, script="@scripts/ticket/find-spec.sh"]
+
+    subgraph cluster_audit {
+        label = "Audit"
+        node [thread_id="inspect", fidelity="full", reasoning_effort="high"]
+
+        inspect [label="Audit", timeout="90m", prompt="@prompts/ticket/feature-audit.md"]
+        fix     [label="Fix", timeout="30m", prompt="The check of the audit failed, see the output above. Fix what it names in the audit and its tickets. A point that was left out is tried like the others, not just given a verdict."]
+    }
+
+    points [label="Check points", timeout="5m", shape=parallelogram, script="@scripts/ticket/check-audit.sh"]
+
+    // Own session: tries the points itself instead of judging the text
+    review [label="Review", timeout="60m", reasoning_effort="high", output_schema="routing", prompt="@prompts/ticket/feature-audit-review.md"]
+
+    again   [label="Next audit", timeout="1m", shape=parallelogram, script="@scripts/ticket/next-audit.sh"]
+    resolve [label="Resolve ticket", shape=parallelogram, script="@scripts/ticket/resolve.sh"]
+
+    start -> spec
+    spec -> inspect [condition="outcome=succeeded"]
+    inspect -> points
+    points -> review [condition="outcome=succeeded"]
+    points -> fix
+    fix -> points
+
+    // a review that changed files itself: check and review them like any other change
+    review -> points  [condition="preferred_label!=Changes && internal.stage_changed", weight=2]
+    // no verdict (timeout, no routing JSON): review again
+    review -> review  [condition="outcome=failed && !preferred_label"]
+    review -> again   [label="Approve"]
+    review -> inspect [label="Changes", weight=1]
+
+    again -> resolve [condition="outcome=succeeded"]
+    resolve -> exit  [condition="outcome=succeeded"]
+}

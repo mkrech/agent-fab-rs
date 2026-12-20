@@ -1,0 +1,35 @@
+// Quick Ticket: one small ticket from the backlog is built and checked, without a review. For
+// typos, small fixes and other work the checks can judge. The ticket asks for it with a line
+//   **Workflow:** quick-ticket
+// Without that line a ticket runs implement-ticket, which also reviews the result.
+//
+// As in implement-ticket there is no gate, the last stage sets the ticket's Status to resolved in
+// the run's branch, and the approval is the merge (D diff, m merge).
+
+digraph QuickTicket {
+    graph [goal="Implement the ticket {{ inputs.ticket }}", max_node_visits=4]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    subgraph cluster_impl {
+        label = "Implementation"
+        node [thread_id="impl", fidelity="full"]
+
+        implement [label="Implement", timeout="30m", max_visits=2, prompt="@prompts/ticket/implement.md"]
+        fix       [label="Fix", timeout="30m", prompt="The checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."]
+    }
+
+    checks [label="Checks", timeout="15m", script="@scripts/check.sh"]
+
+    resolve [label="Resolve ticket", shape=parallelogram, script="@scripts/ticket/resolve.sh"]
+
+    start -> implement
+    // nobody reviews the result: an implementation that ran out of time goes on, it is not checked as if it were done
+    implement -> checks
+    implement -> implement [condition="outcome=failed"]
+    checks -> resolve [condition="outcome=succeeded"]
+    checks -> fix
+    fix -> checks
+    resolve -> exit [condition="outcome=succeeded"]
+}

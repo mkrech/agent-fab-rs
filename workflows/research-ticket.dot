@@ -1,0 +1,48 @@
+// Research Ticket: a ticket from the backlog that asks a question instead of building something (which
+// library, how does this behave, what would a change cost?). An agent researches in the repo and on
+// the web and writes one document, docs/research/<feature>/<ticket file>; a script checks its sources,
+// a second agent opens them and compares. No code changes. The ticket asks for it with a line
+//   **Workflow:** research-ticket
+//
+// Tickets that build on the answer are blocked by this one: their runs start from a branch that has
+// the document. There is no gate, so that it goes through in an autopilot pass; whether to follow the
+// recommendation is yours to decide when you read it (D diff, m merge).
+//
+// The agent needs web access. opencode brings a search of its own; pi needs an extension for it.
+// Search queries go to the search provider: keep what is confidential out of the ticket.
+
+digraph ResearchTicket {
+    graph [goal="Answer the question of the ticket {{ inputs.ticket }}", max_node_visits=6]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    subgraph cluster_research {
+        label = "Research"
+        node [thread_id="research", fidelity="full", reasoning_effort="high"]
+
+        research [label="Research", timeout="60m", prompt="@prompts/ticket/research.md"]
+        fix      [label="Fix", timeout="20m", prompt="The check of the document failed, see the output above. Fix what it names in the document. A source that does not exist is not replaced by a guess: find one that says it, or take the statement out."]
+    }
+
+    sources [label="Check sources", timeout="10m", shape=parallelogram, script="@scripts/ticket/check-research.sh"]
+
+    // Own session: opens the sources itself instead of judging the text
+    review [label="Review", timeout="45m", reasoning_effort="high", output_schema="routing", prompt="@prompts/ticket/research-review.md"]
+
+    resolve [label="Resolve ticket", shape=parallelogram, script="@scripts/ticket/resolve.sh"]
+
+    start -> research -> sources
+    sources -> review [condition="outcome=succeeded"]
+    sources -> fix
+    fix -> sources
+
+    // a review that changed files itself: check and review them like any other change
+    review -> sources  [condition="preferred_label!=Changes && internal.stage_changed", weight=2]
+    // no verdict (timeout, no routing JSON): review again
+    review -> review   [condition="outcome=failed && !preferred_label"]
+    review -> resolve  [label="Approve"]
+    review -> research [label="Changes", weight=1]
+
+    resolve -> exit [condition="outcome=succeeded"]
+}
