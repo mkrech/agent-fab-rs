@@ -46,6 +46,12 @@ jobs:
           sudo apt-get install -y bubblewrap socat ripgrep
           # Ubuntu gives new user namespaces no rights, and bubblewrap needs them
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # and its profile for bubblewrap takes them from what that starts, also without this
+          sudo grep -E 'bwrap' /sys/kernel/security/apparmor/profiles || echo "no profile for bwrap"
+          for profile in $(grep -lE '^ *profile +[a-z_]*bwrap' /etc/apparmor.d/* 2>/dev/null); do
+            echo "unloads $profile"
+            sudo apparmor_parser --remove "$profile"
+          done
       - name: What srt needs on macOS
         if: runner.os == 'macOS'
         run: command -v rg || brew install ripgrep
