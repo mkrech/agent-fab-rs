@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.99.1
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # the isolation works in another way on each
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - run: rustup toolchain install $RUST --profile minimal --component clippy,rustfmt && rustup default $RUST
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: test-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+      - name: What srt needs on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat ripgrep
+          # Ubuntu gives new user namespaces no rights, and bubblewrap needs them
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: What srt needs on macOS
+        if: runner.os == 'macOS'
+        run: command -v rg || brew install ripgrep
+      # without srt, the test of the isolation is left out
+      - name: srt
+        run: |
+          npm install --global @anthropic-ai/sandbox-runtime@0.0.81
+          srt -- echo it works
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked --no-fail-fast
+
+  plugins:
+    name: agent-fab's plugin tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: mkrech/agent-fab
+          # 0.19.1 with the commands that the plugins call
+          ref: 0d7fbb18a7f57e7a7a022169cb7559fd66b6f8bf
+          path: agent-fab
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: agent-fab/package-lock.json
+      - run: rustup toolchain install $RUST --profile minimal && rustup default $RUST
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: plugins-${{ runner.os }}-${{ env.RUST }}-${{ hashFiles('Cargo.lock') }}
+      - run: npm ci
+        working-directory: agent-fab
+      - run: node scripts/plugin-tests.mjs --fab agent-fab
