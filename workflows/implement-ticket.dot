@@ -1,0 +1,40 @@
+// agent-fab's implement-ticket for this program: one ticket is built, checked and reviewed against its
+// acceptance criteria. The approval is the merge; at the end the ticket's Status is resolved in the run's
+// branch, and with the merge the board counts it as done.
+//
+// One thing is not as in agent-fab, for Petri: no node may have only edges with a condition, so it is
+// on_failure="exit" that ends a run whose ticket cannot be resolved.
+
+digraph ImplementTicket {
+    graph [goal="Implement the ticket {{ inputs.ticket }}", max_node_visits=4]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    subgraph cluster_impl {
+        label = "Implementation"
+        node [thread_id="impl", fidelity="full"]
+
+        implement [label="Implement", timeout="60m", prompt="@prompts/ticket/implement.md"]
+        fix       [label="Fix", timeout="30m", prompt="The checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."]
+    }
+
+    checks [label="Checks", timeout="15m", script="@scripts/check.sh"]
+
+    review [label="Review", timeout="30m", output_schema="routing", prompt="Review this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket {{ inputs.ticket }}: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes."]
+
+    resolve [label="Resolve ticket", shape=parallelogram, on_failure="exit", script="@scripts/ticket/resolve.sh"]
+
+    start -> implement -> checks
+    checks -> review [condition="outcome=succeeded"]
+    checks -> fix
+    fix -> checks
+
+    // a review that changed files itself: check and review them like any other change
+    review -> checks    [condition="preferred_label!=Changes && internal.stage_changed", weight=2]
+    // no verdict (timeout, no routing JSON): review again
+    review -> review    [condition="outcome=failed && !preferred_label"]
+    review -> resolve   [label="Approve"]
+    review -> implement [label="Changes", weight=1]
+    resolve -> exit
+}

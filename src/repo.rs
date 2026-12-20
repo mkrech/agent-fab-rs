@@ -20,19 +20,19 @@ pub struct Repo {
     pub daemon: DaemonOptions,
 }
 
-/// With what a daemon is started; one that runs keeps its own
+/// With what a daemon is started, and what run goes by; a daemon that runs keeps its own
 #[derive(clap::Args, Default)]
-#[command(next_help_heading = "When this starts the daemon")]
+#[command(next_help_heading = "For run, and when this starts the daemon")]
 pub struct DaemonOptions {
     /// The pi command
     #[arg(long, global = true, value_name = "COMMAND")]
-    pi: Option<String>,
+    pub pi: Option<String>,
     /// The agent of nodes without one
     #[arg(long, global = true, value_parser = ["pi", "opencode"])]
-    agent: Option<String>,
+    pub agent: Option<String>,
     /// The directory for the worktrees of new runs
     #[arg(long, global = true, value_name = "DIR")]
-    worktrees: Option<String>,
+    pub worktrees: Option<String>,
 }
 
 /// Connects to the repo's board; starts its daemon when none runs

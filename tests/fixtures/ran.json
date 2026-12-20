@@ -1,0 +1,435 @@
+[
+ {
+  "name": "goes through every loop of the workflow",
+  "status": "succeeded",
+  "stages": [
+   {
+    "node": "start",
+    "type": "start",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 1,
+    "status": "failed",
+    "summary": "calc.txt is wrong"
+   },
+   {
+    "node": "fix",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 2,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded",
+    "summary": "Changes"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 2,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 3,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 2,
+    "status": "succeeded",
+    "summary": "Approve"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 4,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 3,
+    "status": "succeeded",
+    "summary": "approve"
+   },
+   {
+    "node": "resolve",
+    "type": "command",
+    "visit": 1,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "exit",
+    "type": "exit",
+    "visit": 1,
+    "status": "succeeded"
+   }
+  ],
+  "commits": [
+   "a: by the agent",
+   "agent-fab: agent-fab(<id>): implement #1",
+   "agent-fab: agent-fab(<id>): fix #1",
+   "agent-fab: agent-fab(<id>): implement #2",
+   "agent-fab: agent-fab(<id>): review #2",
+   "agent-fab: agent-fab(<id>): resolve #1"
+  ],
+  "files": [
+   "100644 blob 54a79d747c7bd06fc08a51f2553973d366fc1d77\t.scratch/calc/issues/01-add.md",
+   "100644 blob eddeb91f8313eda690832b9cc810b806b0519154\tcalc.txt",
+   "100644 blob ef49dd86a6957875edcd0bff210337d6b6dd063c\tmore.txt",
+   "100644 blob 55e57f3e7b77630021745f9ef5ba0c20b7ddfc9e\treview.txt"
+  ],
+  "told": [
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): failed – calc.txt is wrong\n\nOutput of checks (tail):\n```\ncomparing\nFAIL: calc.txt is wrong\n```\n\n---\n\n## Task: Fix\nThe checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): succeeded\n- checks (command): failed – calc.txt is wrong\n- fix (agent): succeeded\n- checks (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: checks\n\nLast response from fix:\n```\nfixed\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/calc/issues/01-add.md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): succeeded – exit 0\n- review (agent): succeeded – Changes\n\nResponse from review:\n```\nLooks good but:\n```json\n{\"preferred_next_label\": \"Changes\", \"context_updates\": {\"review_notes\": \"say\\n  Größe   first\", \"score\": 2.5}}\n```\n```\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): succeeded\n- checks (command): failed – calc.txt is wrong\n- fix (agent): succeeded\n- checks (command): succeeded – exit 0\n- review (agent): succeeded – Changes\n- implement (agent): succeeded\n- checks (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: checks\n- review_notes: say Größe first\n- score: 2.5\n\nLast response from implement:\n```\ndone\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/calc/issues/01-add.md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): succeeded\n- checks (command): failed – calc.txt is wrong\n- fix (agent): succeeded\n- checks (command): succeeded – exit 0\n- review (agent): succeeded – Changes\n- implement (agent): succeeded\n- checks (command): succeeded – exit 0\n- review (agent): succeeded – Approve\n- checks (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: checks\n- review_notes: say Größe first\n- score: 2.5\n\nLast response from review:\n```\n{\"preferred_next_label\": \"Approve\"}\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/calc/issues/01-add.md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   }
+  ]
+ },
+ {
+  "name": "asks a review again that gives no verdict",
+  "status": "succeeded",
+  "stages": [
+   {
+    "node": "start",
+    "type": "start",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 1,
+    "status": "partially_succeeded",
+    "summary": "partially_succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 1,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 1,
+    "status": "failed",
+    "summary": "routing missing"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 2,
+    "status": "failed",
+    "summary": "error"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 3,
+    "status": "succeeded",
+    "summary": "Approve"
+   },
+   {
+    "node": "resolve",
+    "type": "command",
+    "visit": 1,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "exit",
+    "type": "exit",
+    "visit": 1,
+    "status": "succeeded"
+   }
+  ],
+  "commits": [
+   "agent-fab: agent-fab(<id>): resolve #1"
+  ],
+  "files": [
+   "100644 blob 54a79d747c7bd06fc08a51f2553973d366fc1d77\t\".scratch/odd one/issues/7_it's a $(touch gone) \\\"one\\\".md\""
+  ],
+  "told": [
+   {
+    "name": "agent-fab · 07: Add two numbers · impl",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/odd one/issues/7_it's a $(touch gone) \"one\".md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): partially_succeeded – partially_succeeded\n- checks (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: checks\n\nLast response from implement:\n```\n{\"outcome\": \"partially_succeeded\"}\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "open",
+    "message": "Your response contains no valid routing JSON. Reply now with only the JSON object."
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "open",
+    "message": "Your response contains no valid routing JSON (outcome must be one of succeeded, failed, partially_succeeded, skipped). Reply now with only the JSON object."
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): partially_succeeded – partially_succeeded\n- checks (command): succeeded – exit 0\n- review (agent): failed – routing missing\n\nContext:\n- outcome: failed\n- last_stage: review\n\nLast response from review:\n```\nI would approve { it }\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): partially_succeeded – partially_succeeded\n- checks (command): succeeded – exit 0\n- review (agent): failed – routing missing\n- review (agent): failed – error\n\nContext:\n- outcome: failed\n- last_stage: review\n\nLast response from review:\n```\nI would approve { it }\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/odd one/issues/7_it's a $(touch gone) \"one\".md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   },
+   {
+    "name": "agent-fab · 07: Add two numbers · review",
+    "session": "open",
+    "message": "Your response contains no valid routing JSON. Reply now with only the JSON object."
+   }
+  ]
+ },
+ {
+  "name": "ends when the checks never pass",
+  "status": "failed",
+  "error": "Node \"checks\" visited 4× (graph limit 4); the run is stuck in a loop",
+  "stages": [
+   {
+    "node": "start",
+    "type": "start",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 1,
+    "status": "failed",
+    "summary": "exit 1"
+   },
+   {
+    "node": "fix",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 2,
+    "status": "failed",
+    "summary": "exit 1"
+   },
+   {
+    "node": "fix",
+    "type": "agent",
+    "visit": 2,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 3,
+    "status": "failed",
+    "summary": "exit 1"
+   },
+   {
+    "node": "fix",
+    "type": "agent",
+    "visit": 3,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 4,
+    "status": "failed",
+    "summary": "exit 1"
+   },
+   {
+    "node": "fix",
+    "type": "agent",
+    "visit": 4,
+    "status": "succeeded"
+   }
+  ],
+  "commits": [
+   "agent-fab: agent-fab(<id>): implement #1",
+   "agent-fab: agent-fab(<id>): fix #1",
+   "agent-fab: agent-fab(<id>): fix #3"
+  ],
+  "files": [
+   "100644 blob b86f885d93f5c1ba0c106b85d58bdfa93e339b1e\t.scratch/calc/issues/01-add.md",
+   "100644 blob 00750edc07d6415dcc07ae0351e9397b0222b7ba\ttries"
+  ],
+  "told": [
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): failed – exit 1\n\nOutput of checks (tail):\n```\ntry 1\n```\n\n---\n\n## Task: Fix\nThe checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): failed – exit 1\n\nOutput of checks (tail):\n```\ntry 2\n```\n\n---\n\n## Task: Fix\nThe checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): failed – exit 1\n\nOutput of checks (tail):\n```\ntry 2\n```\n\n---\n\n## Task: Fix\nThe checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "open",
+    "message": "## New since your last stage\n- checks (command): failed – exit 1\n\nOutput of checks (tail):\n```\ntry 3\n```\n\n---\n\n## Task: Fix\nThe checks are failing. Find the cause in the output above and fix it. Only change tests if they are provably wrong."
+   }
+  ]
+ },
+ {
+  "name": "ends when the model cannot be asked",
+  "status": "failed",
+  "error": "Model call failed: 401 no credit",
+  "stages": [
+   {
+    "node": "start",
+    "type": "start",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 1,
+    "status": "failed"
+   }
+  ],
+  "commits": [],
+  "files": [
+   "100644 blob b86f885d93f5c1ba0c106b85d58bdfa93e339b1e\t.scratch/calc/issues/01-add.md"
+  ],
+  "told": [
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   }
+  ]
+ },
+ {
+  "name": "ends when the ticket is gone",
+  "status": "failed",
+  "error": "\"resolve\" failed: exit 1: ticket not found: .scratch/calc/issues/01-add.md (no edge for failed)",
+  "stages": [
+   {
+    "node": "start",
+    "type": "start",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "implement",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "checks",
+    "type": "command",
+    "visit": 1,
+    "status": "succeeded",
+    "summary": "exit 0"
+   },
+   {
+    "node": "review",
+    "type": "agent",
+    "visit": 1,
+    "status": "succeeded"
+   },
+   {
+    "node": "resolve",
+    "type": "command",
+    "visit": 1,
+    "status": "failed",
+    "summary": "ticket not found: .scratch/calc/issues/01-add.md"
+   }
+  ],
+  "commits": [
+   "agent-fab: agent-fab(<id>): implement #1"
+  ],
+  "files": [],
+  "told": [
+   {
+    "name": "agent-fab · 01: Add two numbers · impl",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+   },
+   {
+    "name": "agent-fab · 01: Add two numbers · review",
+    "session": "new",
+    "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id> (base: main)\n\nStages so far:\n- start (start): succeeded\n- implement (agent): succeeded\n- checks (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: checks\n\nLast response from implement:\n```\nok\n```\n\n---\n\n## Task: Review\nReview this branch's changes (git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD) against the ticket .scratch/calc/issues/01-add.md: is every acceptance criterion met and tested, and only this ticket built? Look for bugs, missing tests and unnecessary complexity. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name the required changes in context_updates.review_notes.\n\n## Routing\nEnd your final response with exactly one JSON object (as the last object in the text) with at least one of these fields:\n- \"outcome\": \"succeeded\" | \"failed\" | \"partially_succeeded\" | \"skipped\"\n- \"preferred_next_label\": label of the desired next edge\n- \"suggested_next_ids\": list of node IDs in order of preference\n- \"failure_reason\": reason when \"failed\"\n- \"context_updates\": object with values for the run context\nPossible labels: \"Approve\", \"Changes\"\nPossible next nodes: checks, review, resolve, implement\nExample: {\"outcome\": \"succeeded\", \"preferred_next_label\": \"Approve\"}"
+   }
+  ]
+ }
+]

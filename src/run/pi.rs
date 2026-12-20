@@ -1,0 +1,188 @@
+//! pi as the agent of a run: one `pi --mode rpc`, JSON by line in both directions.
+
+use std::path::Path;
+use std::time::Duration;
+
+use runtime::executor::{ExecEnv, LineStream, ProcessHandle, ProcessSpec, StdinMode, StdinWriter};
+use runtime::ir::LogStream;
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+
+use super::journal::last;
+use super::process::end;
+
+/// How long pi may take to stop when a stage is out of time
+const ABORT_GRACE: Duration = Duration::from_secs(30);
+
+pub struct Pi {
+    process: Box<dyn ProcessHandle>,
+    lines: LineStream,
+    stdin: StdinWriter,
+    stderr: String,
+    requests: u32,
+    /// Its session, to go on with it later
+    pub file: Option<String>,
+}
+
+#[derive(Debug)]
+pub enum Failure {
+    /// The model could not be asked. The next agent could not ask it either, so this ends the run
+    Model(String),
+    Other(String),
+}
+
+impl From<String> for Failure {
+    fn from(why: String) -> Failure {
+        Failure::Other(why)
+    }
+}
+
+impl Pi {
+    /// session: the file of one to go on with
+    pub async fn open(
+        env: &dyn ExecEnv,
+        command: &str,
+        dir: &Path,
+        name: &str,
+        session: Option<&str>,
+    ) -> Result<Pi, String> {
+        let dir = dir.to_string_lossy();
+        let mut args = vec!["--mode", "rpc", "--session-dir", &*dir, "--name", name];
+        args.extend(session.into_iter().flat_map(|file| ["--session", file]));
+        let spec = ProcessSpec::new(command, &args).with_stdin(StdinMode::Piped);
+        let mut process = env.spawn(spec).await.map_err(|e| format!("pi could not be started: {e}"))?;
+        let (Some(lines), Some(stdin)) = (process.lines(), process.stdin()) else {
+            return Err("pi was started without its output or input".into());
+        };
+        let mut pi = Pi { process, lines, stdin, stderr: String::new(), requests: 0, file: None };
+        match pi.request(json!({ "type": "get_state" })).await {
+            Ok(state) => pi.file = state["sessionFile"].as_str().map(String::from),
+            Err(why) => {
+                pi.close().await;
+                return Err(why);
+            }
+        }
+        Ok(pi)
+    }
+
+    async fn send(&mut self, command: &Value) -> Result<(), String> {
+        let line = format!("{command}\n");
+        let sent = async {
+            self.stdin.write_all(line.as_bytes()).await?;
+            self.stdin.flush().await
+        };
+        // why it is gone is in its output
+        match sent.await {
+            Ok(()) => Ok(()),
+            Err(_) => loop {
+                self.next().await?;
+            },
+        }
+    }
+
+    /// The next thing pi says. There is nobody to ask in a run without a board: its questions get a no
+    async fn next(&mut self) -> Result<Value, String> {
+        while let Some(line) = self.lines.recv().await {
+            if line.stream == LogStream::Stderr {
+                self.stderr = format!("{}{}\n", last(&self.stderr, 8000), line.line);
+                continue;
+            }
+            let Ok(said) = serde_json::from_str::<Value>(&line.line) else { continue };
+            let asks = matches!(said["method"].as_str(), Some("select" | "confirm" | "input" | "editor"));
+            if said["type"] != "extension_ui_request" {
+                return Ok(said);
+            } else if asks {
+                let no = json!({ "type": "extension_ui_response", "id": said["id"], "cancelled": true });
+                let _ = self.stdin.write_all(format!("{no}\n").as_bytes()).await;
+                let _ = self.stdin.flush().await;
+            }
+        }
+        let why = match self.process.wait().await {
+            Ok(status) => status.code.map_or("by a signal".into(), |code| format!("with code {code}")),
+            Err(e) => e.to_string(),
+        };
+        let stderr = self.stderr.trim();
+        let said = if stderr.is_empty() { String::new() } else { format!(": {}", last(stderr, 500)) };
+        Err(format!("pi ended {why}{said}"))
+    }
+
+    async fn request(&mut self, mut command: Value) -> Result<Value, String> {
+        self.requests += 1;
+        let id = format!("b{}", self.requests);
+        command["id"] = id.as_str().into();
+        self.send(&command).await?;
+        loop {
+            let mut said = self.next().await?;
+            if said["type"] == "response" && said["id"] == id.as_str() {
+                if said["success"] == false {
+                    let why =
+                        said["error"].as_str().map_or_else(|| format!("{} failed", command["type"]), String::from);
+                    return Err(why);
+                }
+                return Ok(said["data"].take());
+            }
+        }
+    }
+
+    /// What pi answers in the end. After one that was dropped, abort comes first
+    pub async fn prompt(&mut self, text: &str) -> Result<String, Failure> {
+        // what came after the last answer does not belong to this one
+        while let Ok(line) = self.lines.try_recv() {
+            if line.stream == LogStream::Stderr {
+                self.stderr.push_str(&line.line);
+            }
+        }
+        // unlike request, as the answer may already come before the response
+        self.requests += 1;
+        let id = format!("b{}", self.requests);
+        self.send(&json!({ "type": "prompt", "message": text, "id": id })).await?;
+        let mut failed = None;
+        loop {
+            let said = self.next().await?;
+            match said["type"].as_str() {
+                Some("response") if said["id"] == id.as_str() => {
+                    if said["success"] == false {
+                        return Err(said["error"].as_str().unwrap_or("prompt failed").to_string().into());
+                    }
+                    if said["data"]["disposition"] == "handled" {
+                        return Ok(String::new());
+                    }
+                }
+                Some("message_end") if said["message"]["role"] == "assistant" => {
+                    let message = &said["message"];
+                    let why = || message["errorMessage"].as_str().unwrap_or("unknown error").to_string();
+                    failed = (message["stopReason"] == "error").then(why);
+                }
+                Some("agent_settled") => break,
+                _ => {}
+            }
+        }
+        if let Some(why) = failed {
+            return Err(Failure::Model(format!("Model call failed: {why}")));
+        }
+        let last = self.request(json!({ "type": "get_last_assistant_text" })).await?;
+        Ok(last["text"].as_str().or(last.as_str()).unwrap_or_default().into())
+    }
+
+    /// Stops the prompt that runs; false if pi does not react, and then it is of no more use
+    pub async fn abort(&mut self) -> bool {
+        self.requests += 1;
+        let id = format!("b{}", self.requests);
+        let stopped = async {
+            self.send(&json!({ "type": "abort", "id": id })).await?;
+            let (mut heard, mut settled) = (false, false);
+            while !(heard && settled) {
+                let said = self.next().await?;
+                heard |= said["type"] == "response" && said["id"] == id.as_str();
+                settled |= said["type"] == "agent_settled";
+            }
+            Ok::<(), String>(())
+        };
+        tokio::time::timeout(ABORT_GRACE, stopped).await.is_ok_and(|stopped| stopped.is_ok())
+    }
+
+    pub async fn close(mut self) {
+        drop(self.stdin);
+        end(&mut *self.process, &mut self.lines).await;
+    }
+}

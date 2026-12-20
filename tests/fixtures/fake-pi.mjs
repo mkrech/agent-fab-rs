@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// Stands in for pi in tests: `pi --mode rpc` whose model says what $FAKE_PI/answers.json has, one entry for
+// each prompt. An entry may run a command first ("do"), say something ("say"), fail as a model does
+// ("error"), end pi ("crash") or never answer ("hang"). What it was told is in $FAKE_PI/told.jsonl.
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+
+const dir = process.env.FAKE_PI, args = process.argv.slice(2);
+const option = (name) => args[args.indexOf(name) + 1];
+const out = (what) => process.stdout.write(`${JSON.stringify(what)}\n`);
+const resumed = args.includes("--session");
+const file = resumed ? option("--session") : `${option("--session-dir")}/${process.pid}.jsonl`;
+let text = "", prompts = 0;
+
+function prompt(message) {
+  const answers = JSON.parse(readFileSync(`${dir}/answers.json`, "utf8"));
+  const told = existsSync(`${dir}/told.jsonl`) ? readFileSync(`${dir}/told.jsonl`, "utf8").split("\n").length - 1 : 0;
+  const answer = answers[told] ?? { error: "no more answers" };
+  appendFileSync(`${dir}/told.jsonl`, `${JSON.stringify({ name: option("--name"), session: prompts++ ? "open" : resumed ? "resumed" : "new", message })}\n`);
+  if (answer.do) spawnSync("sh", ["-c", answer.do], { stdio: ["ignore", "ignore", "inherit"] });
+  writeFileSync(file, "a session\n");
+  if (answer.crash) process.exit(3);
+  if (answer.hang) return;
+  text = answer.say ?? "ok";
+  // nobody is there to answer it
+  out({ type: "extension_ui_request", id: "q", method: "notify", message: "x" });
+  out({ type: "message_end", message: answer.error ? { role: "assistant", stopReason: "error", errorMessage: answer.error } : { role: "assistant", stopReason: "stop" } });
+  out({ type: "agent_settled" });
+}
+
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const { id, type, message } = JSON.parse(line);
+  const data = { get_state: { sessionFile: file }, get_last_assistant_text: { text }, get_session_stats: { tokens: { total: 1 }, cost: 0 } }[type];
+  out({ type: "response", command: type, id, success: true, ...(data ? { data } : {}) });
+  if (type === "prompt") prompt(message);
+  if (type === "abort") out({ type: "agent_settled", aborted: true });
+}).on("close", () => process.exit(0));

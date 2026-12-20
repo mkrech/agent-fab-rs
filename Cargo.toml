@@ -8,12 +8,19 @@ repository = "https://github.com/mkrech/agent-fab-rs"
 publish = false
 
 [dependencies]
+async-trait = "0.1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", features = ["derive"] }
+# the engine that runs workflows, and the language they are written in; not released yet, hence one commit
+petri-frontend-attractor = { git = "https://github.com/lithoscomputer/petri", rev = "6953f64718626bade77fe01238e3af5fce58494e" }
+petri-runtime = { git = "https://github.com/lithoscomputer/petri", rev = "6953f64718626bade77fe01238e3af5fce58494e" }
+regex = "1"
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 # the order of the fields and the numbers stay as the daemon wrote them
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 sha2 = "0.10"
+tokio = { version = "1", features = ["io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
 # a terminal to answer in
