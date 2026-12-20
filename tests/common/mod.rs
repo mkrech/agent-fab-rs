@@ -1,11 +1,13 @@
 //! Boards that answer on a socket, and the program run against them.
+// each test file uses its part
+#![allow(dead_code)]
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::process::{Child, Command, Output, Stdio};
-use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -20,13 +22,53 @@ pub fn boards() -> Vec<Value> {
     serde_json::from_str(include_str!("../fixtures/boards.json")).unwrap()
 }
 
-/// A board that answers as given; "hangs" never answers. Gives the connections that subscribed
+/// Requests and board calls that change nothing
+const READS: [&str; 14] = [
+    "hello",
+    "list",
+    "run",
+    "backlog",
+    "auto_list",
+    "auto_preview",
+    "subscribe",
+    "diff",
+    "mergeBlocker",
+    "needsUpdate",
+    "updateBlocker",
+    "deliverBlocker",
+    "resumeBlocker",
+    "canSteer",
+];
+
+/// As scripts/record.mjs answers: some answers are there by the run, pass, ticket … that is asked for
+fn answer(board: &Value, method: &str, params: &Value) -> Option<Value> {
+    let by = |key: &str| board[method].get(params[key].as_str().unwrap()).cloned();
+    match method {
+        "call" => {
+            let results = &board["call"][params["name"].as_str().unwrap()];
+            Some(results.get(params["args"][0].as_str().unwrap()).cloned().unwrap_or(Value::Null))
+        }
+        "run" | "answer" => by("run"),
+        "start_ticket" => by("ticket"),
+        "create_ticket" => by("title"),
+        "auto_preview" | "auto_start" => by("feature"),
+        "auto_stop" | "auto_resume" | "auto_merge" | "auto_deliver" | "auto_discard" => by("pass"),
+        _ => board.get(method).cloned(),
+    }
+}
+
+/// A board that answers as given; "hangs" never answers, "closes" ends the connection. Gives the connections that subscribed
 pub fn serve(path: &Path, board: Value) -> Receiver<UnixStream> {
+    serve_and_note(path, board, Default::default())
+}
+
+/// The same; told gets what changes something
+pub fn serve_and_note(path: &Path, board: Value, told: Arc<Mutex<Vec<Value>>>) -> Receiver<UnixStream> {
     let listener = UnixListener::bind(path).unwrap();
     let (subscribed, subscribers) = channel();
     std::thread::spawn(move || {
         for mut stream in listener.incoming().flatten() {
-            let (board, subscribed) = (board.clone(), subscribed.clone());
+            let (board, subscribed, told) = (board.clone(), subscribed.clone(), told.clone());
             std::thread::spawn(move || {
                 let lines = BufReader::new(stream.try_clone().unwrap()).lines();
                 for request in lines.map_while(Result::ok) {
@@ -37,10 +79,20 @@ pub fn serve(path: &Path, board: Value) -> Receiver<UnixStream> {
                         let _ = subscribed.send(stream.try_clone().unwrap());
                         continue;
                     }
-                    let answer = match board.get(method) {
+                    let params = &request["params"];
+                    if !READS.contains(&method) && !READS.contains(&params["name"].as_str().unwrap_or_default()) {
+                        told.lock().unwrap().push(json!({ "method": method, "params": params }));
+                    }
+                    let error = |message: String| json!({ "id": id, "error": { "message": message } });
+                    let answer = match answer(&board, method, params) {
                         Some(result) if result == "hangs" => continue,
+                        Some(result) if result == "closes" => return,
+                        Some(Value::Object(result)) if result.contains_key("$error") => {
+                            error(result["$error"].as_str().unwrap().into())
+                        }
                         Some(result) => json!({ "id": id, "result": result }),
-                        None => json!({ "id": id, "error": { "message": format!("Unknown method: {method}") } }),
+                        None if method == "run" => error(format!("Run {} not found", params["run"].as_str().unwrap())),
+                        None => error(format!("{method}: not known here")),
                     };
                     // an event in between is not the answer
                     let _ = write!(stream, "{}\n{answer}\n", json!({ "event": "other" }));

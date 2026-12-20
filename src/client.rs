@@ -5,13 +5,17 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-/// How long a board may take for an answer
-const TIMEOUT: Duration = Duration::from_secs(3);
+/// How long a board may take for an answer, unless it has more to do for it
+pub const TIMEOUT: Duration = Duration::from_secs(3);
 
 #[derive(Debug)]
 pub enum Error {
     /// Nobody listens on the socket
     NotListening,
+    /// The board ended, or cut the connection
+    Closed,
+    /// Busy, or the machine slept; carries what it was asked
+    NoAnswer(String),
     Other(String),
 }
 
@@ -19,6 +23,8 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match self {
             Error::NotListening => write!(f, "no board listens there"),
+            Error::Closed => write!(f, "agent-fab closed the connection"),
+            Error::NoAnswer(method) => write!(f, "agent-fab did not answer {method} in time"),
             Error::Other(message) => write!(f, "{message}"),
         }
     }
@@ -46,15 +52,23 @@ impl Client {
     }
 
     pub fn request(&mut self, method: &str) -> Result<Value, Error> {
+        self.request_with(method, Value::Null, TIMEOUT)
+    }
+
+    pub fn request_with(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, Error> {
         use std::io::Write;
         let id = self.next_id;
         self.next_id += 1;
-        let line = format!("{}\n", serde_json::json!({ "id": id, "method": method }));
+        let mut request = serde_json::json!({ "id": id, "method": method });
+        if !params.is_null() {
+            request["params"] = params;
+        }
+        let line = format!("{request}\n");
         self.reader.get_mut().write_all(line.as_bytes()).map_err(|e| failed(method, &e))?;
-        let deadline = std::time::Instant::now() + TIMEOUT;
+        let deadline = std::time::Instant::now() + timeout;
         loop {
             let line = self.read_line(method, Some(deadline))?;
-            let Ok(Value::Object(mut message)) = serde_json::from_slice(&line) else { continue };
+            let Some(Value::Object(mut message)) = parse(&line) else { continue };
             if message.contains_key("event") {
                 self.events.push_back(Value::Object(message));
                 continue;
@@ -76,7 +90,7 @@ impl Client {
                 return Ok(event);
             }
             let line = self.read_line("subscribe", None)?;
-            if let Ok(message @ Value::Object(_)) = serde_json::from_slice(&line)
+            if let Some(message @ Value::Object(_)) = parse(&line)
                 && message.get("event").is_some()
             {
                 return Ok(message);
@@ -100,7 +114,7 @@ impl Client {
                 Err(e) => return Err(failed(method, &e)),
             };
             if chunk.is_empty() {
-                return Err(Error::Other("agent-fab closed the connection".into()));
+                return Err(Error::Closed);
             }
             let end = chunk.iter().position(|b| *b == b'\n');
             let taken = end.map_or(chunk.len(), |at| at + 1);
@@ -113,15 +127,50 @@ impl Client {
     }
 }
 
+/// A line as JSON. agent-fab cuts long texts by UTF-16 units, so half a character can be left at their
+/// end: JavaScript reads and writes that, here it becomes the replacement character
+#[cfg_attr(not(unix), allow(dead_code))]
+fn parse(line: &[u8]) -> Option<Value> {
+    serde_json::from_slice(line).or_else(|_| serde_json::from_slice(&whole_characters(line))).ok()
+}
+
+/// Replaces each \uD800 to \uDFFF that is not one of a pair
+fn whole_characters(json: &[u8]) -> Vec<u8> {
+    let unit = |at: usize| {
+        let digits = json.get(at..at + 6)?.strip_prefix(b"\\u")?;
+        u16::from_str_radix(std::str::from_utf8(digits).ok()?, 16).ok()
+    };
+    let mut out = Vec::with_capacity(json.len());
+    let mut at = 0;
+    while at < json.len() {
+        let length = match (json[at], unit(at)) {
+            (b'\\', Some(0xD800..=0xDBFF)) if matches!(unit(at + 6), Some(0xDC00..=0xDFFF)) => 12,
+            (b'\\', Some(0xD800..=0xDFFF)) => {
+                out.extend_from_slice(b"\\ufffd");
+                at += 6;
+                continue;
+            }
+            // the character after it is not the start of an escape, also when it is a backslash
+            (b'\\', _) => 2,
+            _ => 1,
+        };
+        let end = json.len().min(at + length);
+        out.extend_from_slice(&json[at..end]);
+        at = end;
+    }
+    out
+}
+
 #[cfg(unix)]
 fn no_answer(method: &str) -> Error {
-    Error::Other(format!("agent-fab did not answer {method} in time"))
+    Error::NoAnswer(method.into())
 }
 
 #[cfg(unix)]
 fn failed(method: &str, e: &std::io::Error) -> Error {
-    use std::io::ErrorKind::{TimedOut, WouldBlock};
+    use std::io::ErrorKind::{BrokenPipe, ConnectionReset, TimedOut, WouldBlock};
     match e.kind() {
+        BrokenPipe | ConnectionReset => Error::Closed,
         TimedOut | WouldBlock => no_answer(method),
         _ => Error::Other(format!("{method}: {e}")),
     }
@@ -141,7 +190,30 @@ impl Client {
         Err(Error::NotListening)
     }
 
+    pub fn request_with(&mut self, _method: &str, _params: Value, _timeout: Duration) -> Result<Value, Error> {
+        Err(Error::NotListening)
+    }
+
     pub fn event(&mut self) -> Result<Value, Error> {
         Err(Error::NotListening)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_texts_cut_within_a_character() {
+        let cases = [
+            (r#""\ude00 cut""#, "\u{fffd} cut"),
+            (r#""cut \ud83d""#, "cut \u{fffd}"),
+            (r#""\ud83d\ud83d\ude00\ude00""#, "\u{fffd}😀\u{fffd}"),
+            (r#""\\ud83d \ud83d \u00fc\n""#, "\\ud83d \u{fffd} ü\n"),
+        ];
+        for (json, text) in cases {
+            assert_eq!(parse(json.as_bytes()), Some(Value::from(text)), "{json}");
+        }
+        assert_eq!(parse(br#"{"a": "\ud8"#), None);
     }
 }

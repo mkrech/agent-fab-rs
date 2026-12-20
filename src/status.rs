@@ -2,13 +2,13 @@
 
 use std::path::{Path, PathBuf};
 
-use chrono::{DateTime, Local};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::boards::{BoardInfo, board_labels, socket_dir, socket_path, sockets};
 use crate::client::{Client, Error};
-use crate::{JSON_FORMAT, Outcome};
+use crate::passes::{Pass, local_time, pass_lines};
+use crate::{JSON_FORMAT, Outcome, exit, pretty};
 
 struct Found {
     path: PathBuf,
@@ -58,11 +58,11 @@ pub fn status(repo: Option<&str>, as_json: bool) -> Result<Outcome, String> {
     let out = if as_json {
         let boards: Vec<Value> =
             boards.into_iter().map(|b| json!({ "name": b.name, "info": b.raw, "runs": b.runs, "autopilot": b.autopilot })).collect();
-        serde_json::to_string_pretty(&json!({ "format": JSON_FORMAT, "boards": boards })).map_err(|e| e.to_string())?
+        pretty(&json!({ "format": JSON_FORMAT, "boards": boards }))?
     } else {
         boards.iter().map(as_text).collect::<Result<Vec<_>, _>>()?.join("\n")
     };
-    Ok(Outcome { out, notes, ok })
+    Ok(Outcome { out, notes, code: if ok { exit::OK } else { exit::FAILED } })
 }
 
 fn hello(path: &Path) -> Result<Found, Error> {
@@ -123,36 +123,6 @@ struct Question {
     title: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Pass {
-    id: String,
-    feature: String,
-    branch: String,
-    from: String,
-    max_tickets: f64,
-    deadline: f64,
-    status: String,
-    reason: Option<String>,
-    tickets: Vec<Ticket>,
-    closed: Option<String>,
-    pr_url: Option<String>,
-    only: Option<Vec<String>>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Ticket {
-    number: String,
-    title: String,
-    result: String,
-    run: Option<String>,
-    reason: Option<String>,
-    started_at: Option<f64>,
-    ended_at: Option<f64>,
-    worked_ms: Option<f64>,
-}
-
 fn as_text(board: &Board) -> Result<String, String> {
     let bad = |e: serde_json::Error| format!("{}: {e}", board.info.repo);
     let runs = Vec::<Run>::deserialize(&board.runs).map_err(bad)?;
@@ -181,58 +151,6 @@ fn as_text(board: &Board) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-fn pass_lines(pass: &Pass) -> Vec<String> {
-    let count = |result: &str| pass.tickets.iter().filter(|t| t.result == result).count();
-    let state = match pass.closed.as_deref() {
-        Some("merged") => format!("merged into {}", pass.from),
-        Some("delivered") => format!("delivered as {}", pass.pr_url.as_deref().unwrap_or("a pull request")),
-        Some(closed) => closed.to_string(),
-        None => pass.status.clone(),
-    };
-    let skipped = match count("skipped") {
-        0 => String::new(),
-        n => format!(", {n} skipped"),
-    };
-    let mut lines = vec![format!("  pass {} {}: {state}, {} merged on {}{skipped}", pass.id, pass.feature, count("merged"), pass.branch)];
-    if let (Some(reason), None) = (&pass.reason, &pass.closed) {
-        lines.push(format!("    {reason}"));
-    }
-    if let Some(only) = &pass.only {
-        let numbers: Vec<&str> = only.iter().map(|id| id.rsplit('/').next().unwrap_or(id)).collect();
-        lines.push(format!("    only {}", numbers.join(", ")));
-    }
-    if pass.status == "running" {
-        lines.push(format!("    ends after {} ticket(s) or at {}", pass.max_tickets, local_time(pass.deadline, "%H:%M:%S")));
-    }
-    for ticket in &pass.tickets {
-        let what = match (ticket.result.as_str(), &ticket.reason) {
-            ("running", _) => format!("running as #{}", ticket.run.as_deref().unwrap_or("?")),
-            (result, Some(reason)) => format!("{result}: {reason}"),
-            (result, None) => result.to_string(),
-        };
-        let took = ticket.worked_ms.or_else(|| Some(ticket.ended_at? - ticket.started_at?));
-        let took = took.map(|ms| format!(" in {}", duration(ms))).unwrap_or_default();
-        lines.push(format!("    {} {}: {what}{took}", ticket.number, ticket.title));
-    }
-    lines
-}
-
-fn local_time(ms: f64, format: &str) -> String {
-    DateTime::from_timestamp_millis(ms as i64).map_or_else(|| "?".into(), |t| t.with_timezone(&Local).format(format).to_string())
-}
-
-/// "45s", "3m 20s", "1h 05m", "2d 3h"
-fn duration(ms: f64) -> String {
-    let s = (ms / 1000.0).max(0.0) as u64;
-    let (m, h) = (s / 60, s / 3600);
-    match s {
-        0..60 => format!("{s}s"),
-        60..3600 => format!("{m}m {:02}s", s % 60),
-        3600..86400 => format!("{h}h {:02}m", m % 60),
-        _ => format!("{}d {}h", h / 24, h % 24),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,13 +161,5 @@ mod tests {
         assert_eq!(shown_passes(json!([a, b, c])), json!([b]));
         assert_eq!(shown_passes(json!([a, c])), json!([a]));
         assert_eq!(shown_passes(json!([])), json!([]));
-    }
-
-    #[test]
-    fn writes_durations_as_agent_fab_does() {
-        let cases = [(-5.0, "0s"), (59_999.0, "59s"), (60_000.0, "1m 00s"), (3_900_000.0, "1h 05m"), (183_600_000.0, "2d 3h")];
-        for (ms, text) in cases {
-            assert_eq!(duration(ms), text);
-        }
     }
 }

@@ -2,7 +2,7 @@
 name = "agent-fab-rs"
 version = "0.1.0"
 edition = "2024"
-description = "A trial of agent-fab's command line in Rust: status and watch, so far"
+description = "A trial of agent-fab's command line in Rust"
 license = "MIT"
 repository = "https://github.com/mkrech/agent-fab-rs"
 publish = false

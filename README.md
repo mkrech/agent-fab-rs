@@ -1,6 +1,6 @@
 # agent-fab-rs
 
-A trial: the command line of [agent-fab](https://github.com/mkrech/agent-fab) in Rust, to find out whether a port is worth it. agent-fab in TypeScript stays the original. This program only reads: it asks the daemon of the agent-fab that is installed, and starts, stops or changes nothing.
+A trial: the command line of [agent-fab](https://github.com/mkrech/agent-fab) in Rust, to find out whether a port is worth it. agent-fab in TypeScript stays the original: its daemon does the work, and this program asks it over its socket. When none runs, the `agent-fab` on the `PATH` starts it.
 
 ## What it can do
 
@@ -10,12 +10,28 @@ cargo run -- status --all    # every board on this machine
 cargo run -- status --json
 cargo run -- watch           # the runs now and after every change, until ^C
 cargo run -- watch --all --json --until-eof   # as the plugins for pi and opencode start it
+cargo run -- tickets         # the open tickets; tickets <feature> for those of one
+cargo run -- log <run>       # its stages, last agent response and command output; --stages <n>
+cargo run -- diff <run>      # its changes as a patch; --stat for their size
 ```
 
-The JSON of both is the same as that of agent-fab, and so is the text of `watch`. Different on purpose:
+And what changes something:
 
-- The text of `status` writes times as `2025-12-20 14:00:00`, not as the system's language does.
-- The text of `status` does not say that the daemon runs another version than the command: here it always does.
+```bash
+cargo run -- start calc/03 --wait            # a ticket's run; auto <feature> for the autopilot
+cargo run -- merge <run>                     # also deliver, discard, cancel, update, resume
+cargo run -- answer <run> <option>           # also steer <run> <message>, new <title>
+cargo run -- auto-merge                      # also auto-stop, auto-resume, auto-deliver, auto-discard
+```
+
+All but `start` and `auto` ask first. Without a terminal they do nothing and end with 2, unless they have `--yes`; `--dry-run` only shows the question.
+
+The options, the exit codes and the output are the same as agent-fab's, as JSON (`--json`) and as text. Different on purpose:
+
+- No command notes that the daemon runs another version or agent than agent-fab would start now.
+- Wrong arguments are refused in other words (with 2 as well).
+- Where agent-fab cut a text in the middle of a character (it counts UTF-16 units), the JSON has `\ufffd` instead of half a surrogate pair.
+- The text writes times as `2025-12-20 14:00:00`, not as the system's language does.
 - Sockets that a crashed board left behind are ignored, not removed.
 
 ## In pi
@@ -44,7 +60,7 @@ cargo test
 cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 ```
 
-The tests start boards that answer from `tests/fixtures/boards.json` and compare with `status.json` and `watch.json` next to it, which agent-fab itself wrote. To write them again after agent-fab changed:
+The tests start boards that answer from `boards.json` and `repo.json` in `tests/fixtures/` and compare with `status.json`, `watch.json` and `commands.json` next to them, which agent-fab itself wrote. For each command, `commands.json` also has what it told the board to do. To write them again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab
@@ -52,5 +68,6 @@ node scripts/record.mjs ../pi-fab
 
 ## Open
 
+- The daemon, the board itself, `init`, `check`, `serve`, `stop` and `tool`, which the plugins call
 - The installed plugins still start agent-fab's own `watch`, not this one; opencode with this one is not tried
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried

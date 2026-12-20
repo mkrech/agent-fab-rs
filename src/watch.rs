@@ -11,9 +11,10 @@ use std::time::{Duration, Instant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::JSON_FORMAT;
 use crate::boards::{BoardInfo, board_labels, socket_dir, socket_path, sockets};
 use crate::client::{Client, Error};
+use crate::repo::{NOT_FOR_RUNS, started_by_fab};
+use crate::{Choice, JSON_FORMAT, choices, column_title};
 
 /// How often to look for boards that started
 const SCAN_INTERVAL: Duration = Duration::from_secs(3);
@@ -51,8 +52,8 @@ pub fn watch(options: &Options) -> Result<(), String> {
     if !cfg!(unix) {
         return Err("agent-fab does not run on this system yet".into());
     }
-    if ["AGENT_FAB", "PI_FAB"].iter().any(|name| std::env::var_os(name).is_some_and(|v| v == "1")) {
-        return Err("The agent of a run cannot use the board it runs on".into());
+    if started_by_fab() {
+        return Err(NOT_FOR_RUNS.into());
     }
     let dir = socket_dir()?;
     let scan = || match options.repo {
@@ -210,12 +211,6 @@ struct Question {
     freeform: bool,
 }
 
-#[derive(Deserialize)]
-struct Choice {
-    key: Option<String>,
-    text: String,
-}
-
 /// One line per run, waiting runs first with their question
 fn as_text(name: &str, info: &BoardInfo, runs: &Value) -> Result<String, String> {
     let runs = Vec::<Run>::deserialize(runs).map_err(|e| format!("{}: {e}", info.repo))?;
@@ -232,7 +227,7 @@ fn as_text(name: &str, info: &BoardInfo, runs: &Value) -> Result<String, String>
     }
     for run in &runs {
         if let Some(question) = &run.question {
-            lines.push(format!("  ? #{} {}: {}  {}", run.id, run.title, question.title, choices(question)));
+            lines.push(format!("  ? #{} {}: {}  {}", run.id, run.title, question.title, choices(&question.options, question.freeform)));
         }
     }
     for run in runs.iter().filter(|r| r.question.is_none()) {
@@ -243,29 +238,4 @@ fn as_text(name: &str, info: &BoardInfo, runs: &Value) -> Result<String, String>
         lines.push(format!("    #{} {}  ({}, {state})", run.id, run.title, column_title(&run.column)));
     }
     Ok(lines.join("\n"))
-}
-
-fn choices(question: &Question) -> String {
-    let mut choices: Vec<String> = question
-        .options
-        .iter()
-        .map(|o| match &o.key {
-            Some(key) => format!("[{key}] {}", o.text),
-            None => o.text.clone(),
-        })
-        .collect();
-    if question.freeform {
-        choices.push(if choices.is_empty() { "free text" } else { "or free text" }.into());
-    }
-    choices.join(", ")
-}
-
-fn column_title(column: &str) -> &str {
-    match column {
-        "working" => "Working",
-        "pending" => "Pending",
-        "verify" => "Verify",
-        "merge" => "Merge",
-        other => other,
-    }
 }

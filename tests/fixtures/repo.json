@@ -1,0 +1,1515 @@
+{
+  "hello": {
+    "protocol": 2,
+    "repo": "/home/me/app",
+    "repoName": "app",
+    "pid": 4711,
+    "startedAt": 1766239200000,
+    "demo": false,
+    "version": "0.19.1",
+    "daemon": true,
+    "agent": "pi"
+  },
+  "list": [
+    {
+      "id": "a1b2c3",
+      "title": "Run a1b2c3",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "waiting",
+      "column": "pending",
+      "cost": 0.125,
+      "tokens": 999,
+      "branch": "run/a1b2c3",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/a1b2c3",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "node": "ask",
+      "question": {
+        "id": "q1",
+        "kind": "gate",
+        "title": "Go on?",
+        "message": "The plan is there",
+        "details": "# Plan\n\n1. one\r\n2. two\n",
+        "options": [
+          {
+            "key": "A",
+            "text": "Accept"
+          },
+          {
+            "text": "Reject"
+          }
+        ],
+        "freeform": true,
+        "createdAt": 1766239200000
+      }
+    },
+    {
+      "id": "d4e5f6",
+      "title": "Run d4e5f6",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "succeeded",
+      "column": "merge",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/d4e5f6",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/d4e5f6",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "version": "v2 (run/d4e5f6/v2)",
+      "diff": {
+        "files": 3,
+        "added": 40,
+        "removed": 2
+      },
+      "base": {
+        "branch": "main",
+        "behind": 2,
+        "conflicts": [
+          "src/a.ts",
+          "b c.md"
+        ]
+      },
+      "mergeBlocker": "main moved"
+    },
+    {
+      "id": "0a0b0c",
+      "title": "Run 0a0b0c",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "failed",
+      "column": "verify",
+      "cost": 12.345,
+      "tokens": 1234567,
+      "branch": "run/0a0b0c",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/0a0b0c",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "error": "checks are red",
+      "worktreeGone": true,
+      "base": {
+        "branch": "main",
+        "behind": 0,
+        "conflicts": []
+      },
+      "diff": {
+        "files": 0,
+        "added": 0,
+        "removed": 0
+      }
+    },
+    {
+      "id": "112233",
+      "title": "Run 112233",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "succeeded",
+      "column": "merge",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/112233",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "prUrl": "https://example.com/pull/7",
+      "base": {
+        "branch": "main",
+        "behind": 3,
+        "conflicts": []
+      },
+      "node": "deliver"
+    },
+    {
+      "id": "445566",
+      "title": "Run 445566",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "running",
+      "column": "working",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/445566",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/445566",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "node": "work",
+      "question": {
+        "id": "q2",
+        "kind": "ask",
+        "title": "Name?",
+        "options": [],
+        "freeform": true,
+        "createdAt": 1766239200000
+      },
+      "base": {
+        "branch": "main",
+        "behind": 1,
+        "conflicts": []
+      }
+    },
+    {
+      "id": "778899",
+      "title": "Run 778899",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "succeeded",
+      "column": "merge",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/778899",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/778899",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "diff": {
+        "files": 3,
+        "added": 40,
+        "removed": 2
+      }
+    },
+    {
+      "id": "aabbcc",
+      "title": "Run aabbcc",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "succeeded",
+      "column": "merge",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/aabbcc",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/aabbcc",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "version": "v1 (run/aabbcc/v1)",
+      "diff": {
+        "files": 3,
+        "added": 40,
+        "removed": 2
+      }
+    },
+    {
+      "id": "556677",
+      "title": "Run 556677",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "succeeded",
+      "column": "merge",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/556677",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/556677",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001
+    },
+    {
+      "id": "99aabb",
+      "title": "Run 99aabb",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "running",
+      "column": "working",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/99aabb",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/99aabb",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "diff": {
+        "files": 3,
+        "added": 40,
+        "removed": 2
+      },
+      "node": "work"
+    }
+  ],
+  "backlog": [
+    {
+      "id": "calc/01",
+      "feature": "calc",
+      "number": "01",
+      "title": "Ticket calc/01",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/01.md",
+      "uncommitted": false,
+      "warnings": [],
+      "workflow": "quick-ticket"
+    },
+    {
+      "id": "calc/02",
+      "feature": "calc",
+      "number": "02",
+      "title": "Ticket calc/02",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/02.md",
+      "uncommitted": false,
+      "warnings": [],
+      "run": {
+        "id": "a1b2c3",
+        "status": "waiting"
+      },
+      "startBlocker": "Ticket 02 has a run: #a1b2c3"
+    },
+    {
+      "id": "calc/03",
+      "feature": "calc",
+      "number": "03",
+      "title": "Ticket calc/03",
+      "status": "ready-for-agent",
+      "state": "blocked",
+      "blockedBy": [
+        "01",
+        "02"
+      ],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/03.md",
+      "uncommitted": false,
+      "warnings": [],
+      "startBlocker": "Ticket 03 is blocked by 01, 02: merge those first"
+    },
+    {
+      "id": "calc/04",
+      "feature": "calc",
+      "number": "04",
+      "title": "Ticket calc/04",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 0
+      },
+      "path": ".scratch/calc/04.md",
+      "uncommitted": false,
+      "warnings": [],
+      "startBlocker": "Ticket 04 is merged in pass p1 (auto/calc)"
+    },
+    {
+      "id": "calc/05",
+      "feature": "calc",
+      "number": "05",
+      "title": "Ticket calc/05",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/05.md",
+      "uncommitted": false,
+      "warnings": [],
+      "startBlocker": "Ticket 05: no workflow \"nope\"",
+      "workflow": "nope"
+    },
+    {
+      "id": "calc/06",
+      "feature": "calc",
+      "number": "06",
+      "title": "Ticket calc/06",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/06.md",
+      "uncommitted": true,
+      "warnings": [
+        "Status is written twice",
+        "no criteria"
+      ],
+      "startBlocker": "Ticket 06 is not committed"
+    },
+    {
+      "id": "docs/01",
+      "feature": "docs",
+      "number": "01",
+      "title": "Ticket docs/01",
+      "status": "",
+      "state": "waiting",
+      "blockedBy": [],
+      "criteria": {
+        "done": 1,
+        "total": 3
+      },
+      "path": ".scratch/docs/01.md",
+      "uncommitted": false,
+      "warnings": [],
+      "startBlocker": "Ticket 01 is not ready"
+    },
+    {
+      "id": "docs/02",
+      "feature": "docs",
+      "number": "02",
+      "title": "Größe 😀 prüfen  ",
+      "status": "needs-triage",
+      "state": "waiting",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 0
+      },
+      "path": ".scratch/docs/02.md",
+      "uncommitted": false,
+      "warnings": [],
+      "startBlocker": "Ticket 02 is needs-triage"
+    }
+  ],
+  "run": {
+    "112233": {
+      "run": {
+        "id": "112233",
+        "title": "Run 112233",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "succeeded",
+        "column": "merge",
+        "cost": 0.125,
+        "tokens": 1499.5,
+        "branch": "",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/112233",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "prUrl": "https://example.com/pull/7",
+        "base": {
+          "branch": "main",
+          "behind": 3,
+          "conflicts": []
+        },
+        "node": "deliver"
+      },
+      "goal": "Goal of 112233",
+      "workflowPath": "/home/me/app/.board/workflows/x.dot",
+      "history": [],
+      "activeMs": 45499.6
+    },
+    "445566": {
+      "run": {
+        "id": "445566",
+        "title": "Run 445566",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "running",
+        "column": "working",
+        "cost": 0.125,
+        "tokens": 1499.5,
+        "branch": "run/445566",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/445566",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "node": "work",
+        "question": {
+          "id": "q2",
+          "kind": "ask",
+          "title": "Name?",
+          "options": [],
+          "freeform": true,
+          "createdAt": 1766239200000
+        },
+        "base": {
+          "branch": "main",
+          "behind": 1,
+          "conflicts": []
+        }
+      },
+      "goal": "Goal of 445566",
+      "workflowPath": "/home/me/app/.board/workflows/x.dot",
+      "history": [],
+      "activeMs": 45499.6
+    },
+    "a1b2c3": {
+      "run": {
+        "id": "a1b2c3",
+        "title": "Run a1b2c3",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "waiting",
+        "column": "pending",
+        "cost": 0.125,
+        "tokens": 999,
+        "branch": "run/a1b2c3",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/a1b2c3",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "node": "ask",
+        "question": {
+          "id": "q1",
+          "kind": "gate",
+          "title": "Go on?",
+          "message": "The plan is there",
+          "details": "# Plan\n\n1. one\r\n2. two\n",
+          "options": [
+            {
+              "key": "A",
+              "text": "Accept"
+            },
+            {
+              "text": "Reject"
+            }
+          ],
+          "freeform": true,
+          "createdAt": 1766239200000
+        }
+      },
+      "goal": "Goal of a1b2c3",
+      "workflowPath": "/home/me/app/.board/workflows/x.dot",
+      "history": [
+        {
+          "nodeId": "start",
+          "type": "start",
+          "label": "",
+          "visit": 1,
+          "status": "succeeded",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500
+        },
+        {
+          "nodeId": "ask",
+          "type": "human",
+          "label": "Go on?",
+          "visit": 1,
+          "status": "waiting",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500
+        }
+      ],
+      "activeMs": 45499.6
+    },
+    "d4e5f6": {
+      "run": {
+        "id": "d4e5f6",
+        "title": "Run d4e5f6",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "succeeded",
+        "column": "merge",
+        "cost": 0.125,
+        "tokens": 1499.5,
+        "branch": "run/d4e5f6",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/d4e5f6",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "version": "v2 (run/d4e5f6/v2)",
+        "diff": {
+          "files": 3,
+          "added": 40,
+          "removed": 2
+        },
+        "base": {
+          "branch": "main",
+          "behind": 2,
+          "conflicts": [
+            "src/a.ts",
+            "b c.md"
+          ]
+        },
+        "mergeBlocker": "main moved"
+      },
+      "goal": "Goal of d4e5f6",
+      "workflowPath": "/home/me/app/.board/workflows/x.dot",
+      "history": [
+        {
+          "nodeId": "plan",
+          "type": "agent",
+          "label": "plan",
+          "visit": 1,
+          "status": "succeeded",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500,
+          "model": "anthropic/x",
+          "summary": "planned",
+          "next": "work",
+          "route": "only edge"
+        },
+        {
+          "nodeId": "work",
+          "type": "agent",
+          "label": "Do the work",
+          "visit": 2,
+          "status": "partially_succeeded",
+          "startedAt": 1766239200000,
+          "endedAt": 1766242799500,
+          "attempts": 3
+        },
+        {
+          "nodeId": "checks",
+          "type": "command",
+          "label": "checks",
+          "visit": 1,
+          "status": "failed",
+          "startedAt": 1766239200000,
+          "endedAt": 1766329200000,
+          "error": "exit 1",
+          "summary": "exit 1",
+          "next": "fix",
+          "attempts": 1
+        },
+        {
+          "nodeId": "fix",
+          "type": "agent",
+          "label": "fix",
+          "visit": 1,
+          "status": "skipped",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500
+        },
+        {
+          "nodeId": "stop",
+          "type": "agent",
+          "label": "stop",
+          "visit": 1,
+          "status": "cancelled",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500
+        },
+        {
+          "nodeId": "new",
+          "type": "agent",
+          "label": "new",
+          "visit": 1,
+          "status": "unheard of",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239245500
+        }
+      ],
+      "activeMs": 45499.6,
+      "lastResponse": {
+        "nodeId": "work",
+        "text": "… (cut, 9000 characters in all)\nGröße 😀\n"
+      },
+      "commandOutput": "\u001b[32m✓ 12 passed\u001b[0m\n\n",
+      "budgetMs": 3600000,
+      "resumes": 2,
+      "versions": [
+        {
+          "n": 1,
+          "tag": "run/d4e5f6/v1"
+        },
+        {
+          "n": 2,
+          "tag": "run/d4e5f6/v2"
+        }
+      ],
+      "finishedAt": 1766239259999
+    },
+    "0a0b0c": {
+      "run": {
+        "id": "0a0b0c",
+        "title": "Run 0a0b0c",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "failed",
+        "column": "verify",
+        "cost": 12.345,
+        "tokens": 1234567,
+        "branch": "run/0a0b0c",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/0a0b0c",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "error": "checks are red",
+        "worktreeGone": true,
+        "base": {
+          "branch": "main",
+          "behind": 0,
+          "conflicts": []
+        },
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        }
+      },
+      "goal": "Goal of 0a0b0c",
+      "workflowPath": "/home/me/app/.board/workflows/x.dot",
+      "history": [],
+      "activeMs": 45499.6
+    }
+  },
+  "call": {
+    "diff": {
+      "112233": " b.txt | 1 -\n 1 file changed, 1 deletion(-)\n\ndiff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +0,0 @@\n-x",
+      "a1b2c3": "",
+      "d4e5f6": " a.txt | 3 ++-\n \"gr\\303\\266.bin\" | Bin 0 -> 4 bytes\n 2 files changed, 2 insertions(+), 1 deletion(-)\n\ndiff --git a/a.txt b/a.txt\nindex 1..2 100644\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1,2 @@\n-alt\r\n+neu ü😀\n+diff --git is only text here\n\\ No newline at end of file\n"
+    },
+    "mergeBlocker": {
+      "0a0b0c": "the run failed"
+    },
+    "needsUpdate": {
+      "112233": {
+        "behind": 1,
+        "conflicts": []
+      },
+      "d4e5f6": {
+        "behind": 2,
+        "conflicts": [
+          "src/a.ts",
+          "b c.md"
+        ]
+      },
+      "0a0b0c": {
+        "$error": "git: no merge base"
+      }
+    },
+    "updateBlocker": {
+      "a1b2c3": "it waits for an answer"
+    },
+    "resumeBlocker": {
+      "d4e5f6": "it succeeded"
+    },
+    "deliverBlocker": {
+      "112233": "it was delivered already"
+    },
+    "canSteer": {
+      "445566": false,
+      "99aabb": true
+    },
+    "steer": {
+      "99aabb": true
+    },
+    "merge": {
+      "556677": {
+        "$error": "The base branch moved: board_update it, or board_discard"
+      }
+    }
+  },
+  "auto_list": [
+    {
+      "id": "p1",
+      "feature": "gate",
+      "branch": "auto/p1",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "running",
+          "run": "a1b2c3"
+        }
+      ],
+      "current": "a1b2c3"
+    },
+    {
+      "id": "p2",
+      "feature": "calc",
+      "branch": "auto/p2",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "halted",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "failed",
+          "reason": "checks red"
+        }
+      ],
+      "current": "0a0b0c",
+      "reason": "Ticket 02: checks red"
+    },
+    {
+      "id": "p3",
+      "feature": "calc",
+      "branch": "auto/p3",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "interrupted",
+      "tickets": []
+    },
+    {
+      "id": "p5",
+      "feature": "calc",
+      "branch": "auto/p5",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged",
+          "workedMs": 61000
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "merged",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239205000
+        }
+      ],
+      "only": [
+        "calc/01",
+        "calc/02"
+      ],
+      "reason": "all tickets ran"
+    },
+    {
+      "id": "p6",
+      "feature": "late",
+      "branch": "auto/p6",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/03",
+          "number": "03",
+          "title": "Ticket 03",
+          "path": ".scratch/calc/03.md",
+          "result": "skipped",
+          "reason": "blocked by 04"
+        }
+      ],
+      "only": [
+        "calc/01",
+        "calc/03"
+      ]
+    },
+    {
+      "id": "p0",
+      "feature": "calc",
+      "branch": "auto/p0",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [],
+      "closed": "merged"
+    }
+  ],
+  "auto_stop": {
+    "p1": {
+      "id": "p1",
+      "feature": "gate",
+      "branch": "auto/p1",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "stopped",
+      "tickets": []
+    }
+  },
+  "auto_resume": {
+    "p2": {
+      "id": "p2",
+      "feature": "calc",
+      "branch": "auto/p2",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "halted",
+      "tickets": [],
+      "reason": "still red"
+    }
+  },
+  "auto_merge": {
+    "p5": {
+      "id": "p5",
+      "feature": "calc",
+      "branch": "auto/p5",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged",
+          "workedMs": 61000
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "merged",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239205000
+        }
+      ],
+      "only": [
+        "calc/01",
+        "calc/02"
+      ],
+      "reason": "all tickets ran"
+    }
+  },
+  "auto_discard": {
+    "p3": {
+      "id": "p3",
+      "feature": "calc",
+      "branch": "auto/p3",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [],
+      "closed": "discarded"
+    }
+  },
+  "auto_deliver": {
+    "p5": {
+      "id": "p5",
+      "feature": "calc",
+      "branch": "auto/p5",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "finished",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged",
+          "workedMs": 61000
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "merged",
+          "startedAt": 1766239200000,
+          "endedAt": 1766239205000
+        }
+      ],
+      "only": [
+        "calc/01",
+        "calc/02"
+      ],
+      "reason": "all tickets ran",
+      "closed": "delivered",
+      "prUrl": "https://example.com/pull/9"
+    }
+  },
+  "auto_preview": {
+    "calc": {
+      "feature": "calc",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Eins",
+          "workflow": "quick-ticket"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Zwei"
+        }
+      ],
+      "skipped": [],
+      "beyond": [],
+      "only": [
+        "calc/01",
+        "calc/02"
+      ]
+    },
+    "late": {
+      "feature": "late",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Eins",
+          "workflow": "quick-ticket"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Zwei"
+        }
+      ],
+      "skipped": [],
+      "beyond": [],
+      "only": [
+        "calc/01",
+        "calc/03"
+      ]
+    },
+    "docs": {
+      "feature": "docs",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Eins",
+          "workflow": "quick-ticket"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Zwei"
+        }
+      ],
+      "skipped": [],
+      "beyond": []
+    },
+    "gate": {
+      "feature": "gate",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Eins",
+          "workflow": "quick-ticket"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Zwei"
+        }
+      ],
+      "skipped": [],
+      "beyond": []
+    },
+    "many": {
+      "feature": "many",
+      "from": "main",
+      "maxTickets": 2,
+      "hours": 1.5,
+      "order": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Eins",
+          "workflow": "quick-ticket"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Zwei"
+        }
+      ],
+      "skipped": [
+        {
+          "id": "many/10",
+          "number": "10",
+          "title": "T10",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/11",
+          "number": "11",
+          "title": "T11",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/12",
+          "number": "12",
+          "title": "T12",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/13",
+          "number": "13",
+          "title": "T13",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/14",
+          "number": "14",
+          "title": "T14",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/15",
+          "number": "15",
+          "title": "T15",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/16",
+          "number": "16",
+          "title": "T16",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/17",
+          "number": "17",
+          "title": "T17",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/18",
+          "number": "18",
+          "title": "T18",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/19",
+          "number": "19",
+          "title": "T19",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/20",
+          "number": "20",
+          "title": "T20",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/21",
+          "number": "21",
+          "title": "T21",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        },
+        {
+          "id": "many/22",
+          "number": "22",
+          "title": "T22",
+          "reason": "Status needs-triage, not ready-for-agent",
+          "kind": "not ready"
+        }
+      ],
+      "beyond": [
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19",
+        "20",
+        "21",
+        "22"
+      ],
+      "replaces": {
+        "id": "p3",
+        "branch": "auto/p3"
+      }
+    },
+    "none": {
+      "feature": "none",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [],
+      "skipped": [
+        {
+          "id": "none/01",
+          "number": "01",
+          "title": "Zu",
+          "reason": "blocked by 02",
+          "kind": "blocked"
+        }
+      ],
+      "beyond": []
+    },
+    "none-named": {
+      "feature": "none",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [],
+      "skipped": [],
+      "beyond": [],
+      "only": [
+        "none/01"
+      ]
+    }
+  },
+  "auto_start": {
+    "calc": {
+      "id": "p5",
+      "feature": "calc",
+      "branch": "auto/p5",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": []
+    },
+    "late": {
+      "id": "p6",
+      "feature": "calc",
+      "branch": "auto/p6",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": []
+    },
+    "gate": {
+      "id": "p1",
+      "feature": "gate",
+      "branch": "auto/p1",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "running",
+          "run": "a1b2c3"
+        }
+      ],
+      "current": "a1b2c3"
+    },
+    "docs": {
+      "id": "p7",
+      "feature": "docs",
+      "branch": "auto/p7",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "halted",
+      "tickets": [],
+      "reason": "red"
+    }
+  },
+  "start_ticket": {
+    "calc/01": {
+      "run": {
+        "id": "778899",
+        "title": "Run 778899",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "running",
+        "column": "merge",
+        "cost": 0.125,
+        "tokens": 1499.5,
+        "branch": "run/778899",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/778899",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "diff": {
+          "files": 3,
+          "added": 40,
+          "removed": 2
+        }
+      },
+      "ticket": {
+        "id": "calc/01",
+        "feature": "calc",
+        "number": "01",
+        "title": "Ticket calc/01",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/01.md",
+        "uncommitted": false,
+        "warnings": [],
+        "workflow": "quick-ticket"
+      }
+    },
+    "gate/01": {
+      "run": {
+        "id": "a1b2c3",
+        "title": "Run a1b2c3",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "running",
+        "column": "pending",
+        "cost": 0.125,
+        "tokens": 999,
+        "branch": "run/a1b2c3",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/a1b2c3",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "node": "ask"
+      },
+      "ticket": {
+        "id": "calc/02",
+        "feature": "calc",
+        "number": "02",
+        "title": "Ticket calc/02",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/02.md",
+        "uncommitted": false,
+        "warnings": [],
+        "run": {
+          "id": "a1b2c3",
+          "status": "waiting"
+        },
+        "startBlocker": "Ticket 02 has a run: #a1b2c3"
+      }
+    },
+    "odd/01": {
+      "run": {
+        "id": "0a0b0c",
+        "title": "Run 0a0b0c",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "running",
+        "column": "verify",
+        "cost": 12.345,
+        "tokens": 1234567,
+        "branch": "run/0a0b0c",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/0a0b0c",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "worktreeGone": true,
+        "base": {
+          "branch": "main",
+          "behind": 0,
+          "conflicts": []
+        },
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        }
+      },
+      "ticket": {
+        "id": "calc/05",
+        "feature": "calc",
+        "number": "05",
+        "title": "Ticket calc/05",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/05.md",
+        "uncommitted": false,
+        "warnings": [],
+        "startBlocker": "Ticket 05: no workflow \"nope\"",
+        "workflow": "nope"
+      }
+    },
+    "gone/01": {
+      "run": {
+        "id": "ffffff",
+        "title": "Run d4e5f6",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "succeeded",
+        "column": "merge",
+        "cost": 0.125,
+        "tokens": 1499.5,
+        "branch": "run/d4e5f6",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/d4e5f6",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "version": "v2 (run/d4e5f6/v2)",
+        "diff": {
+          "files": 3,
+          "added": 40,
+          "removed": 2
+        },
+        "base": {
+          "branch": "main",
+          "behind": 2,
+          "conflicts": [
+            "src/a.ts",
+            "b c.md"
+          ]
+        },
+        "mergeBlocker": "main moved"
+      },
+      "ticket": {
+        "id": "calc/01",
+        "feature": "calc",
+        "number": "01",
+        "title": "Ticket calc/01",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/01.md",
+        "uncommitted": false,
+        "warnings": [],
+        "workflow": "quick-ticket"
+      }
+    }
+  },
+  "create_ticket": {
+    "Neues Ticket": {
+      "ticket": {
+        "id": "calc/09",
+        "feature": "calc",
+        "number": "01",
+        "title": "Neues Ticket",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/01.md",
+        "uncommitted": false,
+        "warnings": [],
+        "workflow": "quick-ticket",
+        "text": "# 09"
+      },
+      "committed": true
+    },
+    "Blocked": {
+      "ticket": {
+        "id": "calc/03",
+        "feature": "calc",
+        "number": "03",
+        "title": "Blocked",
+        "status": "ready-for-agent",
+        "state": "blocked",
+        "blockedBy": [
+          "01",
+          "02"
+        ],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/03.md",
+        "uncommitted": false,
+        "warnings": [],
+        "startBlocker": "Ticket 03 is blocked by 01, 02: merge those first"
+      },
+      "committed": false,
+      "notCommittedReason": "a merge is in progress"
+    }
+  },
+  "answer": {
+    "445566": {
+      "$error": "\"Nope\" is not an option of \"Name?\""
+    },
+    "a1b2c3": {
+      "ok": true
+    }
+  }
+}

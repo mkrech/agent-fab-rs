@@ -1,16 +1,26 @@
 //! A trial of agent-fab's command line in Rust. It talks to the daemon of the agent-fab that is
-//! installed, over its control socket, and only reads: nothing here starts, stops or changes anything.
+//! installed, over its control socket: the daemon does the work, this asks it, and the person first.
 
+mod act;
 mod boards;
 mod client;
+mod diff;
+mod log;
+mod passes;
+mod repo;
+mod start;
 mod status;
+mod tickets;
 mod watch;
 
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
-use clap::{Args, Parser, Subcommand};
+use clap::error::ErrorKind;
+use clap::{Args, CommandFactory, Parser, Subcommand};
+use serde::Deserialize;
+use serde_json::Value;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -21,6 +31,143 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// The open tickets
+    Tickets {
+        /// Only those of this feature
+        #[arg(value_parser = word)]
+        feature: Option<String>,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// A run's stages, last agent response and command output
+    Log {
+        /// Its id, see status
+        #[arg(value_parser = run_id)]
+        run: String,
+        /// Only the last stages (JSON has them all)
+        #[arg(long, value_name = "N", default_value = "30", value_parser = clap::value_parser!(u32).range(1..))]
+        stages: u32,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// A run's changes against its base branch, as a patch
+    Diff {
+        /// Its id, see status
+        #[arg(value_parser = run_id)]
+        run: String,
+        /// Only their size
+        #[arg(long)]
+        stat: bool,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Start a ticket's run, e.g. calc/03
+    Start {
+        /// Its id, number or path
+        #[arg(value_parser = word)]
+        ticket: String,
+        /// Until it has ended; exit code 0 succeeded, 1 failed or stopped, 3 it waits for an answer
+        #[arg(long)]
+        wait: bool,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Start the autopilot over a feature's ready tickets
+    Auto {
+        /// A folder under .scratch
+        #[arg(value_parser = word)]
+        feature: String,
+        /// Only these tickets, e.g. 03,05
+        #[arg(long, value_name = "NUMBERS", value_parser = numbers)]
+        only: Option<Numbers>,
+        /// End after so many tickets
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+        max: Option<u32>,
+        /// Start none after so many hours
+        #[arg(long, value_name = "N", value_parser = hours)]
+        hours: Option<f64>,
+        /// Show what it would run, start nothing
+        #[arg(long)]
+        dry_run: bool,
+        /// Until it has ended; exit code 0 finished, 1 halted or stopped, 3 a run waits for an answer
+        #[arg(long)]
+        wait: bool,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Merge a finished run into its base branch
+    Merge(OnRun),
+    /// Push a finished run and open a pull or merge request
+    Deliver(OnRun),
+    /// Delete a finished run's worktree and branch
+    Discard {
+        /// Its request was merged: finish the run
+        #[arg(long)]
+        delivered: bool,
+        #[command(flatten)]
+        on: OnRun,
+    },
+    /// Stop an active run; its worktree stays
+    Cancel(OnRun),
+    /// Bring a finished run up to date with its base branch
+    Update(OnRun),
+    /// Continue a run where it stopped
+    Resume(OnRun),
+    /// Answer a run's question
+    Answer {
+        #[command(flatten)]
+        on: OnRun,
+        /// The key or text of an option
+        #[arg(value_parser = word)]
+        option: Option<String>,
+        /// A note, or the answer where free text is asked for
+        #[arg(long)]
+        text: Option<String>,
+        /// Only if this is still the open question
+        #[arg(long, value_name = "ID")]
+        question: Option<String>,
+    },
+    /// Tell the agent of a running run something
+    Steer {
+        #[command(flatten)]
+        on: OnRun,
+        #[arg(value_parser = word)]
+        message: String,
+        /// After its current turn
+        #[arg(long)]
+        follow_up: bool,
+    },
+    /// Add a ticket
+    New {
+        #[arg(value_parser = word)]
+        title: String,
+        /// Folder under .scratch [default: the one that changed last]
+        #[arg(long)]
+        feature: Option<String>,
+        /// What to build
+        #[arg(long)]
+        what: Option<String>,
+        /// An acceptance criterion; once for each
+        #[arg(long)]
+        criterion: Vec<String>,
+        /// Tickets of the same feature, e.g. 02,03
+        #[arg(long, value_name = "NUMBERS")]
+        blocked_by: Option<String>,
+        #[arg(long)]
+        workflow: Option<String>,
+        #[command(flatten)]
+        asking: Asking,
+    },
+    /// Stop a running pass of the autopilot
+    AutoStop(OnPass),
+    /// Continue a pass that halted or was stopped
+    AutoResume(OnPass),
+    /// Merge a pass's branch
+    AutoMerge(OnPass),
+    /// Push a pass's branch and open a pull or merge request
+    AutoDeliver(OnPass),
+    /// Delete a pass's branch
+    AutoDiscard(OnPass),
     /// The repo's daemon, its runs and the autopilot (starts no daemon)
     Status {
         #[command(flatten)]
@@ -40,6 +187,78 @@ enum Commands {
         #[arg(long)]
         until_eof: bool,
     },
+}
+
+#[derive(Args)]
+struct Common {
+    /// The git repo [default: current directory]
+    #[arg(long, value_name = "DIR")]
+    repo: Option<PathBuf>,
+    /// The result as JSON on stdout
+    #[arg(long)]
+    json: bool,
+}
+
+/// What acts on something asks first
+#[derive(Args)]
+struct Asking {
+    /// Do it without asking
+    #[arg(long, short, conflicts_with = "dry_run")]
+    yes: bool,
+    /// Show the question, do nothing
+    #[arg(long)]
+    dry_run: bool,
+    #[command(flatten)]
+    common: Common,
+}
+
+#[derive(Args)]
+struct OnRun {
+    /// Its id, see status
+    #[arg(value_parser = run_id)]
+    run: String,
+    #[command(flatten)]
+    asking: Asking,
+}
+
+#[derive(Args)]
+struct OnPass {
+    /// Its id, see status [default: the only one it applies to]
+    #[arg(value_parser = run_id)]
+    pass: Option<String>,
+    #[command(flatten)]
+    asking: Asking,
+}
+
+#[derive(Clone)]
+struct Numbers(Vec<String>);
+
+fn word(text: &str) -> Result<String, String> {
+    match text.trim() {
+        "" => Err("it is empty".into()),
+        word => Ok(word.into()),
+    }
+}
+
+/// As the board writes it, too: #a3d7d8
+fn run_id(text: &str) -> Result<String, String> {
+    let id = word(text)?;
+    Ok(id.strip_prefix('#').map(String::from).unwrap_or(id))
+}
+
+fn list(text: &str) -> Vec<String> {
+    text.split(',').map(str::trim).filter(|t| !t.is_empty()).map(String::from).collect()
+}
+
+fn numbers(text: &str) -> Result<Numbers, String> {
+    match list(text) {
+        none if none.is_empty() => Err("it needs ticket numbers, e.g. 03,05".into()),
+        numbers => Ok(Numbers(numbers)),
+    }
+}
+
+fn hours(text: &str) -> Result<f64, String> {
+    text.parse().ok().filter(|h: &f64| h.is_finite() && *h > 0.0).ok_or("it needs a number above 0".into())
 }
 
 #[derive(Args)]
@@ -65,38 +284,145 @@ impl Which {
 /// Of the JSON, as in agent-fab: counts up when a field goes or changes its meaning
 pub const JSON_FORMAT: u32 = 1;
 
-/// What status has to say: the result for stdout, notes for stderr, and whether it found something
+/// What a command has to say: the result for stdout, notes for stderr, and the exit code
 pub struct Outcome {
     pub out: String,
     pub notes: Vec<String>,
-    pub ok: bool,
+    pub code: u8,
+}
+
+impl Outcome {
+    pub fn found(out: String) -> Outcome {
+        Outcome { out, notes: vec![], code: exit::OK }
+    }
+}
+
+/// clap ends with 2 for wrong arguments, too
+pub mod exit {
+    pub const OK: u8 = 0;
+    pub const FAILED: u8 = 1;
+    pub const USAGE: u8 = 2;
+    pub const QUESTION: u8 = 3;
+}
+
+/// Says something on stderr at once; nobody there to read it is no failure
+pub fn note(text: &str) {
+    let _ = writeln!(std::io::stderr(), "{text}");
+}
+
+pub fn pretty(value: &Value) -> Result<String, String> {
+    serde_json::to_string_pretty(value).map_err(|e| e.to_string())
+}
+
+/// An option of a run's question
+#[derive(Deserialize)]
+pub struct Choice {
+    key: Option<String>,
+    text: String,
+}
+
+/// "[A] Accept, [R] Reject, or free text"
+pub fn choices(options: &[Choice], freeform: bool) -> String {
+    let mut choices: Vec<String> = options
+        .iter()
+        .map(|o| match &o.key {
+            Some(key) => format!("[{key}] {}", o.text),
+            None => o.text.clone(),
+        })
+        .collect();
+    if freeform {
+        choices.push(if choices.is_empty() { "free text" } else { "or free text" }.into());
+    }
+    choices.join(", ")
+}
+
+pub fn column_title(column: &str) -> &str {
+    match column {
+        "working" => "Working",
+        "pending" => "Pending",
+        "verify" => "Verify",
+        "merge" => "Merge",
+        other => other,
+    }
 }
 
 fn main() -> ExitCode {
-    let outcome = match Cli::parse().command {
-        Commands::Status { which, json } => which.repo().and_then(|repo| status::status(repo.as_deref(), json)),
-        Commands::Watch { which, json, until_eof } => which
-            .repo()
-            .and_then(|repo| watch::watch(&watch::Options { repo: repo.as_deref(), json, until_eof }))
-            // it wrote itself what there was
-            .map(|()| Outcome { out: String::new(), notes: vec![], ok: true }),
-    };
-    match outcome {
-        Ok(outcome) => {
-            if !outcome.out.is_empty() {
-                // a reader that is gone (status | head -1) is no failure
-                let _ = writeln!(std::io::stdout(), "{}", outcome.out);
-            }
-            for note in &outcome.notes {
-                eprintln!("{note}");
-            }
-            if outcome.ok { ExitCode::SUCCESS } else { ExitCode::FAILURE }
-        }
-        Err(message) => {
-            eprintln!("{message}");
-            ExitCode::FAILURE
-        }
+    let outcome = run(Cli::parse().command).unwrap_or_else(|message| Outcome {
+        out: String::new(),
+        notes: vec![message],
+        code: exit::FAILED,
+    });
+    if !outcome.out.is_empty() {
+        // a reader that is gone (status | head -1) is no failure
+        let _ = writeln!(std::io::stdout(), "{}", outcome.out);
     }
+    outcome.notes.iter().for_each(|text| note(text));
+    outcome.code.into()
+}
+
+fn run(command: Commands) -> Result<Outcome, String> {
+    use act::{Action, PassAction, act};
+    let on_run = |on: OnRun, action: fn(String) -> Action| (action(on.run), on.asking);
+    let on_pass = |on: OnPass, action| (Action::Pass { action, pass: on.pass }, on.asking);
+    let (action, asking) = match command {
+        Commands::Tickets { feature, common } => {
+            return tickets::tickets(&repo_root(common.repo)?, feature.as_deref(), common.json);
+        }
+        Commands::Log { run, stages, common } => {
+            return log::log(&repo_root(common.repo)?, &run, stages as usize, common.json);
+        }
+        Commands::Diff { run, stat, common } => return diff::diff(&repo_root(common.repo)?, &run, stat, common.json),
+        Commands::Status { which, json } => return status::status(which.repo()?.as_deref(), json),
+        Commands::Watch { which, json, until_eof } => {
+            watch::watch(&watch::Options { repo: which.repo()?.as_deref(), json, until_eof })?;
+            // it wrote itself what there was
+            return Ok(Outcome::found(String::new()));
+        }
+        Commands::Start { ticket, wait, common } => {
+            return start::start(&repo_root(common.repo)?, &ticket, wait, common.json);
+        }
+        Commands::Auto { feature, only, max, hours, dry_run, wait, common } => {
+            let limits = start::Limits { only: only.map(|o| o.0), max, hours };
+            return start::auto(&repo_root(common.repo)?, &feature, &limits, dry_run, wait, common.json);
+        }
+        Commands::Merge(on) => on_run(on, |run| Action::Merge { run }),
+        Commands::Deliver(on) => on_run(on, |run| Action::Deliver { run }),
+        Commands::Discard { delivered, on } => (Action::Discard { run: on.run, delivered }, on.asking),
+        Commands::Cancel(on) => on_run(on, |run| Action::Cancel { run }),
+        Commands::Update(on) => on_run(on, |run| Action::Update { run }),
+        Commands::Resume(on) => on_run(on, |run| Action::Resume { run }),
+        Commands::Answer { on, option, text, question } => {
+            if option.is_none() && text.as_ref().is_none_or(|t| t.trim().is_empty()) {
+                let message = "answer needs an option, or --text for a question that takes free text";
+                Cli::command().error(ErrorKind::MissingRequiredArgument, message).exit();
+            }
+            (Action::Answer { run: on.run, option, text: filled(text), question: filled(question) }, on.asking)
+        }
+        Commands::Steer { on, message, follow_up } => (Action::Steer { run: on.run, message, follow_up }, on.asking),
+        Commands::New { title, feature, what, criterion, blocked_by, workflow, asking } => {
+            let ticket = act::NewTicket {
+                title,
+                what: filled(what),
+                criteria: criterion,
+                blocked_by: blocked_by.as_deref().map(list).unwrap_or_default(),
+                workflow: filled(workflow),
+                feature: filled(feature),
+            };
+            (Action::New(ticket), asking)
+        }
+        Commands::AutoStop(on) => on_pass(on, PassAction::Stop),
+        Commands::AutoResume(on) => on_pass(on, PassAction::Resume),
+        Commands::AutoMerge(on) => on_pass(on, PassAction::Merge),
+        Commands::AutoDeliver(on) => on_pass(on, PassAction::Deliver),
+        Commands::AutoDiscard(on) => on_pass(on, PassAction::Discard),
+    };
+    let how = act::How { yes: asking.yes, dry_run: asking.dry_run, json: asking.common.json };
+    act(&repo_root(asking.common.repo)?, action, &how)
+}
+
+/// Empty is the same as missing
+fn filled(text: Option<String>) -> Option<String> {
+    text.filter(|t| !t.is_empty())
 }
 
 /// The top of the git repo that dir is in: boards are known by this path, as git gives it
