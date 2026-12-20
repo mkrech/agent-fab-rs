@@ -1,0 +1,226 @@
+{
+  "format": 1,
+  "boards": [
+    {
+      "name": "work/app",
+      "info": {
+        "protocol": 2,
+        "repo": "/home/me/work/app",
+        "repoName": "app",
+        "pid": 4711,
+        "startedAt": 1766239200000,
+        "demo": false,
+        "version": "0.19.1",
+        "daemon": true,
+        "agent": "pi"
+      },
+      "runs": [
+        {
+          "id": "b37607",
+          "title": "Tab\tquote\" ü 😀 \u0001",
+          "repoName": "api-server",
+          "workflow": "ThoroughTicket",
+          "status": "running",
+          "column": "working",
+          "cost": 1e-7,
+          "tokens": 12345678901,
+          "branch": "run/b37607",
+          "baseBranch": "main",
+          "worktree": "/home/me/api-server",
+          "createdAt": 1797768493734,
+          "updatedAt": 1797768497873,
+          "node": "implement"
+        },
+        {
+          "id": "7cdd67",
+          "title": "02: Add --verbose flag to the run command",
+          "repoName": "api-server",
+          "workflow": "ImplementTicket",
+          "status": "waiting",
+          "column": "pending",
+          "cost": 0,
+          "tokens": 0,
+          "branch": "run/7cdd67",
+          "baseBranch": "main",
+          "worktree": "/home/me/api-server",
+          "createdAt": 1797768494438,
+          "updatedAt": 1797768495358,
+          "node": "implement",
+          "question": {
+            "id": "446e37eb-8308-4917-994f-bdf40377135d",
+            "kind": "extension",
+            "title": "Where should --verbose print to?",
+            "options": [
+              {
+                "text": "stderr, so pipes stay clean"
+              },
+              {
+                "text": "stdout"
+              }
+            ],
+            "freeform": false,
+            "createdAt": 1797768495358,
+            "method": "select"
+          }
+        },
+        {
+          "id": "3cc088",
+          "title": "03: Fix config parsing for nested values",
+          "repoName": "api-server",
+          "workflow": "ImplementTicket",
+          "status": "running",
+          "column": "verify",
+          "cost": 0.09,
+          "tokens": 14039,
+          "branch": "run/3cc088",
+          "baseBranch": "main",
+          "worktree": "/home/me/api-server",
+          "createdAt": 1797768495131,
+          "updatedAt": 1797768497895,
+          "node": "checks",
+          "diff": {
+            "files": 1,
+            "added": 118,
+            "removed": 11
+          }
+        }
+      ],
+      "autopilot": [
+        {
+          "id": "p3",
+          "feature": "calc",
+          "branch": "auto/calc-p3",
+          "from": "main",
+          "maxTickets": 10,
+          "deadline": 1766268000000,
+          "startedAt": 1766239200000,
+          "status": "running",
+          "tickets": [
+            {
+              "id": "calc/01",
+              "number": "01",
+              "title": "Ticket 01",
+              "path": ".scratch/calc/issues/01.md",
+              "result": "merged",
+              "workedMs": 3900000.5,
+              "commit": "abc"
+            },
+            {
+              "id": "calc/02",
+              "number": "02",
+              "title": "Ticket 02",
+              "path": ".scratch/calc/issues/02.md",
+              "result": "skipped",
+              "reason": "blocked by 04"
+            },
+            {
+              "id": "calc/03",
+              "number": "03",
+              "title": "Ticket 03",
+              "path": ".scratch/calc/issues/03.md",
+              "result": "running",
+              "run": "a1b2c3",
+              "startedAt": 1766239300000
+            }
+          ],
+          "current": "a1b2c3",
+          "only": [
+            "calc/01",
+            "calc/02",
+            "calc/03"
+          ]
+        },
+        {
+          "id": "p2",
+          "feature": "calc",
+          "branch": "auto/calc-p2",
+          "from": "main",
+          "maxTickets": 10,
+          "deadline": 1766268000000,
+          "startedAt": 1766239200000,
+          "status": "halted",
+          "tickets": [
+            {
+              "id": "calc/05",
+              "number": "05",
+              "title": "Ticket 05",
+              "path": ".scratch/calc/issues/05.md",
+              "result": "failed",
+              "reason": "checks red",
+              "startedAt": 1766239200000,
+              "endedAt": 1766239259000
+            }
+          ],
+          "reason": "Ticket 05: checks red"
+        }
+      ]
+    },
+    {
+      "name": "private/app",
+      "info": {
+        "protocol": 2,
+        "repo": "/home/me/private/app",
+        "repoName": "app",
+        "pid": 4711,
+        "startedAt": 1766239200000,
+        "demo": false,
+        "version": "0.19.1",
+        "daemon": false,
+        "agent": "pi"
+      },
+      "runs": [],
+      "autopilot": []
+    },
+    {
+      "name": "lib",
+      "info": {
+        "protocol": 2,
+        "repo": "/home/me/lib",
+        "repoName": "lib",
+        "pid": 4711,
+        "startedAt": 1766239200000,
+        "demo": false,
+        "version": "0.19.1",
+        "daemon": true,
+        "agent": "pi",
+        "later": {
+          "field": [
+            1.5,
+            null,
+            {}
+          ]
+        }
+      },
+      "runs": [],
+      "autopilot": [
+        {
+          "id": "q2",
+          "feature": "calc",
+          "branch": "auto/calc-q2",
+          "from": "main",
+          "maxTickets": 10,
+          "deadline": 1766268000000,
+          "startedAt": 1766239200000,
+          "status": "finished",
+          "tickets": [],
+          "closed": "delivered",
+          "prUrl": "https://example.com/pull/7",
+          "reason": "done"
+        }
+      ]
+    },
+    {
+      "name": "demo",
+      "info": {
+        "protocol": 1,
+        "repo": "/tmp/x/demo-a",
+        "repoName": "demo",
+        "pid": 1,
+        "startedAt": 5,
+        "demo": true
+      },
+      "runs": [],
+      "autopilot": []
+    }
+  ]
+}

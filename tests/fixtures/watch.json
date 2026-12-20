@@ -1,0 +1,18 @@
+[
+  {
+    "json": "{\"format\":1,\"boards\":[{\"name\":\"app\",\"info\":{\"protocol\":2,\"repo\":\"/home/me/work/app\",\"repoName\":\"app\",\"pid\":4711,\"startedAt\":1766239200000,\"demo\":false,\"version\":\"0.19.1\",\"daemon\":true,\"agent\":\"pi\"},\"runs\":[{\"id\":\"b37607\",\"title\":\"Tab\\tquote\\\" ü 😀 \\u0001\",\"repoName\":\"api-server\",\"workflow\":\"ThoroughTicket\",\"status\":\"running\",\"column\":\"working\",\"cost\":1e-7,\"tokens\":12345678901,\"branch\":\"run/b37607\",\"baseBranch\":\"main\",\"worktree\":\"/home/me/api-server\",\"createdAt\":1797768493734,\"updatedAt\":1797768497873,\"node\":\"implement\"},{\"id\":\"7cdd67\",\"title\":\"02: Add --verbose flag to the run command\",\"repoName\":\"api-server\",\"workflow\":\"ImplementTicket\",\"status\":\"waiting\",\"column\":\"pending\",\"cost\":0,\"tokens\":0,\"branch\":\"run/7cdd67\",\"baseBranch\":\"main\",\"worktree\":\"/home/me/api-server\",\"createdAt\":1797768494438,\"updatedAt\":1797768495358,\"node\":\"implement\",\"question\":{\"id\":\"446e37eb-8308-4917-994f-bdf40377135d\",\"kind\":\"extension\",\"title\":\"Where should --verbose print to?\",\"options\":[{\"text\":\"stderr, so pipes stay clean\"},{\"text\":\"stdout\"}],\"freeform\":false,\"createdAt\":1797768495358,\"method\":\"select\"}},{\"id\":\"3cc088\",\"title\":\"03: Fix config parsing for nested values\",\"repoName\":\"api-server\",\"workflow\":\"ImplementTicket\",\"status\":\"running\",\"column\":\"verify\",\"cost\":0.09,\"tokens\":14039,\"branch\":\"run/3cc088\",\"baseBranch\":\"main\",\"worktree\":\"/home/me/api-server\",\"createdAt\":1797768495131,\"updatedAt\":1797768497895,\"node\":\"checks\",\"diff\":{\"files\":1,\"added\":118,\"removed\":11}}]}]}\n",
+    "text": "agent-fab app · /home/me/work/app · 3 run(s), 2 running, 1 waiting\n  ? #7cdd67 02: Add --verbose flag to the run command: Where should --verbose print to?  stderr, so pipes stay clean, stdout\n    #b37607 Tab\tquote\" ü 😀 \u0001  (Working, running: implement)\n    #3cc088 03: Fix config parsing for nested values  (Verify, running: checks)\n"
+  },
+  {
+    "json": "{\"format\":1,\"boards\":[{\"name\":\"app\",\"info\":{\"protocol\":2,\"repo\":\"/home/me/private/app\",\"repoName\":\"app\",\"pid\":4711,\"startedAt\":1766239200000,\"demo\":false,\"version\":\"0.19.1\",\"daemon\":false,\"agent\":\"pi\"},\"runs\":[]}]}\n",
+    "text": "agent-fab app · /home/me/private/app · 0 run(s), 0 running, 0 waiting\n  (no runs)\n"
+  },
+  {
+    "json": "{\"format\":1,\"boards\":[{\"name\":\"lib\",\"info\":{\"protocol\":2,\"repo\":\"/home/me/lib\",\"repoName\":\"lib\",\"pid\":4711,\"startedAt\":1766239200000,\"demo\":false,\"version\":\"0.19.1\",\"daemon\":true,\"agent\":\"pi\",\"later\":{\"field\":[1.5,null,{}]}},\"runs\":[]}]}\n",
+    "text": "agent-fab lib · /home/me/lib · 0 run(s), 0 running, 0 waiting\n  (no runs)\n"
+  },
+  {
+    "json": "{\"format\":1,\"boards\":[{\"name\":\"demo\",\"info\":{\"protocol\":1,\"repo\":\"/tmp/x/demo-a\",\"repoName\":\"demo\",\"pid\":1,\"startedAt\":5,\"demo\":true},\"runs\":[]}]}\n",
+    "text": "agent-fab demo · simulated runs · 0 run(s), 0 running, 0 waiting\n  (no runs)\n"
+  }
+]

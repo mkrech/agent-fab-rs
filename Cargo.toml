@@ -1,0 +1,19 @@
+[package]
+name = "agent-fab-rs"
+version = "0.1.0"
+edition = "2024"
+description = "A trial of agent-fab's command line in Rust: status and watch, so far"
+license = "MIT"
+repository = "https://github.com/mkrech/agent-fab-rs"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+# the order of the fields and the numbers stay as the daemon wrote them
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+sha2 = "0.10"
+
+[dev-dependencies]
+tempfile = "3"
