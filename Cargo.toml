@@ -18,6 +18,8 @@ petri-runtime = { git = "https://github.com/lithoscomputer/petri", rev = "6953f6
 regex = "1"
 rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
+# the keys of Petri's context, which it already has
+smol_str = "0.3"
 # the order of the fields and the numbers stay as the daemon wrote them
 serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
 sha2 = "0.10"

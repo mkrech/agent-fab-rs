@@ -171,14 +171,21 @@ pub fn run(
     let uncommitted = uncommitted
         .map(|why| format!("\n  NOT all of it is committed ({why}): see {worktree_path}"))
         .unwrap_or_default();
+    let tags: Vec<&str> = journal.versions.iter().map(|version| version.tag.as_str()).collect();
     let out = format!(
         "run {id} {title}: {status}{error}{uncommitted}\n  its changes   git diff {}\n  to take them  git merge --no-ff {target}\n  \
-         to clean up   git worktree remove --force {} && git branch -D {branch}\n  what was said {}",
+         to clean up   {}\n  what was said {}",
         word(&format!("{base}...{target}")),
-        word(&worktree_path),
+        clean_up(&worktree_path, &branch, &tags),
         file.display()
     );
     Ok(Outcome { code, ..Outcome::found(out) })
+}
+
+/// What takes the run away: its worktree, its branch and the tags of its versions, as agent-fab does
+fn clean_up(worktree: &str, branch: &str, tags: &[&str]) -> String {
+    let tags = if tags.is_empty() { String::new() } else { format!(" && git tag -d {}", tags.join(" ")) };
+    format!("git worktree remove --force {} && git branch -D {branch}{tags}", word(worktree))
 }
 
 #[derive(Serialize)]
@@ -361,7 +368,8 @@ fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
                 .collect()
         };
         let mut nodes = vec![];
-        for node in text("to") {
+        // not the one that this program adds where no edge leads on
+        for node in text("to").into_iter().filter(|node| !node.starts_with(workflow::DEAD_END_PREFIX)) {
             if !nodes.contains(&node) {
                 nodes.push(node);
             }
@@ -516,6 +524,28 @@ mod tests {
             exclude(&top, &top.join(worktrees)).unwrap();
         }
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n/runs\\[1\\]/in/\n/a\\#b-run-*/\n");
+    }
+
+    #[test]
+    fn cleans_up_the_versions_too() {
+        assert_eq!(clean_up("/a b", "run/x", &[]), "git worktree remove --force '/a b' && git branch -D run/x");
+        assert_eq!(
+            clean_up("/a", "run/x", &["run/x/v1", "run/x/v2"]),
+            "git worktree remove --force /a && git branch -D run/x && git tag -d run/x/v1 run/x/v2"
+        );
+    }
+
+    #[test]
+    fn refuses_nodes_it_cannot_run() {
+        for node in ["shape=hexagon, label=\"Ask\"", "shape=tab, prompt=\"Just say it\""] {
+            let text = format!(
+                "digraph W {{\n  graph [goal=\"{{{{ inputs.ticket }}}}\"]\n  exit [shape=Msquare]\n  a [{node}]\n  \
+                 start -> a -> exit\n}}\n"
+            );
+            let workflow = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
+            let why = graph(&workflow, "a.md").map(|_| ()).unwrap_err();
+            assert!(why.starts_with("workflow w is invalid: "), "{node}: {why}");
+        }
     }
 
     #[test]

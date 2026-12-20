@@ -19,7 +19,14 @@ const OWN: [&str; 3] = ["budget", "budget_steer", "version"];
 /// The script of the node that ends a run where no edge leads on
 pub const DEAD_END: &str = "agent-fab:no-edge";
 
-const DEAD_END_PREFIX: &str = "agent_fab_no_edge_";
+/// The label of the edge from a dead end to the retry target of its node
+pub const RETRY: &str = "agent-fab:retry";
+
+/// Where a failed stage goes when no edge of its own takes it, as agent-fab reads them: the node's first, then
+/// the graph's
+const RETRY_TARGETS: [&str; 2] = ["retry_target", "fallback_retry_target"];
+
+pub const DEAD_END_PREFIX: &str = "agent_fab_no_edge_";
 
 macro_rules! bundled {
     ($($name:literal),* $(,)?) => {
@@ -61,8 +68,11 @@ pub enum Source {
 }
 
 impl Source {
-    /// A file beside the workflow
+    /// A file beside the workflow, or in the home directory for ~/, as agent-fab reads them
     pub fn read(&self, path: &str) -> Option<String> {
+        if let Some(path) = path.strip_prefix("~/") {
+            return std::fs::read_to_string(std::env::home_dir()?.join(path)).ok();
+        }
         match self {
             Source::Repo(dir) => std::fs::read_to_string(dir.join(path)).ok(),
             Source::Bundled => BUNDLED.iter().find(|(name, _)| *name == path).map(|(_, text)| (*text).into()),
@@ -128,13 +138,17 @@ fn all(repo: &Path) -> Vec<Found> {
 
 fn read(workflow: Workflow) -> Found {
     match parse(&workflow.file, &workflow.text) {
-        Ok(dot) => Found { graph: Some(dot.name.name.clone()), parsed: Ok(takes_ticket(&dot)), workflow },
+        Ok(dot) => {
+            let takes = takes_ticket(&dot, &workflow.source);
+            Found { graph: Some(dot.name.name.clone()), parsed: Ok(takes), workflow }
+        }
         Err(why) => Found { graph: None, parsed: Err(why.to_string()), workflow },
     }
 }
 
-/// Whether it asks for {{ inputs.ticket }}, in its goal or stylesheet or in a node's prompt or script
-fn takes_ticket(dot: &DotGraph) -> bool {
+/// Whether it asks for {{ inputs.ticket }}, in its goal or stylesheet or in a node's prompt or script, also in
+/// the file that one names with @
+fn takes_ticket(dot: &DotGraph, source: &Source) -> bool {
     static TICKET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*inputs\.ticket\s*\}\}").unwrap());
     let mut takes = false;
     walk(&dot.statements, &mut |statement| {
@@ -145,8 +159,13 @@ fn takes_ticket(dot: &DotGraph) -> bool {
             _ => &[],
         };
         let named = ["goal", "model_stylesheet", "prompt", "script"];
-        let text = |attr: &&Attr| named.contains(&attr.key.as_str()).then(|| attr.value.as_text());
-        takes |= attrs.iter().filter_map(|attr| text(&attr)).any(|text| TICKET.is_match(&text));
+        let text = |attr: &Attr| {
+            let text = attr.value.as_text();
+            let file = matches!(attr.key.as_str(), "prompt" | "script").then(|| text.strip_prefix('@')).flatten();
+            file.map_or(Some(text.clone()), |path| source.read(path))
+        };
+        let asked = attrs.iter().filter(|attr| named.contains(&attr.key.as_str())).filter_map(text);
+        takes |= asked.into_iter().any(|text| TICKET.is_match(&text));
     });
     takes
 }
@@ -207,6 +226,9 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
     let mut edits: Vec<(usize, usize, String)> = vec![];
     let mut extras = Extras::default();
     let mut ways = Ways::default();
+    let mut wrong: Vec<String> = vec![];
+    // by node and for the graph (""): the retry targets in their order
+    let mut retries: BTreeMap<String, [Option<String>; 2]> = BTreeMap::new();
     let offsets = Offsets::new(text);
     scan(&dot.statements, &Scope::default(), true, &mut BTreeSet::new(), &mut |found| match found {
         Seen::Own(attr) => {
@@ -216,13 +238,32 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
             edits.push((start, start + written, format!("\"x.{}\"", attr.key)));
         }
         Seen::Setting(attr, on) => {
-            let yes = matches!(&attr.value, AstValue::Bool(true)) || attr.value.as_text() == "true";
+            let yes = boolean(&attr.value);
+            let text = attr.value.as_text();
+            // as agent-fab checks them; Petri does not see them
             match (attr.key.as_str(), on) {
-                ("budget", On::Top) => extras.budget_ms = duration(&attr.value.as_text()),
-                ("budget_steer", On::Top) => extras.budget_steer = yes,
-                ("version", On::Node(node)) if yes => drop(extras.versions.insert(node.into())),
-                ("version", On::Node(node)) => drop(extras.versions.remove(node)),
+                ("budget", On::Top) => match duration(&text).filter(|ms| *ms > 0) {
+                    Some(ms) => extras.budget_ms = Some(ms),
+                    None => wrong.push(format!("budget \"{text}\" is not a duration (e.g. 20m, 1h)")),
+                },
+                ("budget_steer", On::Top) => match yes {
+                    Some(yes) => extras.budget_steer = yes,
+                    None => wrong.push("Graph attribute budget_steer must be true or false".into()),
+                },
+                ("version", On::Node(node)) => match yes {
+                    Some(true) => drop(extras.versions.insert(node.into())),
+                    Some(false) => drop(extras.versions.remove(node)),
+                    None => wrong.push(format!("\"{node}\": version must be true or false")),
+                },
                 ("max_visits", On::Node(node)) => drop(extras.limits.insert(node.into())),
+                (key, On::Node(_) | On::Top) if RETRY_TARGETS.contains(&key) => {
+                    let of = match on {
+                        On::Node(node) => node,
+                        _ => "",
+                    };
+                    let at = usize::from(key == RETRY_TARGETS[1]);
+                    retries.entry(of.into()).or_default()[at] = Some(text).filter(|text| !text.trim().is_empty());
+                }
                 _ => {}
             }
         }
@@ -237,6 +278,12 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
             ways.nodes.entry(to.into()).or_default();
         }
     });
+    let exit = ways.exit().map(String::from);
+    let without = ways.nodes.iter().find(|(id, edges)| edges.is_empty() && Some(*id) != exit.as_ref());
+    wrong.extend(without.map(|(id, _)| format!("Node \"{id}\" has no outgoing edge")));
+    if let Some(first) = wrong.into_iter().next() {
+        return Err(first);
+    }
     edits.sort_by_key(|(start, ..)| *start);
     let mut adapted = String::new();
     let mut at = 0;
@@ -254,19 +301,93 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
         .map(|(id, _)| id)
         .collect();
     if let (false, Some(exit)) = (dead_ends.is_empty(), ways.exit()) {
-        let end = adapted.rfind('}').ok_or("The workflow has no end")?;
+        let end = closing_brace(&adapted).ok_or("The workflow has no end")?;
         let mut more =
             String::from("\n    // by agent-fab-rs: where no edge leads on, the run fails, as in agent-fab\n");
-        for node in dead_ends {
-            let dead = format!("{DEAD_END_PREFIX}{node}");
+        let names = (1..).map(|n| format!("{DEAD_END_PREFIX}{n}")).filter(|name| !ways.nodes.contains_key(name));
+        let graph = retries.get("").cloned().unwrap_or_default();
+        for (node, dead) in dead_ends.into_iter().zip(names) {
+            let own = retries.get(node).cloned().unwrap_or_default();
+            let retry = own.into_iter().chain(graph.clone()).flatten().next();
+            let (node, exit) = (quoted_id(node), quoted_id(exit));
+            // passed as often as its node is, which has its own limit
             more += &format!(
-                "    {dead} [shape=parallelogram, label=\"No matching edge\", script=\"@{DEAD_END}\", on_failure=\"exit\"]\n    \
-                 {node} -> {dead}\n    {dead} -> {exit}\n"
+                "    {dead} [shape=parallelogram, label=\"No matching edge\", script=\"@{DEAD_END}\", on_failure=\"exit\", \
+                 max_visits=500]\n    {node} -> {dead}\n    {dead} -> {exit}\n"
             );
+            if let Some(retry) = retry {
+                more += &format!("    {dead} -> {} [label=\"{RETRY}\"]\n", quoted_id(&retry));
+            }
         }
         adapted.insert_str(end, &more);
     }
     Ok((adapted, extras))
+}
+
+/// true or false, as agent-fab reads them: whatever the case
+fn boolean(value: &AstValue) -> Option<bool> {
+    match value {
+        AstValue::Bool(yes) => Some(*yes),
+        other => match other.as_text().trim().to_lowercase().as_str() {
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => None,
+        },
+    }
+}
+
+/// A node's id as DOT takes it, whatever it is
+fn quoted_id(id: &str) -> String {
+    format!("\"{}\"", id.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// Where the brace that ends the graph is: not one in a string or comment, nor after the graph
+fn closing_brace(text: &str) -> Option<usize> {
+    let mut depth = 0;
+    let mut chars = text.char_indices().peekable();
+    let mut line_start = true;
+    while let Some((at, c)) = chars.next() {
+        let starts_line = std::mem::replace(&mut line_start, c == '\n');
+        match c {
+            '"' => {
+                while let Some((_, c)) = chars.next() {
+                    match c {
+                        '\\' => drop(chars.next()),
+                        '"' => break,
+                        _ => {}
+                    }
+                }
+            }
+            '#' if starts_line => {
+                chars.by_ref().find(|(_, c)| *c == '\n');
+                line_start = true;
+            }
+            '/' if chars.peek().is_some_and(|(_, c)| *c == '/') => {
+                chars.by_ref().find(|(_, c)| *c == '\n');
+                line_start = true;
+            }
+            '/' if chars.peek().is_some_and(|(_, c)| *c == '*') => {
+                chars.next();
+                let mut star = false;
+                for (_, c) in chars.by_ref() {
+                    if star && c == '/' {
+                        break;
+                    }
+                    star = c == '*';
+                }
+            }
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(at);
+                }
+            }
+            ' ' | '\t' => line_start = starts_line,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The edges of each node, whether each has a condition
@@ -294,6 +415,7 @@ enum Seen<'a> {
     Edge(&'a str, &'a str, bool),
 }
 
+#[derive(Clone, Copy)]
 enum On<'a> {
     /// The graph itself, not a subgraph
     Top,
@@ -335,7 +457,8 @@ fn scan<'a>(
         attrs.iter().copied().filter(is_own).for_each(|attr| each(Seen::Own(attr)));
         match statement {
             Statement::GraphAttrs(_) | Statement::GraphAttr(_) => {
-                for attr in attrs.iter().copied().filter(is_own) {
+                let read = |attr: &&Attr| is_own(attr) || RETRY_TARGETS.contains(&attr.key.as_str());
+                for attr in attrs.iter().copied().filter(read) {
                     each(Seen::Setting(attr, if top { On::Top } else { On::Other }));
                 }
             }
@@ -368,7 +491,7 @@ fn scan<'a>(
 /// What a node's attributes, its own and those of its scope, say to this program
 fn node_settings<'a>(id: &'a str, all: &[&'a Attr], each: &mut impl FnMut(Seen<'a>)) {
     let last = |key: &str| all.iter().rev().find(|a| a.key == key).copied();
-    for key in ["version", "max_visits"] {
+    for key in ["version", "max_visits", RETRY_TARGETS[0], RETRY_TARGETS[1]] {
         if let Some(attr) = last(key) {
             each(Seen::Setting(attr, On::Node(id)));
         }
@@ -428,13 +551,19 @@ mod tests {
         std::fs::write(workflows.join("copy.dot"), format!("digraph Special {{ graph [{ticket}] }}")).unwrap();
         std::fs::write(workflows.join("plain.dot"), "digraph Plain { a -> b }").unwrap();
         std::fs::write(workflows.join("broken.dot"), "digraph {").unwrap();
+        std::fs::create_dir_all(workflows.join("prompts")).unwrap();
+        std::fs::write(workflows.join("prompts/mine.md"), "Build {{ inputs.ticket }}").unwrap();
+        std::fs::write(workflows.join("by-file.dot"), "digraph F { a [prompt=\"@prompts/mine.md\"] }").unwrap();
 
         let quick = find(dir.path(), "Quick Ticket").unwrap();
         assert_eq!((quick.source, quick.text.contains("Mine")), (Source::Repo(workflows), true));
         assert_eq!(find(dir.path(), "special").unwrap().name, "copy");
+        assert_eq!(find(dir.path(), "by-file").unwrap().name, "by-file");
         assert_eq!(find(dir.path(), "thorough-ticket").unwrap().source, Source::Bundled);
         let refused = |name: &str| find(dir.path(), name).unwrap_err();
-        assert!(refused("plain").starts_with("workflow plain takes no ticket; there are copy, quick-ticket, "));
+        assert!(
+            refused("plain").starts_with("workflow plain takes no ticket; there are by-file, copy, quick-ticket, ")
+        );
         assert!(refused("nothing").starts_with("no workflow nothing; there are "));
         assert!(refused("broken").starts_with("workflow broken is invalid: "));
     }
@@ -458,11 +587,48 @@ mod tests {
         };
         assert_eq!(extras, expected);
         // b and c have only edges with a condition: where none holds, the run ends as in agent-fab
-        for node in ["b", "c"] {
-            let dead = format!("{DEAD_END_PREFIX}{node}");
-            assert!(adapted.contains(&format!("{node} -> {dead}\n    {dead} -> exit\n")), "{adapted}");
+        for (node, n) in [("b", 1), ("c", 2)] {
+            let dead = format!("{DEAD_END_PREFIX}{n}");
+            assert!(adapted.contains(&format!("\"{node}\" -> {dead}\n    {dead} -> \"exit\"\n")), "{adapted}");
         }
-        assert!(!adapted.contains(&format!("{DEAD_END_PREFIX}a")));
+        assert!(!adapted.contains(&format!("{DEAD_END_PREFIX}3")));
+    }
+
+    #[test]
+    fn ends_a_run_at_a_node_of_any_name() {
+        let text = "digraph Q {\n  done [shape=Msquare, label=\"}\"]\n  \"run \\\"all\\\" tests\" [script=\"x\"] /* } */\n  \
+                    start -> \"run \\\"all\\\" tests\"\n  \"run \\\"all\\\" tests\" -> done [condition=\"outcome=succeeded\"]\n}\n\
+                    // after the graph: }\n";
+        let (adapted, _) = adapted(&own(text)).unwrap();
+        let dead = format!("{DEAD_END_PREFIX}1");
+        let added =
+            format!("    \"run \\\"all\\\" tests\" -> {dead}\n    {dead} -> \"done\"\n}}\n// after the graph: }}\n");
+        assert!(adapted.ends_with(&added), "{adapted}");
+        frontend_attractor::dot::parse("q.dot", &adapted).unwrap();
+        let text = "digraph {\n  # }\n a [x=\"{\", y=\"\\\"}\"] // }\n/* } */}";
+        assert_eq!(closing_brace(text), Some(text.len() - 1));
+        // # is a comment only at the start of a line, as Petri reads it
+        assert_eq!(closing_brace("digraph { # }\n}"), Some(12));
+    }
+
+    #[test]
+    fn refuses_what_agent_fab_refuses() {
+        let with = |graph: &str, node: &str| {
+            let text = format!(
+                "digraph W {{\n  graph [{graph}]\n  exit [shape=Msquare]\n  a [{node}]\n  start -> a -> exit\n}}\n"
+            );
+            adapted(&own(&text)).map(|(_, extras)| extras)
+        };
+        assert_eq!(with("budget=\"1h30m\"", "").unwrap_err(), "budget \"1h30m\" is not a duration (e.g. 20m, 1h)");
+        assert_eq!(with("budget=\"0\"", "").unwrap_err(), "budget \"0\" is not a duration (e.g. 20m, 1h)");
+        assert_eq!(with("budget_steer=maybe", "").unwrap_err(), "Graph attribute budget_steer must be true or false");
+        assert_eq!(with("goal=x", "version=\"yes\"").unwrap_err(), "\"a\": version must be true or false");
+        // whatever the case, as agent-fab reads it
+        let extras = with("budget=\"5m\", budget_steer=\" TRUE \"", "version=False").unwrap();
+        assert_eq!((extras.budget_ms, extras.budget_steer, extras.versions.len()), (Some(300_000), true, 0));
+        assert!(with("goal=x", "version=\"True\"").unwrap().versions.contains("a"));
+        let lost = own("digraph L {\n  exit [shape=Msquare]\n  start -> a\n  start -> exit\n}\n");
+        assert_eq!(adapted(&lost).unwrap_err(), "Node \"a\" has no outgoing edge");
     }
 
     #[test]

@@ -31,14 +31,16 @@ pub const GIT_SETTINGS: &str = "gitconfig";
 pub const TEMPORARY: &str = "tmp";
 
 /// macOS's mktemp makes a file for which it is given no template in the user's temporary directory, whatever
-/// TMPDIR says, and a fenced run cannot write there; agent-fab's resolve.sh calls it so
+/// TMPDIR says, also with a prefix (-t), and a fenced run cannot write there; agent-fab's resolve.sh calls it so
 const MKTEMP: &str = r#"#!/bin/sh
-# by agent-fab-rs, for a fenced run: TMPDIR for a file or directory without a template
+# by agent-fab-rs, for a fenced run: TMPDIR for a file or directory without a template or directory of its own
 skip=
 for arg; do
   if [ -n "$skip" ]; then skip=; continue; fi
   case $arg in
-    -p | -t) skip=1 ;;
+    -*t) skip=1 ;;
+    -*t*) ;;
+    -*p*) exec /usr/bin/mktemp "$@" ;;
     -*) ;;
     *) exec /usr/bin/mktemp "$@" ;;
   esac

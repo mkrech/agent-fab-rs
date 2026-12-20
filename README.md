@@ -42,7 +42,9 @@ cargo run -- run calc/03 --isolation srt
 cargo run -- run calc/03 --workflow quick-ticket        # not the one the ticket names
 ```
 
-The run takes the workflow that the ticket names in a line `**Workflow:** quick-ticket`, else `implement-ticket`, by the name of its file or of its graph. It looks for it in the repo's `.board/workflows` first, then in agent-fab's own ticket workflows, which this program has a copy of in [`workflows/`](workflows): `implement-ticket`, `quick-ticket`, `thorough-ticket`, `research-ticket`, `audit-ticket` and `versions-ticket`. Only one that takes a ticket (`{{ inputs.ticket }}`) can run.
+The run takes the workflow that the ticket names in a line `**Workflow:** quick-ticket`, else `implement-ticket`, by the name of its file or of its graph. It looks for it in the repo's `.board/workflows` first, then in agent-fab's own ticket workflows, which this program has a copy of in [`workflows/`](workflows): `implement-ticket`, `quick-ticket`, `thorough-ticket`, `research-ticket`, `audit-ticket` and `versions-ticket`. Only one that takes a ticket (`{{ inputs.ticket }}`, also in a file it names with `@`) can run. A path with `@~/` is in your home directory, as in agent-fab.
+
+A workflow of the repo's own runs as in agent-fab, as far as this program has its parts: the attributes `budget`, `budget_steer` and `version`, which it checks as agent-fab does, `max_visits`, `retry_target`, `on_failure`, the model of a node (`model`, `provider`, `reasoning_effort`, `model_stylesheet`), and the values `internal.*` and `current_node` for the conditions of its edges. `internal.label.<node>` is the label that the node chose, for the edges of the nodes after it: its own edges still see the one of its last visit, as in agent-fab.
 
 The run has a worktree next to the repo and a branch `run/<id>`, with a commit after every stage, and one at the end for what a stage did that was cancelled or failed. In the end it names the git commands to look at its changes, to merge them and to clean up. Its history and pi's sessions are in `~/.agent-fab/runs/<id>/` (`AGENT_FAB_RUNS_DIR` names another directory). It ends with 0 when the run succeeded, else with 1.
 
@@ -52,7 +54,7 @@ The run has a worktree next to the repo and a branch `run/<id>`, with a commit a
 
 `--isolation local`, the default, is none: a run may do all that you may. With `--isolation srt`, every agent and every check runs in Anthropic's [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`npm install -g @anthropic-ai/sandbox-runtime`):
 
-- It writes only in the worktree, to pi's sessions of this run, to its own copy of pi's settings, to a directory for temporary files that goes when the run ends, and to `/tmp/claude`, which srt always allows. `TMPDIR` names that directory. On macOS, `mktemp` without a template does not ask `TMPDIR`, so the run has its own `mktemp` first in the `PATH`, which adds it.
+- It writes only in the worktree, to pi's sessions of this run, to its own copy of pi's settings, to a directory for temporary files that goes when the run ends, and to `/tmp/claude`, which srt always allows. `TMPDIR` names that directory. On macOS, `mktemp` without a template does not ask `TMPDIR`, not even with a prefix (`-t`), so the run has its own `mktemp` first in the `PATH`, which adds it.
 - pi runs with that copy of its settings and login. Only tokens that it renews for a login go back to yours, within seconds and at the end. The copy goes when the run ends. If the run itself is killed, two copies stay in the run's directory: `agent` with the login, and `gitconfig` with your git settings.
 - It reads nothing in your home directory but the worktree, the repo's `.git`, git's settings with the files they include, and pi's directory with what links in it lead to. That one has pi's login, so an agent can read it.
 - It gets all environment variables of the shell that you start it in, with the tokens in them. An agent can read these, too, and send them to a host that the repo allows: start the run without those that it does not need, for example with `env -u GITHUB_TOKEN`.
@@ -73,7 +75,7 @@ What it does not keep out: a process that detaches itself outlives the run, stil
 ### Not as in agent-fab
 
 - Only with pi. When `--agent`, `AGENT_FAB_AGENT` or `.board/config.json` names another agent, no run starts.
-- Of a workflow's own attributes, `budget`, `budget_steer`, `version` and `max_visits` count; sub-workflows (`lib/`) and pull requests are not there yet. Nobody can ask a run to stop, so `internal.stop_requested` is always false. The check of `research-ticket` looks at the links of the sources: with `--isolation srt`, `.board/isolation.json` has to allow their hosts, else it leaves them to the review.
+- Sub-workflows (`lib/`, `import`), nodes for a person or a prompt without tools, and pull requests are not there yet: a workflow with one does not start. Nobody can ask a run to stop, so `internal.stop_requested` is always false. The check of `research-ticket` looks at the links of the sources: with `--isolation srt`, `.board/isolation.json` has to allow their hosts, else it leaves them to the review.
 - The board does not show the run, and neither knows of the other: do not start the same ticket on both.
 - No resume, no steering, and pi's questions are declined, as nobody is there to answer.
 - When pi ends during a stage, the next stage of that thread goes on with its session in a new pi.
@@ -124,7 +126,7 @@ cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 cargo fmt --check
 ```
 
-The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
+The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab

@@ -61,11 +61,12 @@ fn copy_workflows(from: &Path, to: &Path) {
 
 impl Place {
     fn new(ticket: &str, check: &str, answers: &Value) -> Place {
-        Place::with(ticket, None, &json!({}), check, answers)
+        Place::with(ticket, None, false, &json!({}), check, answers)
     }
 
-    /// files: more of the repo, by path
-    fn with(ticket: &str, workflow: Option<&str>, files: &Value, check: &str, answers: &Value) -> Place {
+    /// files: more of the repo, by path, and of the home directory with ~/. bundled: without a copy of the
+    /// workflows in the repo, which agent-fab would need
+    fn with(ticket: &str, workflow: Option<&str>, bundled: bool, files: &Value, check: &str, answers: &Value) -> Place {
         let dir = common::sockets();
         let root = dir.path().canonicalize().unwrap();
         let place = Place { dir, root };
@@ -75,12 +76,13 @@ impl Place {
         executable(&place.root.join("pi/pi"));
         place.write(&format!("app/{ticket}"), &ticket_text(workflow));
         place.write("app/.board/check.sh", check);
-        if workflow.is_some() {
+        if workflow.is_some() && !bundled {
             let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join("workflows");
             copy_workflows(&ours, &place.root.join("app/.board/workflows"));
         }
         for (path, text) in files.as_object().unwrap() {
-            place.write(&format!("app/{path}"), text.as_str().unwrap());
+            let path = path.strip_prefix("~/").map_or_else(|| format!("app/{path}"), String::from);
+            place.write(&path, text.as_str().unwrap());
         }
         git(&place.repo(), &["init", "-q", "-b", "main"]);
         place.commit();
@@ -112,8 +114,13 @@ impl Place {
     }
 
     fn told(&self) -> Vec<Value> {
-        let told = std::fs::read_to_string(self.root.join("pi/told.jsonl")).unwrap_or_default();
-        told.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
+        self.lines("told")
+    }
+
+    /// What the fake pi wrote down in pi/<name>.jsonl
+    fn lines(&self, name: &str) -> Vec<Value> {
+        let lines = std::fs::read_to_string(self.root.join(format!("pi/{name}.jsonl"))).unwrap_or_default();
+        lines.lines().map(|line| serde_json::from_str(line).unwrap()).collect()
     }
 
     /// Nothing of a run is there
@@ -158,7 +165,8 @@ fn goes_the_way_agent_fab_goes() {
         let ticket = run["ticket"].as_str().unwrap();
         let (workflow, check) = (run["workflow"].as_str(), run["check"].as_str().unwrap());
         let files = if run["files"].is_null() { json!({}) } else { run["files"].clone() };
-        let place = Place::with(ticket, workflow, &files, check, &run["answers"]);
+        let bundled = run["bundled"].as_bool().unwrap_or(false);
+        let place = Place::with(ticket, workflow, bundled, &files, check, &run["answers"]);
         let out = output(&mut place.command(&[ticket, "--json"]));
         let got = json_of(&out);
         let (id, worktree) = (got["id"].as_str().unwrap(), got["worktree"].as_str().unwrap());
@@ -180,6 +188,9 @@ fn goes_the_way_agent_fab_goes() {
             assert_eq!((&got["name"], &got["session"]), (&wanted["name"], &wanted["session"]), "{name}, message {at}");
         }
         assert_eq!(told.len(), ran["told"].as_array().unwrap().len(), "{name}");
+        // the model of each pi, and what pi was told while it worked
+        assert_eq!(json!(place.lines("started")), ran["started"], "{name}");
+        assert_eq!(json!(place.lines("steered")), ran["steered"], "{name}");
 
         let lines = |text: String| text.lines().map(String::from).collect::<Vec<_>>();
         let commits = git(Path::new(worktree), &["log", "--reverse", "--format=%an: %s", "main..HEAD"]);
