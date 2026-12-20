@@ -29,7 +29,7 @@ use crate::boards::fab_env;
 use crate::repo::{NOT_FOR_RUNS, Repo, started_by_fab};
 use crate::{JSON_FORMAT, Outcome, exit, note, pretty};
 pub use isolation::Isolation;
-use isolation::{Fence, GIT_SETTINGS, Srt};
+use isolation::{Fence, GIT_SETTINGS, Srt, TEMPORARY};
 use journal::{About, Journal};
 use login::Login;
 use process::Place;
@@ -138,6 +138,7 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     };
     let ended = follow(graph, run, place, login, &dir);
     let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
+    let _ = std::fs::remove_dir_all(dir.join(TEMPORARY));
     let Ended { status, error, journal, uncommitted } = ended?;
 
     let code = if status == "succeeded" { exit::OK } else { exit::FAILED };

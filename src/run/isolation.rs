@@ -28,6 +28,7 @@ pub enum Isolation {
 const FILE: &str = ".board/isolation.json";
 /// In the run's directory, until it ends
 pub const GIT_SETTINGS: &str = "gitconfig";
+pub const TEMPORARY: &str = "tmp";
 const EXAMPLE: &str = r#"e.g. { "network": ["api.anthropic.com"], "read": [], "write": [] }"#;
 
 #[derive(Debug, Default, Deserialize)]
@@ -82,7 +83,8 @@ impl Srt {
         Ok(Srt { program, additions: Additions::of(repo)? })
     }
 
-    /// dir is the run's own directory, where it can write only to sessions and to its copy of pi's settings.
+    /// dir is the run's own directory, where it can write only to sessions, to its copy of pi's settings and
+    /// to a directory for temporary files.
     /// agent is the command of pi, which has to start there
     pub fn fence(
         &self,
@@ -102,8 +104,11 @@ impl Srt {
         let settings = dir.join(GIT_SETTINGS);
         write(&settings, &git_settings(worktree))?;
 
+        let temporary = dir.join(TEMPORARY);
+        std::fs::create_dir(&temporary).map_err(|e| format!("{}: {e}", temporary.display()))?;
+
         let Additions { network, read, write: more } = &self.additions;
-        let own = [real(&worktree.path), real(sessions), real(&login.dir)];
+        let own = [real(&worktree.path), real(sessions), real(&login.dir), real(&temporary)];
         // the copies of pi's settings have links to its extensions
         let shown = [real(Path::new(common.trim())), real(&pi), real(&settings), real(&home.join(".config/git"))];
         let linked: Vec<String> = login.linked.iter().map(|path| real(path)).collect();
@@ -131,10 +136,12 @@ impl Srt {
             ("PI_CODING_AGENT_DIR".into(), text(&login.dir)),
             ("GIT_CONFIG_GLOBAL".into(), text(&settings)),
         ];
+        // srt names /tmp/claude for temporary files, whether it is there or not
+        command.extend(["/usr/bin/env".into(), format!("TMPDIR={}", text(&temporary))]);
         // within the fence, its relative entries are for the worktree, as without one
         let path = std::env::var("PATH").unwrap_or_default();
         if *path != *paths() {
-            command.extend(["/usr/bin/env".into(), format!("PATH={path}")]);
+            command.push(format!("PATH={path}"));
         }
         let tried = |words: &[&str]| {
             let mut fenced = Command::new(&command[0]);

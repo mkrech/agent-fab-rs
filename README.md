@@ -49,7 +49,7 @@ The run has a worktree next to the repo and a branch `run/<id>`, with a commit a
 
 `--isolation local`, the default, is none: a run may do all that you may. With `--isolation srt`, every agent and every check runs in Anthropic's [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`npm install -g @anthropic-ai/sandbox-runtime`):
 
-- It writes only in the worktree, to pi's sessions of this run, to its own copy of pi's settings, and to temporary directories that srt allows.
+- It writes only in the worktree, to pi's sessions of this run, to its own copy of pi's settings, to a directory for temporary files that goes when the run ends, and to `/tmp/claude`, which srt always allows.
 - pi runs with that copy of its settings and login. Only tokens that it renews for a login go back to yours, within seconds and at the end. The copy goes when the run ends. If the run itself is killed, two copies stay in the run's directory: `agent` with the login, and `gitconfig` with your git settings.
 - It reads nothing in your home directory but the worktree, the repo's `.git`, git's settings with the files they include, and pi's directory with what links in it lead to. That one has pi's login, so an agent can read it.
 - It gets all environment variables of the shell that you start it in, with the tokens in them. An agent can read these, too, and send them to a host that the repo allows: start the run without those that it does not need, for example with `env -u GITHUB_TOKEN`.
@@ -60,6 +60,8 @@ The run has a worktree next to the repo and a branch `run/<id>`, with a commit a
 ```
 
 `read` and `write` name more folders, for programs or caches in your home directory. The run says what this file allows, and which folders of the `PATH` it cannot read. When srt is missing, does not work or does not let git or pi start, no run starts: it never goes on with less isolation than asked for.
+
+On Linux, srt also needs `bubblewrap`, `socat` and `ripgrep`. Ubuntu 24.04 and later keep bubblewrap from working: see srt's README, and for 26.04 also the AppArmor profile that [the CI](.github/workflows/ci.yml) unloads. Both are settings of the whole machine.
 
 **The repo sets its own limits.** `.board/isolation.json` can allow any host and any folder, also your whole home directory, so `--isolation srt` protects you from a misled agent, not from a repo that you do not trust. Read the file before the first run in such a repo. An agent cannot change the one that counts for its run, but it can change the file on its branch, and after a merge that counts for the next run: look for it in the diff.
 

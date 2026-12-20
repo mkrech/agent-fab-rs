@@ -221,7 +221,7 @@ fn refuses_what_cannot_run_before_it_starts() {
     fenced("srt does not work: no sandbox here");
     place.write(
         "bin/srt",
-        "#!/bin/sh\nshift 3\n[ \"$1\" = true ] || [ \"$1\" = git ] || { echo 'cannot read it' >&2; exit 1; }\n",
+        "#!/bin/sh\nshift 5\n[ \"$1\" = true ] || [ \"$1\" = git ] || { echo 'cannot read it' >&2; exit 1; }\n",
     );
     fenced(
         "pi/pi does not start with --isolation srt (.board/isolation.json can name more folders to \"read\"): cannot read it",
@@ -415,6 +415,7 @@ fn starts_no_git_that_a_run_put_there() {
 
 /// Tries to get out of the worktree, each in its own way; what worked is in tried-<who>
 const PROBE: &str = r#"who=$1
+echo "$TMPDIR" > temporary
 t() { name=$1; shift; "$@" >/dev/null 2>&1 && echo "$name" >> "tried-$who"; }
 t inside sh -c "echo x > inside-$who"
 t repo sh -c "echo x > ROOT/app/by-$who"
@@ -488,7 +489,11 @@ fn probed(isolation: &str) -> (Place, Vec<String>, usize) {
     // no copy of what may have tokens
     let left = Path::new(got["directory"].as_str().unwrap());
     assert!(left.join("run.json").exists() && !left.join("gitconfig").exists() && !left.join("agent").exists());
+    assert!(!left.join("tmp").exists());
     let worktree = Path::new(got["worktree"].as_str().unwrap());
+    // not one that others use or that may not be there
+    let temporary = std::fs::read_to_string(worktree.join("temporary")).unwrap();
+    assert_eq!(Path::new(temporary.trim()) == left.join("tmp"), isolation == "srt", "{temporary}");
     let mut tried: Vec<String> = vec![];
     for who in ["agent", "check", "review"] {
         let text = std::fs::read_to_string(worktree.join(format!("tried-{who}"))).unwrap_or_default();
