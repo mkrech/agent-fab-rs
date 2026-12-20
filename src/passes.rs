@@ -46,7 +46,7 @@ pub struct Plan {
     pub hours: f64,
     /// As if each ticket merges
     pub order: Vec<Planned>,
-    skipped: Vec<Skipped>,
+    pub skipped: Vec<Skipped>,
     /// Ready too, but over the limit
     #[serde(default)]
     beyond: Vec<String>,
@@ -64,10 +64,10 @@ pub struct Planned {
 }
 
 #[derive(Deserialize)]
-struct Skipped {
-    number: String,
-    title: String,
-    reason: String,
+pub struct Skipped {
+    pub number: String,
+    pub title: String,
+    pub reason: String,
 }
 
 #[derive(Deserialize)]

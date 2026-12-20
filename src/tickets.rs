@@ -8,18 +8,21 @@ use crate::{Outcome, pretty};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Ticket {
-    id: String,
-    title: String,
+pub struct Ticket {
+    pub id: String,
+    pub title: String,
     status: String,
     state: String,
     blocked_by: Vec<String>,
     criteria: Criteria,
-    workflow: Option<String>,
+    pub workflow: Option<String>,
     uncommitted: bool,
     warnings: Vec<String>,
     run: Option<Run>,
-    start_blocker: Option<String>,
+    pub start_blocker: Option<String>,
+    pub path: String,
+    /// Only when the board was asked for this ticket
+    pub text: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -53,13 +56,18 @@ pub fn tickets(repo: &str, feature: Option<&str>, as_json: bool) -> Result<Outco
     Ok(Outcome { notes: if lines.is_empty() { vec![none] } else { vec![] }, ..Outcome::found(lines.join("\n")) })
 }
 
-fn as_text(ticket: &Ticket) -> String {
-    let state = match &ticket.run {
+/// How it stands, in a few words
+pub fn state(ticket: &Ticket) -> String {
+    match &ticket.run {
         Some(run) => format!("run #{} {}", run.id, run.status),
         None if ticket.state == "blocked" => format!("blocked by {}", ticket.blocked_by.join(", ")),
         None if ticket.status.is_empty() => "no status".into(),
         None => ticket.status.clone(),
-    };
+    }
+}
+
+pub fn as_text(ticket: &Ticket) -> String {
+    let state = state(ticket);
     let mut notes = Vec::new();
     // ready, yet not startable for a reason its state does not show: e.g. merged in an autopilot pass
     if let Some(blocker) = &ticket.start_blocker

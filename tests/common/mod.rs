@@ -48,6 +48,12 @@ fn answer(board: &Value, method: &str, params: &Value) -> Option<Value> {
             let results = &board["call"][params["name"].as_str().unwrap()];
             Some(results.get(params["args"][0].as_str().unwrap()).cloned().unwrap_or(Value::Null))
         }
+        "backlog" if params["ticket"].is_string() => {
+            let is_it = |t: &&Value| t["id"] == params["ticket"] || t["number"] == params["ticket"];
+            let mut ticket = board["backlog"].as_array().unwrap().iter().find(is_it)?.clone();
+            ticket["text"] = format!("# {}\n\nText", ticket["title"].as_str().unwrap()).into();
+            Some(json!([ticket]))
+        }
         "run" | "answer" => by("run"),
         "start_ticket" => by("ticket"),
         "create_ticket" => by("title"),

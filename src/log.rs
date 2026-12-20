@@ -6,13 +6,13 @@ use chrono::DateTime;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::diff::Size;
 use crate::repo::connect;
-use crate::{Choice, Outcome, choices, column_title, pretty};
+use crate::runs::{Run, filled, run_lines};
+use crate::{Outcome, pretty};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Details {
+pub struct Details {
     run: Run,
     goal: String,
     workflow_path: String,
@@ -26,48 +26,6 @@ struct Details {
     #[serde(default)]
     versions: Vec<Version>,
     finished_at: Option<f64>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Run {
-    id: String,
-    title: String,
-    workflow: String,
-    status: String,
-    column: String,
-    node: Option<String>,
-    question: Option<Question>,
-    error: Option<String>,
-    cost: f64,
-    tokens: f64,
-    diff: Option<Size>,
-    pr_url: Option<String>,
-    base: Option<Base>,
-    merge_blocker: Option<String>,
-    #[serde(default)]
-    worktree_gone: bool,
-    branch: Option<String>,
-    base_branch: Option<String>,
-    worktree: Option<String>,
-    version: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Question {
-    title: String,
-    message: Option<String>,
-    details: Option<String>,
-    options: Vec<Choice>,
-    freeform: bool,
-}
-
-/// How the run's branch stands against its base
-#[derive(Deserialize)]
-struct Base {
-    branch: String,
-    behind: u64,
-    conflicts: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -110,14 +68,14 @@ pub fn log(repo: &str, id: &str, stages: usize, as_json: bool) -> Result<Outcome
         return Ok(Outcome::found(pretty(&details)?));
     }
     let details = Details::deserialize(&details).map_err(|e| format!("{}: {e}", info.repo))?;
-    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
-    Ok(Outcome::found(as_text(&info.repo_name, &details, stages, now)))
+    Ok(Outcome::found(as_text(&info.repo_name, &details, stages)))
 }
 
-fn as_text(name: &str, details: &Details, stages: usize, now: f64) -> String {
+pub fn as_text(name: &str, details: &Details, stages: usize) -> String {
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
     let run = &details.run;
     let mut lines = vec![format!("agent-fab {name}")];
-    lines.extend(run_lines(run));
+    lines.extend(run_lines(run, true));
     lines.push(format!("     goal: {}", details.goal));
     lines.push(format!("     workflow: {}", details.workflow_path));
 
@@ -156,64 +114,6 @@ fn as_text(name: &str, details: &Details, stages: usize, now: f64) -> String {
     lines.join("\n")
 }
 
-fn run_lines(run: &Run) -> Vec<String> {
-    let node = filled(&run.node).map(|n| format!(" › {n}")).unwrap_or_default();
-    let column = column_title(&run.column);
-    let mut lines = vec![format!("  #{} [{column}] {} — {}{node} ({})", run.id, run.title, run.workflow, run.status)];
-    let mut line = |text: String| lines.push(format!("     {text}"));
-    if let Some(error) = filled(&run.error)
-        && run.status == "failed"
-    {
-        line(format!("error: {error}"));
-    }
-    let worktree = filled(&run.worktree);
-    if let Some(branch) = filled(&run.branch) {
-        let from = filled(&run.base_branch).map(|b| format!(" (from {b})")).unwrap_or_default();
-        line(format!("branch: {branch}{from}{}", worktree.map(|w| format!(" in {w}")).unwrap_or_default()));
-    }
-    if let Some(url) = filled(&run.pr_url) {
-        line(format!("PR: {url}"));
-    }
-    if let Some(version) = filled(&run.version) {
-        line(format!("published: {version}"));
-    }
-    if let Some(size) = &run.diff {
-        line(format!("diff: {size}"));
-    }
-    if run.worktree_gone {
-        let worktree = worktree.map(|w| format!(" {w}")).unwrap_or_default();
-        line(format!("⚠ the worktree{worktree} is gone: discard the run (board_discard)"));
-    }
-    // the last check counts for a finished run that would be merged locally; a run being delivered or
-    // updated, or delivered as a request, keeps an older result
-    let checked = filled(&run.pr_url).is_none() && !["running", "waiting"].contains(&run.status.as_str());
-    if let Some(base) = run.base.as_ref().filter(|_| checked) {
-        let conflicts = match base.conflicts.as_slice() {
-            [] => String::new(),
-            files => format!(", conflicts in {}", files.join(", ")),
-        };
-        line(match base.behind {
-            0 => format!("up to date with {}", base.branch),
-            behind => format!(
-                "⚠ {} moved (+{behind}){conflicts}: update it (board_update, u on the board) before merging",
-                base.branch
-            ),
-        });
-    }
-    if let Some(blocker) = filled(&run.merge_blocker) {
-        line(format!("cannot merge: {blocker}"));
-    }
-    if let Some(question) = &run.question {
-        let message = filled(&question.message).map(|m| format!(" — {m}")).unwrap_or_default();
-        line(format!("? {}{message}", question.title));
-        line(format!("  answer with: {}", choices(&question.options, question.freeform)));
-        if let Some(details) = filled(&question.details) {
-            line(format!("  context:\n{}", indent(details, "         ")));
-        }
-    }
-    lines
-}
-
 /// One line, two with an error
 fn stage_lines(stage: &Stage, now: f64) -> Vec<String> {
     let icon = match stage.status.as_str() {
@@ -242,22 +142,6 @@ fn stage_lines(stage: &Stage, now: f64) -> Vec<String> {
     let mut lines = vec![format!("  {icon} {name} — {}{summary}{next}", facts.join(", "))];
     lines.extend(filled(&stage.error).map(|e| format!("      error: {e}")));
     lines
-}
-
-/// Empty is the same as missing
-fn filled(text: &Option<String>) -> Option<&str> {
-    text.as_deref().filter(|t| !t.is_empty())
-}
-
-fn indent(text: &str, by: &str) -> String {
-    let mut out = String::from(by);
-    for c in text.chars() {
-        out.push(c);
-        if matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
-            out.push_str(by);
-        }
-    }
-    out
 }
 
 /// "45s", "3m 20s", "1h 5m": rounded, and without days, unlike in status

@@ -8,9 +8,11 @@ mod diff;
 mod log;
 mod passes;
 mod repo;
+mod runs;
 mod start;
 mod status;
 mod tickets;
+mod tool;
 mod watch;
 
 use std::io::Write;
@@ -168,6 +170,11 @@ enum Commands {
     AutoDeliver(OnPass),
     /// Delete a pass's branch
     AutoDiscard(OnPass),
+    /// One call of a board tool, for the plugins: JSON on stdin and on stdout
+    Tool {
+        /// E.g. board_status
+        name: Vec<String>,
+    },
     /// The repo's daemon, its runs and the autopilot (starts no daemon)
     Status {
         #[command(flatten)]
@@ -361,8 +368,8 @@ fn main() -> ExitCode {
 }
 
 fn run(command: Commands) -> Result<Outcome, String> {
-    use act::{Action, PassAction, act};
-    let on_run = |on: OnRun, action: fn(String) -> Action| (action(on.run), on.asking);
+    use act::{Action, PassAction, RunAction, act};
+    let on_run = |on: OnRun, action| (Action::Run { run: on.run, action }, on.asking);
     let on_pass = |on: OnPass, action| (Action::Pass { action, pass: on.pass }, on.asking);
     let (action, asking) = match command {
         Commands::Tickets { feature, common } => {
@@ -372,6 +379,7 @@ fn run(command: Commands) -> Result<Outcome, String> {
             return log::log(&repo_root(common.repo)?, &run, stages as usize, common.json);
         }
         Commands::Diff { run, stat, common } => return diff::diff(&repo_root(common.repo)?, &run, stat, common.json),
+        Commands::Tool { name } => return tool::tool(&name),
         Commands::Status { which, json } => return status::status(which.repo()?.as_deref(), json),
         Commands::Watch { which, json, until_eof } => {
             watch::watch(&watch::Options { repo: which.repo()?.as_deref(), json, until_eof })?;
@@ -385,26 +393,26 @@ fn run(command: Commands) -> Result<Outcome, String> {
             let limits = start::Limits { only: only.map(|o| o.0), max, hours };
             return start::auto(&repo_root(common.repo)?, &feature, &limits, dry_run, wait, common.json);
         }
-        Commands::Merge(on) => on_run(on, |run| Action::Merge { run }),
-        Commands::Deliver(on) => on_run(on, |run| Action::Deliver { run }),
-        Commands::Discard { delivered, on } => (Action::Discard { run: on.run, delivered }, on.asking),
-        Commands::Cancel(on) => on_run(on, |run| Action::Cancel { run }),
-        Commands::Update(on) => on_run(on, |run| Action::Update { run }),
-        Commands::Resume(on) => on_run(on, |run| Action::Resume { run }),
+        Commands::Merge(on) => on_run(on, RunAction::Merge),
+        Commands::Deliver(on) => on_run(on, RunAction::Deliver),
+        Commands::Discard { delivered, on } => on_run(on, RunAction::Discard { delivered }),
+        Commands::Cancel(on) => on_run(on, RunAction::Cancel),
+        Commands::Update(on) => on_run(on, RunAction::Update),
+        Commands::Resume(on) => on_run(on, RunAction::Resume),
         Commands::Answer { on, option, text, question } => {
             if option.is_none() && text.as_ref().is_none_or(|t| t.trim().is_empty()) {
                 let message = "answer needs an option, or --text for a question that takes free text";
                 Cli::command().error(ErrorKind::MissingRequiredArgument, message).exit();
             }
-            (Action::Answer { run: on.run, option, text: filled(text), question: filled(question) }, on.asking)
+            on_run(on, RunAction::Answer { option, text: filled(text), question: filled(question) })
         }
-        Commands::Steer { on, message, follow_up } => (Action::Steer { run: on.run, message, follow_up }, on.asking),
+        Commands::Steer { on, message, follow_up } => on_run(on, RunAction::Steer { message, follow_up }),
         Commands::New { title, feature, what, criterion, blocked_by, workflow, asking } => {
             let ticket = act::NewTicket {
                 title,
                 what: filled(what),
-                criteria: criterion,
-                blocked_by: blocked_by.as_deref().map(list).unwrap_or_default(),
+                criteria: Some(criterion).filter(|c| !c.is_empty()),
+                blocked_by: blocked_by.as_deref().map(list).filter(|b| !b.is_empty()),
                 workflow: filled(workflow),
                 feature: filled(feature),
             };
@@ -421,12 +429,12 @@ fn run(command: Commands) -> Result<Outcome, String> {
 }
 
 /// Empty is the same as missing
-fn filled(text: Option<String>) -> Option<String> {
+pub fn filled(text: Option<String>) -> Option<String> {
     text.filter(|t| !t.is_empty())
 }
 
 /// The top of the git repo that dir is in: boards are known by this path, as git gives it
-fn repo_root(dir: Option<PathBuf>) -> Result<String, String> {
+pub fn repo_root(dir: Option<PathBuf>) -> Result<String, String> {
     let dir = std::path::absolute(dir.unwrap_or_else(|| PathBuf::from("."))).map_err(|e| e.to_string())?;
     let not_a_repo = || format!("Not a git repo: {}", dir.display());
     if !dir.is_dir() {

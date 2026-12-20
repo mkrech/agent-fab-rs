@@ -9,9 +9,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::client::{Client, Error, TIMEOUT};
-use crate::diff::Size;
 use crate::passes::Pass;
 use crate::repo::connect;
+use crate::runs::{Run, with};
 use crate::start::no_autopilot;
 use crate::{JSON_FORMAT, Outcome, exit, pretty};
 
@@ -22,23 +22,27 @@ const DELIVER_TIMEOUT: Duration = Duration::from_secs(6 * 60);
 const CREATE_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub enum Action {
-    Merge { run: String },
-    Deliver { run: String },
-    Discard { run: String, delivered: bool },
-    Cancel { run: String },
-    Update { run: String },
-    Resume { run: String },
-    Answer { run: String, option: Option<String>, text: Option<String>, question: Option<String> },
-    Steer { run: String, message: String, follow_up: bool },
+    Run { run: String, action: RunAction },
     New(NewTicket),
     Pass { action: PassAction, pass: Option<String> },
+}
+
+pub enum RunAction {
+    Merge,
+    Deliver,
+    Discard { delivered: bool },
+    Cancel,
+    Update,
+    Resume,
+    Answer { option: Option<String>, text: Option<String>, question: Option<String> },
+    Steer { message: String, follow_up: bool },
 }
 
 pub struct NewTicket {
     pub title: String,
     pub what: Option<String>,
-    pub criteria: Vec<String>,
-    pub blocked_by: Vec<String>,
+    pub criteria: Option<Vec<String>>,
+    pub blocked_by: Option<Vec<String>>,
     pub workflow: Option<String>,
     pub feature: Option<String>,
 }
@@ -59,30 +63,49 @@ pub struct How {
 }
 
 /// What comes of an action before anything happened
-enum Step {
+pub enum Step {
     /// There is nothing to ask, and why
     Refused(String),
     Ask(Question),
 }
 
-struct Question {
-    title: &'static str,
-    message: String,
+pub struct Question {
+    pub title: &'static str,
+    pub message: String,
+    /// Tells which question it is where the text does not: a gate with the same words may come round
+    /// again, and the stage of a run moves on while the person reads. For the plugins
+    pub about: Option<String>,
+    /// What to tell an agent after a no
+    pub declined: String,
     /// Does it, once the person agreed
-    act: Box<dyn FnOnce(&mut Board) -> Result<Done, String>>,
+    pub act: Act,
 }
 
+type Act = Box<dyn FnOnce(&mut Board) -> Result<Done, String>>;
+
 /// What was done, in a sentence
-struct Done {
-    text: String,
+pub struct Done {
+    pub text: String,
     /// The one that was written
-    ticket: Option<Value>,
+    pub ticket: Option<Value>,
+}
+
+impl Question {
+    pub fn new(
+        title: &'static str,
+        message: String,
+        declined: String,
+        act: impl FnOnce(&mut Board) -> Result<String, String> + 'static,
+    ) -> Question {
+        let act = Box::new(|board: &mut Board| Ok(Done { text: act(board)?, ticket: None }));
+        Question { title, message, about: None, declined, act }
+    }
 }
 
 /// Ask, then act
 pub fn act(repo: &str, action: Action, how: &How) -> Result<Outcome, String> {
     let (client, info) = connect(repo)?;
-    let mut board = Board { client, name: info.repo_name };
+    let board = Board { client, name: info.repo_name, started: None, can_ask: true };
     let report = |done: bool, rest: Value| {
         let mut report = json!({ "format": JSON_FORMAT, "done": done });
         for (key, value) in rest.as_object().into_iter().flatten() {
@@ -90,7 +113,8 @@ pub fn act(repo: &str, action: Action, how: &How) -> Result<Outcome, String> {
         }
         if how.json { pretty(&report) } else { Ok(String::new()) }
     };
-    let question = match prepare(&mut board, action).map_err(|e| for_shell(&e))? {
+    let (mut board, step) = prepare(board, action).map_err(|e| for_shell(&e))?;
+    let question = match step {
         Step::Ask(question) => question,
         Step::Refused(why) => {
             let why = for_shell(&why);
@@ -175,36 +199,18 @@ fn for_shell(text: &str) -> String {
         }
         rest = &tool[end..];
     }
-    out + rest
+    (out + rest).replace(" Ask the user which one and pass it as pass.", " Name one.")
 }
 
 // ---------------------------------------------------------------- The board
 
-struct Board {
-    client: Client,
-    name: String,
-}
-
-#[derive(Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct Run {
-    id: String,
-    title: String,
-    status: String,
-    node: Option<String>,
-    question: Option<OpenQuestion>,
-    diff: Option<Size>,
-    pr_url: Option<String>,
-    branch: Option<String>,
-    base_branch: Option<String>,
-    worktree: Option<String>,
-    version: Option<String>,
-}
-
-#[derive(Deserialize, Clone)]
-struct OpenQuestion {
-    id: String,
-    title: String,
+pub struct Board {
+    pub client: Client,
+    pub name: String,
+    /// The repo whose daemon was started for this
+    pub started: Option<String>,
+    /// Somebody can be asked
+    pub can_ask: bool,
 }
 
 /// How a run's base branch moved since it started
@@ -215,12 +221,12 @@ struct Stale {
 }
 
 impl Board {
-    fn request(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
+    pub fn request(&mut self, method: &str, params: Value, timeout: Duration) -> Result<Value, String> {
         self.client.request_with(method, params, timeout).map_err(|e| e.to_string())
     }
 
     /// What the board's own keys call; only a daemon serves it
-    fn call(&mut self, name: &str, args: Value) -> Result<Value, String> {
+    pub fn call(&mut self, name: &str, args: Value) -> Result<Value, String> {
         let params = json!({ "name": name, "args": args });
         self.request("call", params, ACT_TIMEOUT).map_err(|e| {
             if e.contains("only served by agent-fab serve") {
@@ -232,6 +238,18 @@ impl Board {
                 e
             }
         })
+    }
+
+    pub fn may_ask(&self, what: &str) -> Result<(), String> {
+        if self.can_ask {
+            return Ok(());
+        }
+        Err(format!("{what} needs the user's confirmation, and this session cannot ask"))
+    }
+
+    pub fn started_note(&self) -> String {
+        let note = |repo| format!(" (started the agent-fab daemon for {repo} first)");
+        self.started.as_ref().map(note).unwrap_or_default()
     }
 
     fn run(&mut self, id: &str) -> Result<Run, String> {
@@ -250,7 +268,7 @@ impl Board {
         understood(&self.call("needsUpdate", json!([run.id]))?)
     }
 
-    fn passes(&mut self) -> Result<Vec<Pass>, String> {
+    pub fn passes(&mut self) -> Result<Vec<Pass>, String> {
         match self.client.request("auto_list") {
             Ok(passes) => understood(&passes),
             // from before the autopilot
@@ -260,62 +278,47 @@ impl Board {
     }
 }
 
-fn understood<T: for<'a> Deserialize<'a>>(value: &Value) -> Result<T, String> {
+pub fn understood<T: for<'a> Deserialize<'a>>(value: &Value) -> Result<T, String> {
     T::deserialize(value).map_err(|e| format!("agent-fab's answer is not understood: {e}"))
-}
-
-impl Run {
-    fn is_active(&self) -> bool {
-        self.status == "running" || self.status == "waiting"
-    }
-
-    fn base(&self) -> String {
-        self.base_branch.clone().unwrap_or("its base branch".into())
-    }
-
-    /// " (3 file(s), +40 −2)", or "" without a diff
-    fn size(&self) -> String {
-        self.diff.as_ref().map(|d| format!(" ({d})")).unwrap_or_default()
-    }
-
-    fn at_node(&self) -> String {
-        with(" at ", &self.node)
-    }
-}
-
-/// The text after a prefix, or nothing without it
-fn with(prefix: &str, text: &Option<String>) -> String {
-    text.as_ref().filter(|t| !t.is_empty()).map(|t| format!("{prefix}{t}")).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- The actions
 
-fn prepare(board: &mut Board, action: Action) -> Result<Step, String> {
-    match action {
-        Action::Merge { run } => merge(board, &run),
-        Action::Deliver { run } => deliver(board, &run),
-        Action::Discard { run, delivered } => discard(board, &run, delivered),
-        Action::Cancel { run } => cancel(board, &run),
-        Action::Update { run } => update(board, &run),
-        Action::Resume { run } => resume(board, &run),
-        Action::Answer { run, option, text, question } => answer(board, &run, option, text, question),
-        Action::Steer { run, message, follow_up } => steer(board, &run, message, follow_up),
-        Action::New(ticket) => Ok(new_ticket(board, ticket)),
-        Action::Pass { action, pass } => act_on_pass(board, action, pass),
-    }
+fn prepare(mut board: Board, action: Action) -> Result<(Board, Step), String> {
+    let step = match action {
+        Action::Run { run, action } => {
+            let run = board.run(&run)?;
+            on_run(&mut board, run, action)?
+        }
+        Action::New(ticket) => Step::Ask(new_ticket(&board, ticket)?),
+        Action::Pass { action, pass } => {
+            let passes = board.passes()?;
+            let on = format!("board \"{}\"", board.name);
+            let (board, pass) = find_pass(vec![(board, passes)], action, pass.as_deref(), &on)?;
+            let question = on_pass(&board, action, pass)?;
+            return Ok((board, Step::Ask(question)));
+        }
+    };
+    Ok((board, step))
 }
 
-fn ask(
-    title: &'static str,
-    message: String,
-    act: impl FnOnce(&mut Board) -> Result<String, String> + 'static,
-) -> Step {
-    Step::Ask(Question { title, message, act: Box::new(|board| Ok(Done { text: act(board)?, ticket: None })) })
+pub fn on_run(board: &mut Board, run: Run, action: RunAction) -> Result<Step, String> {
+    let question = match action {
+        RunAction::Merge => return merge(board, run),
+        RunAction::Deliver => deliver(board, run),
+        RunAction::Discard { delivered } => discard(board, run, delivered),
+        RunAction::Cancel => cancel(board, run),
+        RunAction::Update => update(board, run),
+        RunAction::Resume => resume(board, run),
+        RunAction::Answer { option, text, question } => answer(board, run, option, text, question),
+        RunAction::Steer { message, follow_up } => steer(board, run, message, follow_up),
+    };
+    question.map(Step::Ask)
 }
 
-fn merge(board: &mut Board, id: &str) -> Result<Step, String> {
-    let run = board.run(id)?;
-    let (title, base) = (run.title.clone(), run.base());
+fn merge(board: &mut Board, run: Run) -> Result<Step, String> {
+    let id = &run.id;
+    let (title, base) = (run.title.clone(), run.base_name());
     if let Some(blocker) = board.blocker("mergeBlocker", &run)? {
         return Err(format!("Run #{id} cannot be merged: {blocker}"));
     }
@@ -331,6 +334,7 @@ fn merge(board: &mut Board, id: &str) -> Result<Step, String> {
             stale.behind
         )));
     }
+    board.may_ask("Merging a run")?;
     let target = run.version.clone().or(run.branch.clone()).unwrap_or("the run's branch".into());
     // the diff is the worktree's against the base, not the version's
     let (size, what) = match run.version {
@@ -344,21 +348,23 @@ fn merge(board: &mut Board, id: &str) -> Result<Step, String> {
         with(" ", &run.worktree),
         with(" ", &run.branch),
     );
-    Ok(ask("Merge run?", message, move |board| {
+    let declined = format!("The user declined to merge #{id}.");
+    Ok(Step::Ask(Question::new("Merge run?", message, declined, move |board| {
         let id = &run.id;
         board.call("merge", json!([id]))?;
         Ok(format!(
             "Merged {target} of #{id} ({title}) into {base} on {}; its worktree and branch are removed.",
             board.name
         ))
-    }))
+    })))
 }
 
-fn deliver(board: &mut Board, id: &str) -> Result<Step, String> {
-    let run = board.run(id)?;
+fn deliver(board: &mut Board, run: Run) -> Result<Question, String> {
+    let id = &run.id;
     if let Some(blocker) = board.blocker("deliverBlocker", &run)? {
         return Err(format!("Run #{id} cannot be delivered: {blocker}"));
     }
+    board.may_ask("Delivering a run")?;
     let message = format!(
         "{}: #{id} {}{}\nPush {} to origin and open a pull/merge request against {}. agent-fab then waits for CI; \
          if it is red, an agent fixes it and pushes again. Needs gh or glab, logged in.",
@@ -366,9 +372,10 @@ fn deliver(board: &mut Board, id: &str) -> Result<Step, String> {
         run.title,
         run.size(),
         run.branch.as_deref().unwrap_or("the run's branch"),
-        run.base(),
+        run.base_name(),
     );
-    Ok(ask("Open pull request?", message, move |board| {
+    let declined = format!("The user declined to deliver #{id}.");
+    Ok(Question::new("Open pull request?", message, declined, move |board| {
         board.call("deliver", json!([run.id]))?;
         Ok(format!(
             "Delivering #{} ({}) on {}: pushing and opening the request. \
@@ -378,8 +385,8 @@ fn deliver(board: &mut Board, id: &str) -> Result<Step, String> {
     }))
 }
 
-fn discard(board: &mut Board, id: &str, delivered: bool) -> Result<Step, String> {
-    let run = board.run(id)?;
+fn discard(board: &mut Board, run: Run, delivered: bool) -> Result<Question, String> {
+    let id = &run.id;
     if run.is_active() {
         return Err(format!("Run #{id} is still active ({}): cancel it first (board_cancel)", run.status));
     }
@@ -390,16 +397,19 @@ fn discard(board: &mut Board, id: &str, delivered: bool) -> Result<Step, String>
         let Some(url) = &run.pr_url else {
             return Err(format!("Run #{id} was not delivered as a pull/merge request: discard it instead"));
         };
+        board.may_ask("Discarding a run")?;
         let message = format!(
             "{head}\nIts pull/merge request {url} was merged. Remove the worktree{worktree} and the local \
              branch{branch}? The request and the pushed branch stay as they are."
         );
-        return Ok(ask("Finish delivered run?", message, move |board| {
+        let declined = format!("The user declined to finish #{id}.");
+        return Ok(Question::new("Finish delivered run?", message, declined, move |board| {
             board.call("discard", json!([run.id, "delivered"]))?;
             let name = &board.name;
             Ok(format!("Finished #{} ({}) on {name}: its worktree and local branch are removed.", run.id, run.title))
         }));
     }
+    board.may_ask("Discarding a run")?;
     // discarding a delivered run is allowed, but if its request was merged, finishing it says so
     let request = run.pr_url.as_ref().map(|url| {
         format!("\nIt was delivered as {url}: if that request was merged, finish the run as delivered instead.")
@@ -410,19 +420,21 @@ fn discard(board: &mut Board, id: &str, delivered: bool) -> Result<Step, String>
         run.size(),
         request.unwrap_or_default()
     );
-    Ok(ask("Discard run?", message, move |board| {
+    let declined = format!("The user declined to discard #{id}.");
+    Ok(Question::new("Discard run?", message, declined, move |board| {
         board.call("discard", json!([run.id, "discarded"]))?;
         let name = &board.name;
         Ok(format!("Discarded #{} ({}) on {name}: its worktree and branch are deleted.", run.id, run.title))
     }))
 }
 
-fn cancel(board: &mut Board, id: &str) -> Result<Step, String> {
-    let run = board.run(id)?;
+fn cancel(board: &mut Board, run: Run) -> Result<Question, String> {
+    let id = &run.id;
     if !run.is_active() {
         let status = &run.status;
         return Err(format!("Run #{id} is not active ({status}): only running or waiting runs can be cancelled"));
     }
+    board.may_ask("Cancelling a run")?;
     let message = format!(
         "{}: #{id} {} ({}{})\nStop its agent now. The worktree and its changes are kept: \
          resume it later (board_resume, or r on the board), or discard it.",
@@ -431,18 +443,21 @@ fn cancel(board: &mut Board, id: &str) -> Result<Step, String> {
         run.status,
         run.at_node(),
     );
-    Ok(ask("Cancel run?", message, move |board| {
+    let (about, declined) = (Some(id.clone()), format!("The user declined to cancel #{id}."));
+    let question = Question::new("Cancel run?", message, declined, move |board| {
         board.call("cancel", json!([run.id]))?;
         Ok(format!("Cancelled #{} ({}) on {}; its worktree is kept.", run.id, run.title, board.name))
-    }))
+    });
+    Ok(Question { about, ..question })
 }
 
-fn update(board: &mut Board, id: &str) -> Result<Step, String> {
-    let run = board.run(id)?;
-    let base = run.base();
+fn update(board: &mut Board, run: Run) -> Result<Question, String> {
+    let id = &run.id;
+    let base = run.base_name();
     if let Some(blocker) = board.blocker("updateBlocker", &run)? {
         return Err(format!("Run #{id} cannot be updated: {blocker}"));
     }
+    board.may_ask("Updating a run")?;
     let moved = match board.stale(&run) {
         Err(e) => format!("Whether {base} moved could not be checked ({e})."),
         Ok(None) => format!("{base} has no new commits for this run: the update only runs its checks and review again."),
@@ -461,7 +476,8 @@ fn update(board: &mut Board, id: &str) -> Result<Step, String> {
         run.title,
         run.branch.as_deref().unwrap_or("the run's branch"),
     );
-    Ok(ask("Update run?", message, move |board| {
+    let declined = format!("The user declined to update #{id}.");
+    Ok(Question::new("Update run?", message, declined, move |board| {
         board.call("update", json!([run.id]))?;
         Ok(format!(
             "Updating #{} ({}) with {base} on {}: it runs checks and review again. \
@@ -471,11 +487,12 @@ fn update(board: &mut Board, id: &str) -> Result<Step, String> {
     }))
 }
 
-fn resume(board: &mut Board, id: &str) -> Result<Step, String> {
-    let run = board.run(id)?;
+fn resume(board: &mut Board, run: Run) -> Result<Question, String> {
+    let id = &run.id;
     if let Some(blocker) = board.blocker("resumeBlocker", &run)? {
         return Err(format!("Run #{id} cannot be resumed: {blocker}"));
     }
+    board.may_ask("Resuming a run")?;
     let at = run.at_node();
     let message = format!(
         "{}: #{id} {} ({})\nContinue it{at}, in its worktree{}. Its agent works again (and costs again); \
@@ -485,7 +502,8 @@ fn resume(board: &mut Board, id: &str) -> Result<Step, String> {
         run.status,
         with(" ", &run.worktree),
     );
-    Ok(ask("Resume run?", message, move |board| {
+    let declined = format!("The user declined to resume #{id}.");
+    Ok(Question::new("Resume run?", message, declined, move |board| {
         board.call("resume", json!([run.id]))?;
         Ok(format!("Resumed #{} ({}){at} on {}.", run.id, run.title, board.name))
     }))
@@ -493,18 +511,19 @@ fn resume(board: &mut Board, id: &str) -> Result<Step, String> {
 
 fn answer(
     board: &mut Board,
-    id: &str,
+    run: Run,
     option: Option<String>,
     text: Option<String>,
     only: Option<String>,
-) -> Result<Step, String> {
-    let run = board.run(id)?;
+) -> Result<Question, String> {
+    let id = &run.id;
     let Some(question) = run.question else {
         return Err(format!("Run {id} has no open question (status: {})", run.status));
     };
     if only.is_some_and(|only| only != question.id) {
         return Err(format!("Run {id} has a newer question: {}", question.title));
     }
+    board.may_ask("Answering a question")?;
     let answer = [option.as_deref(), text.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" — ");
     let message = format!("{}: #{id} {}\n{}: {answer}", board.name, run.title, question.title);
     // the question that was shown: the run may have a newer one by the time the person agreed
@@ -514,18 +533,22 @@ fn answer(
             params[key] = value.into();
         }
     }
-    Ok(ask("Answer question?", message, move |board| {
+    let declined = format!("The user declined to answer \"{}\" of #{id}.", question.title);
+    let about = Some(question.id);
+    let question = Question::new("Answer question?", message, declined, move |board| {
         board.request("answer", params, TIMEOUT)?;
         Ok(format!("Answered \"{}\" of #{} ({}) on {}: {answer}", question.title, run.id, run.title, board.name))
-    }))
+    });
+    Ok(Question { about, ..question })
 }
 
-fn steer(board: &mut Board, id: &str, text: String, follow_up: bool) -> Result<Step, String> {
-    let run = board.run(id)?;
+fn steer(board: &mut Board, run: Run, text: String, follow_up: bool) -> Result<Question, String> {
+    let id = &run.id;
     if run.status != "running" {
         let waits = if run.status == "waiting" { "; it waits for an answer (board_answer)" } else { "" };
         return Err(format!("Run #{id} is not running ({}): only a running agent can be steered{waits}", run.status));
     }
+    board.may_ask("Steering a run")?;
     let nobody = format!(
         "Run #{id} has no agent working right now (it is between stages, or runs a command): try again in a moment"
     );
@@ -542,24 +565,28 @@ fn steer(board: &mut Board, id: &str, text: String, follow_up: bool) -> Result<S
         ("Steer run?", "Send it to the agent now; it may change what it is doing", "steer", "Steered")
     };
     let message = format!("{}: #{id} {} (running{})\n{how}:\n{text}", board.name, run.title, run.at_node());
-    Ok(ask(title, message, move |board| {
+    let (about, declined) = (format!("{id} {text}"), format!("The user declined to send the message to #{id}."));
+    let question = Question::new(title, message, declined, move |board| {
         if board.call("steer", json!([run.id, text, mode]))? != true {
             return Err(nobody);
         }
         Ok(format!("{done} #{} ({}) on {}.", run.id, run.title, board.name))
-    }))
+    });
+    Ok(Question { about: Some(about), ..question })
 }
 
-fn new_ticket(board: &Board, ticket: NewTicket) -> Step {
+pub fn new_ticket(board: &Board, ticket: NewTicket) -> Result<Question, String> {
+    board.may_ask("Creating a ticket")?;
     let NewTicket { title, what, criteria, blocked_by, workflow, feature } = ticket;
-    let blockers = if blocked_by.is_empty() { "None".into() } else { blocked_by.join(", ") };
+    let blockers = blocked_by.as_ref().filter(|b| !b.is_empty()).map_or("None".into(), |b| b.join(", "));
     let mut lines = vec![format!("{}{}", board.name, with(" · feature ", &feature)), format!("Title: {title}")];
     lines.extend(what.as_ref().map(|w| format!("What to build: {w}")));
     lines.push(format!("Blocked by: {blockers}"));
     lines.extend(workflow.as_ref().map(|w| format!("Workflow: {w}")));
-    lines.extend(criteria.iter().map(|c| format!("- [ ] {c}")));
+    lines.extend(criteria.iter().flatten().map(|c| format!("- [ ] {c}")));
     lines.extend([String::new(), "agent-fab writes the ticket and commits only that file.".into()]);
 
+    let declined = format!("The user declined to create the ticket \"{title}\".");
     let mut params = json!({ "title": title });
     for (key, value) in [("what", what), ("workflow", workflow), ("feature", feature)] {
         if let Some(value) = value {
@@ -567,7 +594,7 @@ fn new_ticket(board: &Board, ticket: NewTicket) -> Step {
         }
     }
     for (key, values) in [("criteria", criteria), ("blockedBy", blocked_by)] {
-        if !values.is_empty() {
+        if let Some(values) = values {
             params[key] = values.into();
         }
     }
@@ -591,19 +618,21 @@ fn new_ticket(board: &Board, ticket: NewTicket) -> Step {
             why => format!("not committed: {}", why.as_deref().unwrap_or("it does not say why")),
         };
         let text = format!(
-            "Created ticket {} ({}) on {}: {}, {commit}; {state}.",
+            "Created ticket {} ({}) on {}{}: {}, {commit}; {state}.",
             text("id"),
             text("title"),
             board.name,
+            board.started_note(),
             text("path")
         );
         Ok(Done { text, ticket: Some(ticket) })
     };
-    Step::Ask(Question { title: "Create ticket?", message: lines.join("\n"), act: Box::new(act) })
+    let message = lines.join("\n");
+    Ok(Question { title: "Create ticket?", message, about: None, declined, act: Box::new(act) })
 }
 
-fn act_on_pass(board: &mut Board, action: PassAction, id: Option<String>) -> Result<Step, String> {
-    let pass = find_pass(board, action, id)?;
+pub fn on_pass(board: &Board, action: PassAction, pass: Pass) -> Result<Question, String> {
+    board.may_ask("Acting on an autopilot pass")?;
     let Pass { id, feature, branch, from, .. } = &pass;
     let merged: Vec<String> =
         pass.tickets.iter().filter(|t| t.result == "merged").map(|t| format!("\n  {} {}", t.number, t.title)).collect();
@@ -640,7 +669,8 @@ fn act_on_pass(board: &mut Board, action: PassAction, id: Option<String>) -> Res
         }
     };
     let timeout = if action == PassAction::Deliver { DELIVER_TIMEOUT } else { ACT_TIMEOUT };
-    Ok(ask(title, format!("{}: {text}", board.name), move |board| {
+    let declined = format!("The user declined: pass {id} is unchanged.");
+    Ok(Question::new(title, format!("{}: {text}", board.name), declined, move |board| {
         let after = board.client.request_with(method, json!({ "pass": pass.id }), timeout).map_err(no_autopilot)?;
         let (name, Pass { branch, from, .. }) = (&board.name, &pass);
         Ok(match action {
@@ -658,8 +688,13 @@ fn act_on_pass(board: &mut Board, action: PassAction, id: Option<String>) -> Res
     }))
 }
 
-/// The pass that is named, or the only open one that the action applies to
-fn find_pass(board: &mut Board, action: PassAction, id: Option<String>) -> Result<Pass, String> {
+/// The pass that is named, or the only open one that the action applies to; on says which boards these are
+pub fn find_pass(
+    passes: Vec<(Board, Vec<Pass>)>,
+    action: PassAction,
+    id: Option<&str>,
+    on: &str,
+) -> Result<(Board, Pass), String> {
     let what = match action {
         PassAction::Stop => "running",
         PassAction::Resume => "halted, stopped or interrupted",
@@ -670,21 +705,30 @@ fn find_pass(board: &mut Board, action: PassAction, id: Option<String>) -> Resul
         PassAction::Resume => ["halted", "stopped", "interrupted"].contains(&pass.status.as_str()),
         _ => pass.status != "running",
     };
-    let mut passes = board.passes()?;
-    let name = &board.name;
-    if let Some(id) = id {
-        let pass = passes.into_iter().find(|p| p.id == id);
-        return pass.ok_or_else(|| format!("No autopilot pass {id} on board \"{name}\""));
+    let is_it = |pass: &Pass| match id {
+        Some(id) => pass.id == id,
+        None => pass.closed.is_none() && applies(pass),
+    };
+    let mut boards = Vec::new();
+    let mut hits = Vec::new();
+    for (at, (board, passes)) in passes.into_iter().enumerate() {
+        boards.push(board);
+        hits.extend(passes.into_iter().filter(is_it).map(|pass| (at, pass)));
     }
-    passes.retain(|p| p.closed.is_none() && applies(p));
-    match passes.len() {
-        0 => Err(format!("No {what} autopilot pass on board \"{name}\"")),
-        1 => Ok(passes.remove(0)),
-        _ => {
-            let passes: Vec<String> = passes.iter().map(|p| format!("{} ({}, {name})", p.id, p.feature)).collect();
-            Err(format!("Several {what} passes: {}. Name one.", passes.join(", ")))
+    if hits.len() == 1 {
+        let (at, pass) = hits.remove(0);
+        return Ok((boards.swap_remove(at), pass));
+    }
+    Err(match id {
+        Some(id) if hits.is_empty() => format!("No autopilot pass {id} on {on}"),
+        Some(id) => format!("Pass {id} exists on several boards; pass board"),
+        None if hits.is_empty() => format!("No {what} autopilot pass on {on}"),
+        None => {
+            let name = |(at, p): &(usize, Pass)| format!("{} ({}, {})", p.id, p.feature, boards[*at].name);
+            let passes = hits.iter().map(name).collect::<Vec<_>>().join(", ");
+            format!("Several {what} passes: {passes}. Ask the user which one and pass it as pass.")
         }
-    }
+    })
 }
 
 #[cfg(test)]

@@ -26,6 +26,12 @@ cargo run -- auto-merge                      # also auto-stop, auto-resume, auto
 
 All but `start` and `auto` ask first. Without a terminal they do nothing and end with 2, unless they have `--yes`; `--dry-run` only shows the question.
 
+And what the plugins for pi and opencode call, one call of a board tool as JSON:
+
+```bash
+echo '{"params":{"run":"a3d7d8"},"canAsk":true}' | cargo run -- tool board_merge
+```
+
 The options, the exit codes and the output are the same as agent-fab's, as JSON (`--json`) and as text. Different on purpose:
 
 - No command notes that the daemon runs another version or agent than agent-fab would start now.
@@ -33,6 +39,7 @@ The options, the exit codes and the output are the same as agent-fab's, as JSON 
 - Where agent-fab cut a text in the middle of a character (it counts UTF-16 units), the JSON has `\ufffd` instead of half a surrogate pair.
 - The text writes times as `2025-12-20 14:00:00`, not as the system's language does.
 - Sockets that a crashed board left behind are ignored, not removed.
+- `tool` starts no daemon when `AGENT_FAB_DAEMON` is 0, and says so. Calls that the plugins' own checks would not let through get other errors.
 
 ## In pi
 
@@ -40,7 +47,7 @@ The options, the exit codes and the output are the same as agent-fab's, as JSON 
 node scripts/pi.mjs          # arguments go to pi
 ```
 
-This starts pi with agent-fab's plugin, but with this program's `watch` behind the status line. The plugin is a copy in `target/`, so neither agent-fab nor pi's settings change. The board tools and `/board` still go through agent-fab. pi's other extensions are off meanwhile, because the installed agent-fab would register the same tools. It expects the agent-fab repo next to this one as `pi-fab`; `--fab <path>` names another place.
+This starts pi with agent-fab's plugin, but with this program behind the status line, `/board` and the board tools. The plugin is a copy in `target/`, so neither agent-fab nor pi's settings change. agent-fab itself only runs the daemon. pi's other extensions are off meanwhile, because the installed agent-fab would register the same tools. It expects the agent-fab repo next to this one as `pi-fab`; `--fab <path>` names another place.
 
 ## Measured
 
@@ -50,6 +57,8 @@ Against one daemon without runs, on a Mac with Apple silicon, agent-fab 0.19.1:
 |---|---|---|
 | `status --json`, time | 0.10 s | 0.01 s |
 | `status --json`, memory | 99 MB | 5 MB |
+| `tool board_status`, time | 0.10 s | 0.01 s |
+| `tool board_status`, memory | 99 MB | 5 MB |
 | `watch --all --json`, memory | 100 MB | 5 MB |
 | of it its own, not shared (`footprint`) | 49 MB | 2 MB |
 
@@ -60,14 +69,20 @@ cargo test
 cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 ```
 
-The tests start boards that answer from `boards.json` and `repo.json` in `tests/fixtures/` and compare with `status.json`, `watch.json` and `commands.json` next to them, which agent-fab itself wrote. For each command, `commands.json` also has what it told the board to do. To write them again after agent-fab changed:
+The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. To write them again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab
 ```
 
+agent-fab's own tests of its plugins run with this program, too, in a copy of its repo:
+
+```bash
+node scripts/plugin-tests.mjs
+```
+
 ## Open
 
-- The daemon, the board itself, `init`, `check`, `serve`, `stop` and `tool`, which the plugins call
-- The installed plugins still start agent-fab's own `watch`, not this one; opencode with this one is not tried
+- The daemon, the board itself, `init`, `check`, `serve` and `stop`
+- The installed plugins still call agent-fab, not this program. opencode itself with this one is not tried, only agent-fab's tests of its plugin
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried

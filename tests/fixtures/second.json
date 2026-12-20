@@ -1,0 +1,342 @@
+{
+  "hello": {
+    "protocol": 2,
+    "repo": "/home/me/old/app",
+    "repoName": "app",
+    "pid": 4712,
+    "startedAt": 1766239200001,
+    "demo": false,
+    "version": "0.19.1",
+    "daemon": true,
+    "agent": "opencode"
+  },
+  "list": [
+    {
+      "id": "a1b2c3",
+      "title": "Auch hier",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "waiting",
+      "column": "pending",
+      "cost": 0.125,
+      "tokens": 999,
+      "branch": "run/a1b2c3",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/a1b2c3",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "node": "ask",
+      "question": {
+        "id": "q1",
+        "kind": "gate",
+        "title": "Go on?",
+        "message": "The plan is there",
+        "details": "# Plan\n\n1. one\r\n2. two\n",
+        "options": [
+          {
+            "key": "A",
+            "text": "Accept"
+          },
+          {
+            "text": "Reject"
+          }
+        ],
+        "freeform": true,
+        "createdAt": 1766239200000
+      }
+    },
+    {
+      "id": "eeff00",
+      "title": "Nur hier",
+      "repoName": "app",
+      "workflow": "implement-ticket",
+      "status": "running",
+      "column": "working",
+      "cost": 0.125,
+      "tokens": 1499.5,
+      "branch": "run/445566",
+      "baseBranch": "main",
+      "worktree": "/home/me/wt/445566",
+      "createdAt": 1766239200000,
+      "updatedAt": 1766239200001,
+      "node": "work",
+      "question": {
+        "id": "q9",
+        "kind": "gate",
+        "title": "Go on?",
+        "message": "The plan is there",
+        "details": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz😀 und mehr\nzweite Zeile",
+        "options": [
+          {
+            "key": "A",
+            "text": "Accept"
+          },
+          {
+            "text": "Reject"
+          }
+        ],
+        "freeform": true,
+        "createdAt": 1766239200000
+      },
+      "base": {
+        "branch": "main",
+        "behind": 1,
+        "conflicts": []
+      }
+    }
+  ],
+  "backlog": [
+    {
+      "id": "calc/01",
+      "feature": "calc",
+      "number": "01",
+      "title": "Auch hier",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/calc/01.md",
+      "uncommitted": false,
+      "warnings": [],
+      "workflow": "quick-ticket"
+    },
+    {
+      "id": "old/07",
+      "feature": "old",
+      "number": "07",
+      "title": "Nur hier",
+      "status": "ready-for-agent",
+      "state": "ready",
+      "blockedBy": [],
+      "criteria": {
+        "done": 0,
+        "total": 2
+      },
+      "path": ".scratch/old/07.md",
+      "uncommitted": false,
+      "warnings": []
+    }
+  ],
+  "auto_list": [
+    {
+      "id": "p1",
+      "feature": "old",
+      "branch": "auto/p1",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "running",
+          "run": "a1b2c3"
+        }
+      ],
+      "current": "a1b2c3"
+    },
+    {
+      "id": "p8",
+      "feature": "old",
+      "branch": "auto/p2",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "halted",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "failed",
+          "reason": "checks red"
+        }
+      ],
+      "reason": "Ticket 02: checks red"
+    }
+  ],
+  "auto_preview": {
+    "old": {
+      "feature": "old",
+      "from": "main",
+      "maxTickets": 10,
+      "hours": 8,
+      "order": [
+        {
+          "id": "old/07",
+          "number": "07",
+          "title": "Nur hier"
+        }
+      ],
+      "skipped": [],
+      "beyond": []
+    }
+  },
+  "auto_start": {
+    "old": {
+      "id": "p10",
+      "feature": "old",
+      "branch": "auto/p1",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "running",
+          "run": "a1b2c3"
+        }
+      ],
+      "current": "a1b2c3"
+    }
+  },
+  "auto_resume": {
+    "p8": {
+      "id": "p8",
+      "feature": "old",
+      "branch": "auto/p2",
+      "from": "main",
+      "maxTickets": 10,
+      "deadline": 1766239200000,
+      "startedAt": 1766239200000,
+      "status": "running",
+      "tickets": [
+        {
+          "id": "calc/01",
+          "number": "01",
+          "title": "Ticket 01",
+          "path": ".scratch/calc/01.md",
+          "result": "merged"
+        },
+        {
+          "id": "calc/02",
+          "number": "02",
+          "title": "Ticket 02",
+          "path": ".scratch/calc/02.md",
+          "result": "failed",
+          "reason": "checks red"
+        }
+      ],
+      "current": "0a0b0c"
+    }
+  },
+  "start_ticket": {
+    "old/07": {
+      "run": {
+        "id": "abcdef",
+        "title": "Run a1b2c3",
+        "repoName": "app",
+        "workflow": "implement-ticket",
+        "status": "waiting",
+        "column": "pending",
+        "cost": 0.125,
+        "tokens": 999,
+        "branch": "run/a1b2c3",
+        "baseBranch": "main",
+        "worktree": "/home/me/wt/a1b2c3",
+        "createdAt": 1766239200000,
+        "updatedAt": 1766239200001,
+        "node": "ask",
+        "question": {
+          "id": "q1",
+          "kind": "gate",
+          "title": "Go on?",
+          "message": "The plan is there",
+          "details": "# Plan\n\n1. one\r\n2. two\n",
+          "options": [
+            {
+              "key": "A",
+              "text": "Accept"
+            },
+            {
+              "text": "Reject"
+            }
+          ],
+          "freeform": true,
+          "createdAt": 1766239200000
+        }
+      },
+      "ticket": {
+        "id": "calc/01",
+        "feature": "calc",
+        "number": "01",
+        "title": "Ticket calc/01",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/calc/01.md",
+        "uncommitted": false,
+        "warnings": [],
+        "workflow": "quick-ticket"
+      }
+    }
+  },
+  "create_ticket": {
+    "Alt": {
+      "ticket": {
+        "id": "old/08",
+        "feature": "calc",
+        "number": "01",
+        "title": "Alt",
+        "status": "ready-for-agent",
+        "state": "ready",
+        "blockedBy": [],
+        "criteria": {
+          "done": 0,
+          "total": 2
+        },
+        "path": ".scratch/old/08.md",
+        "uncommitted": false,
+        "warnings": [],
+        "workflow": "quick-ticket"
+      },
+      "committed": true
+    }
+  },
+  "answer": {
+    "eeff00": {
+      "ok": true
+    }
+  },
+  "call": {},
+  "run": {}
+}

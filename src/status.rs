@@ -10,11 +10,11 @@ use crate::client::{Client, Error};
 use crate::passes::{Pass, local_time, pass_lines};
 use crate::{JSON_FORMAT, Outcome, exit, pretty};
 
-struct Found {
-    path: PathBuf,
+pub struct Found {
+    pub path: PathBuf,
     /// As the board sent it: passed on in the JSON with all it has
     raw: Value,
-    info: BoardInfo,
+    pub info: BoardInfo,
 }
 
 struct Board {
@@ -72,7 +72,7 @@ fn hello(path: &Path) -> Result<Found, Error> {
 }
 
 /// Every board that answers. agent-fab also removes sockets nobody listens on; this only reads
-fn find_boards(dir: &Path) -> Vec<Found> {
+pub fn find_boards(dir: &Path) -> Vec<Found> {
     each(sockets(dir), |path| hello(path)).into_iter().filter_map(|(_, board)| board.ok()).collect()
 }
 
@@ -85,7 +85,7 @@ fn runs_and_passes(path: &Path) -> Result<(Value, Value), Error> {
 }
 
 /// Does work on all items at once, so boards that hang cost their time only once; keeps the order
-fn each<T: Send + Sync, R: Send>(items: Vec<T>, work: impl Fn(&T) -> R + Sync) -> Vec<(T, R)> {
+pub fn each<T: Send + Sync, R: Send>(items: Vec<T>, work: impl Fn(&T) -> R + Sync) -> Vec<(T, R)> {
     let results: Vec<R> = std::thread::scope(|scope| {
         let threads: Vec<_> = items.iter().map(|item| scope.spawn(|| work(item))).collect();
         threads.into_iter().map(|t| t.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic))).collect()
@@ -94,7 +94,7 @@ fn each<T: Send + Sync, R: Send>(items: Vec<T>, work: impl Fn(&T) -> R + Sync) -
 }
 
 /// The open passes, or the last closed one when none is open (they come newest first)
-fn shown_passes(passes: Value) -> Value {
+pub fn shown_passes(passes: Value) -> Value {
     let Value::Array(mut passes) = passes else { return json!([]) };
     if passes.iter().any(is_open) {
         passes.retain(is_open);

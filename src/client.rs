@@ -129,8 +129,7 @@ impl Client {
 
 /// A line as JSON. agent-fab cuts long texts by UTF-16 units, so half a character can be left at their
 /// end: JavaScript reads and writes that, here it becomes the replacement character
-#[cfg_attr(not(unix), allow(dead_code))]
-fn parse(line: &[u8]) -> Option<Value> {
+pub fn parse(line: &[u8]) -> Option<Value> {
     serde_json::from_slice(line).or_else(|_| serde_json::from_slice(&whole_characters(line))).ok()
 }
 

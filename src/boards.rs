@@ -22,11 +22,14 @@ pub struct BoardInfo {
     pub agent: Option<String>,
 }
 
+/// AGENT_FAB_<name>; as PI_FAB_<name> it only counts when the new one is not set at all
+pub fn fab_env(name: &str) -> Option<std::ffi::OsString> {
+    ["AGENT_FAB", "PI_FAB"].iter().find_map(|prefix| std::env::var_os(format!("{prefix}_{name}")))
+}
+
 /// The directory with a socket for every running board
 pub fn socket_dir() -> Result<PathBuf, String> {
-    // the old name counts only when the new one is not set at all
-    let set = std::env::var_os("AGENT_FAB_SOCKET_DIR").or_else(|| std::env::var_os("PI_FAB_SOCKET_DIR"));
-    match set {
+    match fab_env("SOCKET_DIR") {
         Some(dir) if !dir.is_empty() => Ok(dir.into()),
         _ => Ok(std::env::home_dir().ok_or("There is no home directory to look for boards in")?.join(".agent-fab").join("boards")),
     }
@@ -93,6 +96,22 @@ pub fn board_labels<'a>(boards: impl IntoIterator<Item = &'a BoardInfo>) -> Hash
             return labels;
         }
     }
+}
+
+/// As a board is asked for: without the case and the slashes at the end
+pub fn board_query(text: &str) -> String {
+    text.trim().trim_end_matches('/').to_lowercase()
+}
+
+/// Whether a query names this board: by its name, the repo's name, its path or the end of that
+pub fn matches_board(repo: &str, repo_name: &str, label: &str, query: &str) -> bool {
+    let query = board_query(query);
+    let repo = repo.to_lowercase();
+    !query.is_empty()
+        && (label.to_lowercase() == query
+            || repo_name.to_lowercase() == query
+            || repo == query
+            || repo.ends_with(&format!("/{query}")))
 }
 
 #[cfg(test)]

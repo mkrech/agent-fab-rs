@@ -28,7 +28,7 @@ pub fn connect(repo: &str) -> Result<(Client, BoardInfo), String> {
 
 /// The daemon is that of the agent-fab that is installed, and any of its commands that needs one starts
 /// it: with the repo's agent, in a session of its own, with its log. tickets changes nothing otherwise
-fn start_daemon(repo: &str) -> Result<(), String> {
+pub fn start_daemon(repo: &str) -> Result<(), String> {
     let started = Command::new("agent-fab")
         .args(["tickets", "--json", "--repo", repo])
         .stdin(Stdio::null())

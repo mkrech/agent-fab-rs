@@ -13,7 +13,7 @@ use crate::repo::connect;
 use crate::{Outcome, exit, note, pretty};
 
 /// Starting a run may check the models first, which waits up to a minute for an answer
-const START_TIMEOUT: Duration = Duration::from_secs(120);
+pub const START_TIMEOUT: Duration = Duration::from_secs(120);
 const PLAN_TIMEOUT: Duration = Duration::from_secs(15);
 
 const POLL: Duration = Duration::from_secs(2);
@@ -110,14 +110,7 @@ pub fn auto(
     if let Some(only) = &limits.only {
         params["tickets"] = only.clone().into();
     }
-    let raw = client.request_with("auto_preview", params.clone(), PLAN_TIMEOUT).map_err(no_autopilot)?;
-    let plan: Plan = read(&raw).map_err(|e| e.to_string())?;
-    if limits.only.is_some() && plan.only.is_none() {
-        // a daemon that does not know chosen tickets would run every ready one
-        return Err("The daemon of this repo is too old to run only chosen tickets: \
-                    restart it (agent-fab stop, then agent-fab) and try again"
-            .into());
-    }
+    let (raw, plan) = preview(&mut client, &params)?;
     if dry_run {
         return Ok(Outcome::found(if as_json { pretty(&raw)? } else { plan_lines(&plan).join("\n") }));
     }
@@ -167,6 +160,19 @@ pub fn auto(
         lines.join("\n")
     };
     Ok(Outcome { code, ..Outcome::found(out) })
+}
+
+/// What a pass would do, as the daemon gives it and as it is read here
+pub fn preview(client: &mut Client, params: &Value) -> Result<(Value, Plan), String> {
+    let raw = client.request_with("auto_preview", params.clone(), PLAN_TIMEOUT).map_err(no_autopilot)?;
+    let plan: Plan = read(&raw).map_err(|e| e.to_string())?;
+    if params.get("tickets").is_some() && plan.only.is_none() {
+        // a daemon that does not know chosen tickets would run every ready one
+        return Err("The daemon of this repo is too old to run only chosen tickets: \
+                    restart it (agent-fab stop, then agent-fab) and try again"
+            .into());
+    }
+    Ok((raw, plan))
 }
 
 /// It finished, and a ticket that was named did not stay behind (e.g. because it is blocked)
