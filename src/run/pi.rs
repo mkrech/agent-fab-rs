@@ -3,22 +3,30 @@
 use std::path::Path;
 use std::time::Duration;
 
-use runtime::executor::{ExecEnv, LineStream, ProcessHandle, ProcessSpec, StdinMode, StdinWriter};
+use runtime::executor::{
+    EnvError, ExecEnv, ExitStatus, LineStream, LogLine, ProcessHandle, ProcessSpec, StdinMode, StdinWriter,
+};
 use runtime::ir::LogStream;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
+use tokio::time::{Instant, timeout_at};
 
 use super::journal::last;
 use super::process::end;
+use crate::client::parse;
 
 /// How long pi may take to stop when a stage is out of time
 const ABORT_GRACE: Duration = Duration::from_secs(30);
+/// For what pi said last, after its end: something that it started may keep its output open
+const LAST_WORDS: Duration = Duration::from_secs(1);
 
 pub struct Pi {
     process: Box<dyn ProcessHandle>,
     lines: LineStream,
     stdin: StdinWriter,
     stderr: String,
+    /// How pi ended, and until when its last words are waited for
+    ended: Option<(Result<ExitStatus, EnvError>, Instant)>,
     requests: u32,
     /// Its session, to go on with it later
     pub file: Option<String>,
@@ -54,7 +62,7 @@ impl Pi {
         let (Some(lines), Some(stdin)) = (process.lines(), process.stdin()) else {
             return Err("pi was started without its output or input".into());
         };
-        let mut pi = Pi { process, lines, stdin, stderr: String::new(), requests: 0, file: None };
+        let mut pi = Pi { process, lines, stdin, stderr: String::new(), ended: None, requests: 0, file: None };
         match pi.request(json!({ "type": "get_state" })).await {
             Ok(state) => pi.file = state["sessionFile"].as_str().map(String::from),
             Err(why) => {
@@ -80,14 +88,27 @@ impl Pi {
         }
     }
 
+    async fn line(&mut self) -> Option<LogLine> {
+        if self.ended.is_none() {
+            tokio::select! {
+                biased;
+                line = self.lines.recv() => return line,
+                status = self.process.wait() => self.ended = Some((status, Instant::now() + LAST_WORDS)),
+            }
+        }
+        let (_, until) = self.ended.as_ref()?;
+        timeout_at(*until, self.lines.recv()).await.ok().flatten()
+    }
+
     /// The next thing pi says. There is nobody to ask in a run without a board: its questions get a no
     async fn next(&mut self) -> Result<Value, String> {
-        while let Some(line) = self.lines.recv().await {
+        while let Some(line) = self.line().await {
             if line.stream == LogStream::Stderr {
                 self.stderr = format!("{}{}\n", last(&self.stderr, 8000), line.line);
                 continue;
             }
-            let Ok(said) = serde_json::from_str::<Value>(&line.line) else { continue };
+            // half a character at the end of a text is no reason to miss an answer
+            let Some(said) = parse(line.line.as_bytes()) else { continue };
             let asks = matches!(said["method"].as_str(), Some("select" | "confirm" | "input" | "editor"));
             if said["type"] != "extension_ui_request" {
                 return Ok(said);
@@ -97,7 +118,11 @@ impl Pi {
                 let _ = self.stdin.flush().await;
             }
         }
-        let why = match self.process.wait().await {
+        let status = match self.ended.take() {
+            Some((status, _)) => status,
+            None => self.process.wait().await,
+        };
+        let why = match status {
             Ok(status) => status.code.map_or("by a signal".into(), |code| format!("with code {code}")),
             Err(e) => e.to_string(),
         };

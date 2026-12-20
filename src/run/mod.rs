@@ -4,6 +4,7 @@
 mod backlog;
 mod isolation;
 mod journal;
+mod login;
 mod pi;
 mod process;
 mod routing;
@@ -12,8 +13,9 @@ mod worktree;
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{BuildHasher, Hasher};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use runtime::engine::RunError;
 use runtime::frontend::{CompileInputs, MapFiles};
@@ -21,17 +23,21 @@ use runtime::ir::{CancelScopeId, Graph, RunStatus, TimeoutPolicy};
 use runtime::{RunOptions, Runtime};
 use serde::Serialize;
 use serde_json::Value;
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::boards::fab_env;
 use crate::repo::{NOT_FOR_RUNS, Repo, started_by_fab};
 use crate::{JSON_FORMAT, Outcome, exit, note, pretty};
 pub use isolation::Isolation;
-use isolation::Srt;
+use isolation::{Fence, Srt};
 use journal::{About, Journal};
+use login::Login;
 use process::Place;
 use steps::{AgentStep, CommandStep, Run, StageStep, State};
 use worktree::{Worktree, current_branch, git};
+
+/// How often a login that pi renewed is taken over
+const SYNC: Duration = Duration::from_secs(5);
 
 pub const WORKFLOWS: [&str; 1] = ["implement-ticket"];
 
@@ -72,13 +78,18 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     let sessions = dir.join("pi");
     std::fs::create_dir_all(&sessions).map_err(|e| format!("{}: {e}", sessions.display()))?;
     let name = top.file_name().unwrap_or_default().to_string_lossy();
-    let path = worktrees(repo)?.join(format!("{name}-run-{id}"));
-    let worktree = Worktree::create(top, &path, &branch, &base, isolation != Isolation::Local)?;
+    let parent = worktrees(repo)?;
+    if let Err(why) = exclude(top, &parent) {
+        note(&format!("Note: The worktree may show up in git status: {why}"));
+    }
+    let mut worktree = Worktree::create(top, &parent.join(format!("{name}-run-{id}")), &branch, &base)?;
     let pi = repo.daemon.pi.clone().or_else(|| fab_env("PI")?.into_string().ok()).unwrap_or("pi".into());
-    let fence = srt.map_or(Ok(vec![]), |srt| srt.fence(top, &worktree, &dir, &sessions, &pi)).inspect_err(|_| {
+    let fence = srt.map_or(Ok(Fence::default()), |srt| srt.fence(top, &mut worktree, &dir, &sessions, &pi));
+    let Fence { command, env, login } = fence.inspect_err(|_| {
         // nothing ran there yet
         let _ = git(top, &["worktree", "remove", &worktree.path.to_string_lossy()]);
         let _ = git(top, &["branch", "-d", &branch]);
+        let _ = std::fs::remove_dir_all(dir.join("agent"));
     })?;
 
     let title = format!("{}: {}", ticket.number, ticket.title);
@@ -96,8 +107,8 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     let both = |(name, value): (&str, &String)| ["AGENT_FAB", "PI_FAB"].map(|p| (format!("{p}_{name}"), value.clone()));
     let place = Place {
         worktree: worktree.path.to_string_lossy().into_owned(),
-        env: vars.into_iter().flat_map(both).collect(),
-        fence,
+        env: vars.into_iter().flat_map(both).chain(env).collect(),
+        fence: command,
     };
     let worktree_path = place.worktree.clone();
     let run = Run {
@@ -112,7 +123,7 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         state: Default::default(),
         stop: Default::default(),
     };
-    let (status, error, journal) = follow(graph, run, place, &dir)?;
+    let Ended { status, error, journal, uncommitted } = follow(graph, run, place, login, &dir)?;
 
     let code = if status == "succeeded" { exit::OK } else { exit::FAILED };
     let result = Finished {
@@ -126,6 +137,7 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         branch: &branch,
         base: &base,
         worktree: &worktree_path,
+        uncommitted: uncommitted.as_deref(),
         isolation: described(isolation),
         directory: &dir,
         journal: &journal,
@@ -137,9 +149,14 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         return Ok(Outcome { code, ..Outcome::found(result) });
     }
     let error = error.map(|e| format!(" ({e})")).unwrap_or_default();
+    let uncommitted = uncommitted
+        .map(|why| format!("\n  NOT all of it is committed ({why}): see {worktree_path}"))
+        .unwrap_or_default();
     let out = format!(
-        "run {id} {title}: {status}{error}\n  its changes   git diff {base}...{branch}\n  to take them  git merge --no-ff {branch}\n  \
-         to clean up   git worktree remove --force {worktree_path} && git branch -D {branch}\n  what was said {}",
+        "run {id} {title}: {status}{error}{uncommitted}\n  its changes   git diff {}\n  to take them  git merge --no-ff {branch}\n  \
+         to clean up   git worktree remove --force {} && git branch -D {branch}\n  what was said {}",
+        word(&format!("{base}...{branch}")),
+        word(&worktree_path),
         file.display()
     );
     Ok(Outcome { code, ..Outcome::found(out) })
@@ -157,6 +174,9 @@ struct Finished<'a> {
     branch: &'a str,
     base: &'a str,
     worktree: &'a str,
+    /// Why there is more in the worktree than on the branch
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uncommitted: Option<&'a str>,
     isolation: &'a str,
     directory: &'a Path,
     #[serde(flatten)]
@@ -168,6 +188,53 @@ fn described(isolation: Isolation) -> &'static str {
         Isolation::Local => "isolation local",
         Isolation::Srt => "isolation srt",
     }
+}
+
+/// As one word for a shell, whatever is in it
+fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// The same for a person to read, so with quotes only where it needs them
+fn word(text: &str) -> String {
+    let is_plain = |c: char| c.is_alphanumeric() || "_@%+=:,./-".contains(c);
+    if !text.is_empty() && text.chars().all(is_plain) { text.into() } else { quoted(text) }
+}
+
+/// A directory for worktrees in the repo is not to show up as new files there, as agent-fab has it
+fn exclude(top: &Path, worktrees: &Path) -> Result<(), String> {
+    let mut dir = PathBuf::new();
+    for part in worktrees.components() {
+        match part {
+            Component::ParentDir => drop(dir.pop()),
+            Component::CurDir => {}
+            part => dir.push(part),
+        }
+    }
+    let Ok(inside) = dir.strip_prefix(top) else { return Ok(()) };
+    let literal = |name: &str| {
+        name.chars().flat_map(|c| "\\*?[]!#".contains(c).then_some('\\').into_iter().chain([c])).collect::<String>()
+    };
+    let line = if inside.as_os_str().is_empty() {
+        format!("/{}-run-*/", literal(&top.file_name().unwrap_or_default().to_string_lossy()))
+    } else {
+        format!("/{}/", literal(&inside.to_string_lossy()))
+    };
+    let file = top.join(git(top, &["rev-parse", "--git-path", "info/exclude"])?.trim());
+    let failed = |e: std::io::Error| format!("{}: {e}", file.display());
+    let mut text = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(failed(e)),
+    };
+    if text.lines().any(|there| there == line) {
+        return Ok(());
+    }
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    std::fs::create_dir_all(file.parent().unwrap_or(top)).map_err(failed)?;
+    std::fs::write(&file, format!("{text}{line}\n")).map_err(failed)
 }
 
 /// A directory for each run, with pi's sessions
@@ -239,39 +306,73 @@ fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
     graph.nodes.iter().map(|node| (node.name.to_string(), of(&node.meta))).collect()
 }
 
-/// Until its end: how that was, why, and what happened
+struct Ended {
+    status: &'static str,
+    error: Option<String>,
+    journal: Journal,
+    uncommitted: Option<String>,
+}
+
+/// Those that are to end a run. One that is ignored stays so: nohup has the hangup ignored, and a shell the
+/// interrupt for what it starts in the background
+fn signals() -> Result<Vec<Signal>, String> {
+    let is_ignored = |number: libc::c_int| {
+        let mut now = std::mem::MaybeUninit::<libc::sigaction>::uninit();
+        // SAFETY: asks only, and what it fills in is read only when it did
+        unsafe {
+            libc::sigaction(number, std::ptr::null(), now.as_mut_ptr()) == 0
+                && now.assume_init().sa_sigaction == libc::SIG_IGN
+        }
+    };
+    let kinds = [SignalKind::interrupt(), SignalKind::terminate(), SignalKind::hangup()];
+    let heard = kinds.into_iter().filter(|kind| !is_ignored(kind.as_raw_value()));
+    heard.map(|kind| signal(kind).map_err(|e| e.to_string())).collect()
+}
+
+/// The next of these signals, however long it takes
+async fn any(signals: &mut [Signal]) {
+    std::future::poll_fn(|context| {
+        let came = signals.iter_mut().any(|signal| signal.poll_recv(context).is_ready());
+        if came { std::task::Poll::Ready(()) } else { std::task::Poll::Pending }
+    })
+    .await
+}
+
 #[tokio::main]
-async fn follow(
-    graph: Graph,
-    run: Run,
-    place: Place,
-    dir: &Path,
-) -> Result<(&'static str, Option<String>, Journal), String> {
+async fn follow(graph: Graph, run: Run, place: Place, mut login: Option<Login>, dir: &Path) -> Result<Ended, String> {
+    let mut signals = signals()?;
     let run = Arc::new(run);
     let mut options = RunOptions::new(dir.join("petri"));
     options.verify_replay = false;
     let runtime = engine().options(options).executor(place).capability(run.clone());
     let driver = runtime.driver(graph);
     let handle = driver.handle();
-    let mut signals = vec![];
-    for kind in [SignalKind::interrupt(), SignalKind::terminate(), SignalKind::hangup()] {
-        signals.push(signal(kind).map_err(|e| e.to_string())?);
-    }
-    let [interrupt, terminate, hangup] = &mut signals[..] else { unreachable!() };
+    let mut sync = tokio::time::interval(SYNC);
     let mut driving = Box::pin(driver.run());
     let report = loop {
         tokio::select! {
             report = &mut driving => break report,
-            _ = interrupt.recv() => {}
-            _ = terminate.recv() => {}
-            _ = hangup.recv() => {}
+            () = any(&mut signals) => {}
             () = run.stop.notified() => {}
+            _ = sync.tick() => {
+                // not now is soon enough
+                let _ = login.as_mut().map(Login::sync);
+                continue;
+            }
         }
         handle.cancel(CancelScopeId::ROOT).await;
     };
 
     let mut state = std::mem::take(&mut *run.state.lock().await);
     state.close().await;
+    if let Some(Err(why)) = login.map(Login::close) {
+        note(&format!("Note: {why}"));
+    }
+    // what a stage did that did not come to its end
+    let uncommitted = match run.worktree.commit(&format!("agent-fab({}): final changes", run.about.id)) {
+        Err(why) => Some(why),
+        Ok(_) => run.worktree.is_merging().then(|| "a merge is not finished".into()),
+    };
     let State { journal, fatal, .. } = state;
     let (status, error) = match (fatal, report.status) {
         (Some(why), _) => ("failed", Some(why)),
@@ -279,7 +380,7 @@ async fn follow(
         (None, RunStatus::Cancelled) => ("cancelled", None),
         (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal))),
     };
-    Ok((status, error, journal))
+    Ok(Ended { status, error, journal, uncommitted })
 }
 
 fn why_failed(state: &runtime::engine::EngineState, journal: &Journal) -> String {
@@ -305,6 +406,29 @@ fn why_failed(state: &runtime::engine::EngineState, journal: &Journal) -> String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_a_shell_word_as_it_is_when_it_can() {
+        assert_eq!(word("/a/größe-1...run/x"), "/a/größe-1...run/x");
+        assert_eq!(
+            (word("/a b"), word("it's $(x)"), word("")),
+            ("'/a b'".into(), r"'it'\''s $(x)'".into(), "''".into())
+        );
+    }
+
+    #[test]
+    fn excludes_worktrees_in_the_repo_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path().canonicalize().unwrap().join("a#b");
+        std::fs::create_dir(&top).unwrap();
+        git(&top, &["init", "-q"]).unwrap();
+        let file = top.join(".git/info/exclude");
+        std::fs::write(&file, "x").unwrap();
+        for worktrees in ["..", "../a#bc", "./w/../runs[1]/in", "runs[1]/in", "."] {
+            exclude(&top, &top.join(worktrees)).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n/runs\\[1\\]/in/\n/a\\#b-run-*/\n");
+    }
 
     #[test]
     fn has_every_workflow_with_its_files() {

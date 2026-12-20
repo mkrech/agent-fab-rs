@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stands in for pi in tests: `pi --mode rpc` whose model says what $FAKE_PI/answers.json has, one entry for
 // each prompt. An entry may run a command first ("do"), say something ("say"), fail as a model does
-// ("error"), end pi ("crash") or never answer ("hang"). What it was told is in $FAKE_PI/told.jsonl.
+// ("error"), end pi ("crash"), never answer ("hang") or say half a character ("half"). What it was told is in $FAKE_PI/told.jsonl.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -22,7 +22,7 @@ function prompt(message) {
   writeFileSync(file, "a session\n");
   if (answer.crash) process.exit(3);
   if (answer.hang) return;
-  text = answer.say ?? "ok";
+  text = (answer.say ?? "ok") + (answer.half ? "\ud83d" : "");
   // nobody is there to answer it
   out({ type: "extension_ui_request", id: "q", method: "notify", message: "x" });
   out({ type: "message_end", message: answer.error ? { role: "assistant", stopReason: "error", errorMessage: answer.error } : { role: "assistant", stopReason: "stop" } });

@@ -17,6 +17,7 @@ use tokio::sync::{Mutex, Notify};
 use super::journal::{About, Journal, first, last, routing_contract};
 use super::pi::{Failure, Pi};
 use super::process::end;
+use super::quoted;
 use super::routing::{Directive, Missing, directive};
 use super::worktree::Worktree;
 use crate::note;
@@ -376,7 +377,7 @@ impl From<Trouble> for Asking {
 /// The inputs of a run in a script, each as one word whatever is in it
 fn with_inputs(script: &str, ticket: &str) -> String {
     static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*inputs\.ticket\s*\}\}").unwrap());
-    let quoted = format!("'{}'", ticket.replace('\'', r"'\''"));
+    let quoted = quoted(ticket);
     INPUT.replace_all(script, |_: &Captures| quoted.clone()).into_owned()
 }
 

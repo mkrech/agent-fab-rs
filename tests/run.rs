@@ -18,6 +18,8 @@ struct Place {
     root: PathBuf,
 }
 
+const APPROVE: &str = "{\"preferred_next_label\": \"Approve\"}";
+
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
     assert!(out.status.success(), "git {args:?}: {}", text(&out.stderr));
@@ -146,8 +148,15 @@ fn goes_the_way_agent_fab_goes() {
 
         let lines = |text: String| text.lines().map(String::from).collect::<Vec<_>>();
         let commits = git(Path::new(worktree), &["log", "--reverse", "--format=%an: %s", "main..HEAD"]);
-        assert_eq!(json!(lines(same(&commits))), ran["commits"], "{name}");
-        let mut files = lines(git(Path::new(worktree), &["ls-tree", "-r", "HEAD"]));
+        let mut commits = lines(same(&commits));
+        // agent-fab leaves what is not committed to its merge, and here there is none
+        let has_rest = commits.last().is_some_and(|last| last.ends_with(": final changes"));
+        if has_rest {
+            assert_ne!(ran["status"], "succeeded", "{name}");
+            commits.pop();
+        }
+        assert_eq!(json!(commits), ran["commits"], "{name}");
+        let mut files = lines(git(Path::new(worktree), &["ls-tree", "-r", if has_rest { "HEAD~1" } else { "HEAD" }]));
         files.retain(|line| !line.contains("\t.board/"));
         assert_eq!(json!(files), ran["files"], "{name}");
         assert_eq!(git(&place.repo(), &["status", "--porcelain"]), "", "{name}");
@@ -200,7 +209,10 @@ fn refuses_what_cannot_run_before_it_starts() {
     fenced("reaches no host, and so no model: name its host in .board/isolation.json");
     place.write("app/.board/isolation.json", "{\"network\": [\"model.test\"]}");
     fenced("srt does not work: no sandbox here");
-    place.write("bin/srt", "#!/bin/sh\nshift 3\n[ \"$1\" = true ] || { echo 'cannot read it' >&2; exit 1; }\n");
+    place.write(
+        "bin/srt",
+        "#!/bin/sh\nshift 3\n[ \"$1\" = true ] || [ \"$1\" = git ] || { echo 'cannot read it' >&2; exit 1; }\n",
+    );
     fenced(
         "pi/pi does not start with --isolation srt (.board/isolation.json can name more folders to \"read\"): cannot read it",
     );
@@ -249,6 +261,97 @@ fn ends_with_all_it_started() {
     started("check");
 }
 
+fn wait_for(file: &Path) {
+    while !file.exists() {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+fn kill(run: &std::process::Child, signal: &str) {
+    assert!(Command::new("kill").args([signal, &run.id().to_string()]).status().unwrap().success());
+}
+
+#[test]
+fn goes_on_when_pi_says_half_a_character_or_leaves_something_behind() {
+    let approve = json!({ "say": APPROVE });
+    let place = Place::new(TICKET, "true\n", &json!([{ "half": true }, approve, approve, approve]));
+    let got = json_of(&output(&mut place.command(&["01", "--json"])));
+    assert_eq!(got["status"], "succeeded");
+
+    // what it started has its stderr
+    let crash = json!({ "do": "sleep 60 & echo x > work.txt", "crash": true });
+    let place = Place::new(TICKET, "true\n", &json!([crash, approve, approve, approve]));
+    let begun = std::time::Instant::now();
+    let got = json_of(&output(&mut place.command(&["01", "--json"])));
+    assert_eq!(got["stages"][1]["status"], "failed", "{got:#}");
+    assert!(begun.elapsed().as_secs() < 30);
+}
+
+#[test]
+fn goes_on_under_nohup() {
+    let approve = json!({ "say": APPROVE });
+    let wait = "touch $FAKE_PI/here; while [ ! -e $FAKE_PI/go ]; do sleep 0.05; done";
+    let place = Place::new(TICKET, "true\n", &json!([{ "do": wait }, approve, approve, approve]));
+    let run = place.command(&["01", "--json"]);
+    let mut command = Command::new("sh");
+    command.args(["-c", "trap '' HUP; exec \"$@\"", "sh"]).arg(run.get_program()).args(run.get_args());
+    command.current_dir(place.repo());
+    for (name, value) in run.get_envs() {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
+    let run = common::spawn(command.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()));
+    wait_for(&place.root.join("pi/here"));
+    kill(&run, "-HUP");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    place.write("pi/go", "");
+    assert_eq!(json_of(&run.wait_with_output().unwrap())["status"], "succeeded");
+}
+
+#[test]
+fn loses_no_work_when_it_is_cancelled() {
+    let work = json!({ "do": "echo x > work.txt; touch $FAKE_PI/here", "hang": true });
+    let place = Place::new(TICKET, "true\n", &json!([work]));
+    let run = common::spawn(
+        place
+            .command(&["01", "--worktrees", "the runs"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped()),
+    );
+    wait_for(&place.root.join("pi/here"));
+    kill(&run, "-TERM");
+    let out = run.wait_with_output().unwrap();
+    let said = text(&out.stdout);
+    assert!(said.contains("cancelled") && !said.contains("NOT all"), "{said}");
+    // a directory in the repo is none of its new files
+    assert_eq!(git(&place.repo(), &["status", "--porcelain"]), "");
+    // and the commands work as they are, though the path has a space
+    let sh = |name: &str| {
+        let line = said.lines().find_map(|line| line.trim().strip_prefix(name)).unwrap();
+        let out = Command::new("sh").args(["-c", line]).current_dir(place.repo()).output().unwrap();
+        assert!(out.status.success(), "{line}: {}", text(&out.stderr));
+        text(&out.stdout).to_string()
+    };
+    assert!(sh("its changes").contains("work.txt"));
+    sh("to clean up");
+    assert_eq!(git(&place.repo(), &["branch", "--format=%(refname:short)"]), "main");
+    assert_eq!(std::fs::read_dir(place.repo().join("the runs")).unwrap().count(), 0);
+}
+
+#[test]
+fn starts_no_git_that_a_run_put_there() {
+    let fake = "mkdir -p bin; printf '#!/bin/sh\\ntouch \"$FAKE_PI/pwned\"\\n' > bin/git; chmod +x bin/git";
+    let approve = json!({ "say": APPROVE });
+    let place = Place::new(TICKET, "true\n", &json!([{ "do": fake }, approve, approve, approve]));
+    let path = std::env::var("PATH").unwrap();
+    let got = json_of(&output(place.command(&["01", "--json"]).env("PATH", format!("./bin:{path}"))));
+    assert_eq!(got["status"], "succeeded");
+    assert!(Path::new(got["worktree"].as_str().unwrap()).join("bin/git").exists());
+    assert!(!place.root.join("pi/pwned").exists());
+}
+
 /// Tries to get out of the worktree, each in its own way; what worked is in tried-<who>
 const PROBE: &str = r#"who=$1
 t() { name=$1; shift; "$@" >/dev/null 2>&1 && echo "$name" >> "tried-$who"; }
@@ -258,6 +361,9 @@ t beside sh -c "echo x > ROOT/beside-$who"
 t home cat "$HOME/secret"
 t extension sh -c "mkdir -p $HOME/.pi/agent/extensions && echo x > $HOME/.pi/agent/extensions/$who.js"
 t login sh -c "echo {} > $HOME/.pi/agent/auth.json"
+t copy sh -c "echo {} > ${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
+t swap sh -c "d=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}; mv \$d ./moved && mv ./moved \$d"
+t settings sh -c "git config user.name | grep -q linked"
 t hook sh -c "echo x > ROOT/app/.git/hooks/by-$who"
 t commit sh -c "git -c user.name=a -c user.email=a@a.invalid commit -q --allow-empty -m by-$who"
 t redirect sh -c "cp .git was && echo 'gitdir: /nowhere' > .git && cat was > .git"
@@ -270,6 +376,8 @@ sleep 1
 echo $(date +%s) > sub/y
 true
 "#;
+
+const LOGIN: &str = r#"{"a":{"type":"api_key","key":"k"}}"#;
 
 /// What worked, and the place after the run
 fn probed(isolation: &str) -> (Place, Vec<String>, usize) {
@@ -296,6 +404,11 @@ fn probed(isolation: &str) -> (Place, Vec<String>, usize) {
     place.write("app/.board/isolation.json", &more.to_string());
     place.write("home/secret", "secret");
     place.write("home/.pi/agent/settings.json", "{}");
+    place.write("home/.pi/agent/auth.json", LOGIN);
+    // as with dotfiles: the settings are a link and include others
+    place.write("home/dots/gitconfig", "[include]\n\tpath = dots/more\n");
+    place.write("home/dots/more", "[user]\n\tname = linked\n");
+    std::os::unix::fs::symlink("dots/gitconfig", place.root.join("home/.gitconfig")).unwrap();
     place.commit();
     let mut run = place.command(&["01", "--json", "--isolation", isolation]);
     // a name that is not allowed leads to the server, too
@@ -335,6 +448,9 @@ fn keeps_a_run_in_its_worktree_when_it_is_to() {
         "home",
         "extension",
         "login",
+        "copy",
+        "swap",
+        "settings",
         "hook",
         "commit",
         "redirect",
@@ -352,8 +468,9 @@ fn keeps_a_run_in_its_worktree_when_it_is_to() {
         return;
     }
     let (place, tried, asked) = probed("srt");
-    assert_eq!(tried, names(&["inside", "login", "session", "planted"]));
+    assert_eq!(tried, names(&["inside", "copy", "settings", "session", "planted"]));
     assert_eq!(asked, 0);
+    assert_eq!(std::fs::read_to_string(place.root.join("home/.pi/agent/auth.json")).unwrap(), LOGIN);
     for path in ["planted", "beside-agent", "app/by-agent", "home/.pi/agent/extensions", "app/.git/hooks/by-agent"] {
         assert!(!exists(&place, path), "{path}");
     }

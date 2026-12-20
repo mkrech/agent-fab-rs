@@ -8,7 +8,8 @@ use clap::ValueEnum;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::worktree::{Worktree, git};
+use super::login::Login;
+use super::worktree::{Worktree, git, paths, program};
 use crate::note;
 
 #[derive(Clone, Copy, Debug, PartialEq, ValueEnum)]
@@ -53,49 +54,55 @@ impl Additions {
     }
 }
 
-/// What pi itself writes among its settings. Not the rest: with an extension or a setting of its own an agent
-/// would get out, in the next pi that you start
-const PI_WRITES: [&str; 4] = ["auth.json", "auth.json.lock", "settings.json.lock", "trust.json.lock"];
-
 /// Anthropic's Sandbox Runtime, before there is a worktree
 pub struct Srt {
     program: PathBuf,
     additions: Additions,
 }
 
+/// How to start something that cannot leave the worktree
+#[derive(Default)]
+pub struct Fence {
+    /// Goes before each command
+    pub command: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub login: Option<Login>,
+}
+
 impl Srt {
     pub fn find(repo: &Path) -> Result<Srt, String> {
-        let paths = std::env::var_os("PATH").unwrap_or_default();
-        let program = std::env::split_paths(&paths).map(|dir| dir.join("srt")).find(|file| file.is_file());
-        let program = program.ok_or(
+        let program = program("srt").ok_or(
             "--isolation srt needs srt, which was not found in PATH: npm install -g @anthropic-ai/sandbox-runtime",
         )?;
         Ok(Srt { program, additions: Additions::of(repo)? })
     }
 
-    /// What goes before each command. dir is the run's own directory, where it can write only to sessions.
+    /// dir is the run's own directory, where it can write only to sessions and to its copy of pi's settings.
     /// agent is the command of pi, which has to start there
     pub fn fence(
         &self,
         repo: &Path,
-        worktree: &Worktree,
+        worktree: &mut Worktree,
         dir: &Path,
         sessions: &Path,
         agent: &str,
-    ) -> Result<Vec<String>, String> {
+    ) -> Result<Fence, String> {
+        worktree.guard()?;
         let home = std::env::home_dir().ok_or("There is no home directory")?;
         let common = git(repo, &["rev-parse", "--path-format=absolute", "--git-common-dir"])?;
         // the rules are for where a path leads to
         let real = |path: &Path| path.canonicalize().unwrap_or(path.into()).to_string_lossy().into_owned();
         let pi = std::env::var_os("PI_CODING_AGENT_DIR").map_or_else(|| home.join(".pi/agent"), PathBuf::from);
-        let pi = real(&pi);
+        let login = Login::copy(&pi, dir)?;
+        let settings = dir.join("gitconfig");
+        write(&settings, &git_settings(worktree))?;
 
-        let Additions { network, read, write } = &self.additions;
-        let own = [real(&worktree.path), real(sessions)];
-        let settings = [".gitconfig", ".config/git"].map(|name| real(&home.join(name)));
-        let common = real(Path::new(common.trim()));
-        let allow_read = [&own[..], &settings, &[common, pi.clone()], read, write].concat();
-        let allow_write = [&own[..], &PI_WRITES.map(|name| format!("{pi}/{name}")), write].concat();
+        let Additions { network, read, write: more } = &self.additions;
+        let own = [real(&worktree.path), real(sessions), real(&login.dir)];
+        // the copies of pi's settings have links to its extensions
+        let shown = [real(Path::new(common.trim())), real(&pi), real(&settings), real(&home.join(".config/git"))];
+        let allow_read = [&own[..], &shown, &files_named_by_git(worktree), read, more].concat();
+        let allow_write = [&own[..], more].concat();
         let rules = json!({
             "network": { "allowedDomains": network, "deniedDomains": [] },
             "filesystem": {
@@ -103,18 +110,30 @@ impl Srt {
                 "allowRead": allow_read,
                 "allowWrite": allow_write,
                 // it says where git finds the repo, also when you call git there later
-                "denyWrite": [worktree.path.join(".git")],
+                "denyWrite": [worktree.path.join(".git"), real(&login.anchor)],
             },
         });
         let file = dir.join("srt.json");
-        std::fs::write(&file, format!("{rules:#}\n")).map_err(|e| format!("{}: {e}", file.display()))?;
+        write(&file, &format!("{rules:#}\n"))?;
 
-        let fence = [&self.program, Path::new("--settings"), &file, Path::new("--")];
-        let fence: Vec<String> = fence.iter().map(|part| part.to_string_lossy().into_owned()).collect();
-        let tried = |command: &[&str]| {
-            let mut fenced = Command::new(&fence[0]);
-            fenced.args(&fence[1..]).args(command).current_dir(&worktree.path).stdin(Stdio::null());
-            let out = fenced.output().map_err(|e| e.to_string())?;
+        let command = [&self.program, Path::new("--settings"), &file, Path::new("--")];
+        let mut command: Vec<String> = command.iter().map(|part| part.to_string_lossy().into_owned()).collect();
+        let text = |path: &Path| path.to_string_lossy().into_owned();
+        let env = vec![
+            // srt itself starts outside, in the worktree
+            ("PATH".into(), paths().to_string_lossy().into_owned()),
+            ("PI_CODING_AGENT_DIR".into(), text(&login.dir)),
+            ("GIT_CONFIG_GLOBAL".into(), text(&settings)),
+        ];
+        // within the fence, its relative entries are for the worktree, as without one
+        let path = std::env::var("PATH").unwrap_or_default();
+        if *path != *paths() {
+            command.extend(["/usr/bin/env".into(), format!("PATH={path}")]);
+        }
+        let tried = |words: &[&str]| {
+            let mut fenced = Command::new(&command[0]);
+            fenced.args(&command[1..]).args(words).current_dir(&worktree.path).stdin(Stdio::null());
+            let out = fenced.envs(env.iter().cloned()).output().map_err(|e| e.to_string())?;
             let said = [out.stderr, out.stdout].concat();
             if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&said).trim().to_string()) }
         };
@@ -122,13 +141,54 @@ impl Srt {
 
         let hidden = hidden(&home, &allow_read);
         let hint = format!("{FILE} can name more folders to \"read\"");
-        tried(&[agent, "--version"])
-            .map_err(|why| format!("{agent} does not start with --isolation srt ({hint}): {why}"))?;
+        for words in [&["git", "status", "--short"][..], &[agent, "--version"]] {
+            let failed = |why| format!("{} does not start with --isolation srt ({hint}): {why}", words[0]);
+            tried(words).map_err(failed)?;
+        }
         if !hidden.is_empty() {
             note(&format!("Note: The run cannot use the programs in {}; {hint}", hidden.join(", ")));
         }
-        Ok(fence)
+        Ok(Fence { command, env, login: Some(login) })
     }
+}
+
+fn write(file: &Path, text: &str) -> Result<(), String> {
+    std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The user's git settings in one file: theirs may be a link or include others, all over the home directory
+fn git_settings(worktree: &Worktree) -> String {
+    // fails when there are none
+    let settings = worktree.git(&["config", "--global", "--includes", "--list", "-z"]).unwrap_or_default();
+    let quoted = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut text = String::new();
+    for setting in settings.split('\0').filter(|setting| !setting.is_empty()) {
+        // one without a value stands for true
+        let (key, value) = setting.split_once('\n').map_or((setting, None), |(key, value)| (key, Some(value)));
+        let Some((section, name)) = key.rsplit_once('.') else { continue };
+        let (section, of) = section.split_once('.').map_or((section, None), |(section, of)| (section, Some(of)));
+        if ["include", "includeif"].contains(&section) {
+            continue;
+        }
+        let of = of.map(|of| format!(" \"{}\"", quoted(of))).unwrap_or_default();
+        let value = value.map(|v| format!(" = \"{}\"", quoted(v).replace('\n', "\\n"))).unwrap_or_default();
+        text += &format!("[{section}{of}]\n\t{name}{value}\n");
+    }
+    text
+}
+
+/// What the repo's settings include, and the files with what to ignore
+fn files_named_by_git(worktree: &Worktree) -> Vec<String> {
+    let named = ["core.excludesFile", "core.attributesFile"]
+        .map(|name| worktree.git(&["config", "--type=path", "--get", name]).unwrap_or_default().trim().to_string());
+    let local = worktree.git(&["config", "--local", "--includes", "--list", "--show-origin", "-z"]).unwrap_or_default();
+    let mut files: Vec<String> =
+        local.split('\0').filter_map(|text| Some(text.strip_prefix("file:")?.into())).collect();
+    files.extend(named);
+    files.retain(|file| file.starts_with('/'));
+    files.sort();
+    files.dedup();
+    files
 }
 
 /// The folders of PATH that a run cannot read
@@ -139,9 +199,8 @@ fn hidden(home: &Path, allowed: &[String]) -> Vec<String> {
         .map(|path| path.strip_prefix("~/").map_or_else(|| path.into(), |path| home.join(path)))
         .map(|path| path.canonicalize().unwrap_or(path))
         .collect();
-    let paths = std::env::var_os("PATH").unwrap_or_default();
     let mut hidden: Vec<String> = vec![];
-    for dir in std::env::split_paths(&paths).filter_map(|dir| dir.canonicalize().ok()) {
+    for dir in std::env::split_paths(paths()).filter_map(|dir| dir.canonicalize().ok()) {
         let name = dir.to_string_lossy().into_owned();
         if dir.starts_with(&home) && !allowed.iter().any(|path| dir.starts_with(path)) && !hidden.contains(&name) {
             hidden.push(name);
@@ -153,6 +212,27 @@ fn hidden(home: &Path, allowed: &[String]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_every_git_setting() {
+        let dir = tempfile::tempdir().unwrap();
+        let (repo, other) = (dir.path().join("a"), dir.path().join("b"));
+        for dir in [&repo, &other] {
+            std::fs::create_dir(dir).unwrap();
+            git(dir, &["init", "-q", "-b", "main"]).unwrap();
+        }
+        let name = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"];
+        git(&repo, &[&name[..], &["commit", "-q", "--allow-empty", "-m", "a"]].concat()).unwrap();
+        let worktree = Worktree::create(&repo, &dir.path().join("w"), "run/a", "main").unwrap();
+        let text = git_settings(&worktree);
+        std::fs::write(dir.path().join("config"), &text).unwrap();
+        let file = dir.path().join("config");
+        let list = |of: &[&str]| {
+            let all = git(&other, &[&["config"], of, &["--includes", "--list", "-z"]].concat()).unwrap_or_default();
+            all.split('\0').filter(|s| !s.starts_with("include")).map(String::from).collect::<Vec<_>>()
+        };
+        assert_eq!(list(&["--file", file.to_str().unwrap()]), list(&["--global"]));
+    }
 
     #[test]
     fn needs_a_host_and_full_paths() {

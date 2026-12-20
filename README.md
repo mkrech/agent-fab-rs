@@ -41,7 +41,7 @@ cargo run -- run implement-ticket calc/03                    # until it ends; ^C
 cargo run -- run implement-ticket calc/03 --isolation srt
 ```
 
-The run has a worktree next to the repo and a branch `run/<id>`, with a commit after every stage. In the end it names the git commands to look at its changes, to merge them and to clean up. Its history and pi's sessions are in `~/.agent-fab/runs/<id>/` (`AGENT_FAB_RUNS_DIR` names another directory). It ends with 0 when the run succeeded, else with 1.
+The run has a worktree next to the repo and a branch `run/<id>`, with a commit after every stage, and one at the end for what a stage did that was cancelled or failed. In the end it names the git commands to look at its changes, to merge them and to clean up. Its history and pi's sessions are in `~/.agent-fab/runs/<id>/` (`AGENT_FAB_RUNS_DIR` names another directory). It ends with 0 when the run succeeded, else with 1.
 
 [Petri](https://github.com/lithoscomputer/petri) goes through the workflow, at a fixed commit; worktree, commits, pi and isolation are from here. When a review changes files, the checks run again, as in agent-fab.
 
@@ -49,15 +49,17 @@ The run has a worktree next to the repo and a branch `run/<id>`, with a commit a
 
 `--isolation local`, the default, is none: a run may do all that you may. With `--isolation srt`, every agent and every check runs in Anthropic's [Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime) (`npm install -g @anthropic-ai/sandbox-runtime`):
 
-- It writes only in the worktree, to pi's sessions of this run, to pi's login and lock files, and to temporary directories that srt allows.
-- It reads nothing in your home directory but the worktree, the repo's `.git`, git's settings and pi's directory. That one has pi's login, so an agent can read it.
+- It writes only in the worktree, to pi's sessions of this run, to its own copy of pi's settings, and to temporary directories that srt allows.
+- pi runs with that copy of its settings and login. Only tokens that it renews for a login go back to yours, within seconds and at the end. The copy goes when the run ends. If the run itself is killed, a copy with the login stays in `agent` in the run's directory.
+- It reads nothing in your home directory but the worktree, the repo's `.git`, git's settings with the files they include, and pi's directory. That one has pi's login, so an agent can read it.
+- It gets all environment variables of the shell that you start it in, with the tokens in them. An agent can read these, too, and send them to a host that the repo allows: start the run without those that it does not need, for example with `env -u GITHUB_TOKEN`.
 - It reaches only the hosts that the repo allows. Without one no model can be asked, so `.board/isolation.json` in the main checkout is needed:
 
 ```json
 { "network": ["api.anthropic.com"], "read": ["~/.nvm"], "write": [] }
 ```
 
-`read` and `write` name more folders, for programs or caches in your home directory. The run says which folders of the `PATH` it cannot read. When srt is missing, does not work or does not let pi start, no run starts: it never goes on with less isolation than asked for.
+`read` and `write` name more folders, for programs or caches in your home directory. The run says which folders of the `PATH` it cannot read. When srt is missing, does not work or does not let git or pi start, no run starts: it never goes on with less isolation than asked for.
 
 What it does not keep out: a process that detaches itself outlives the run, still behind the fence. And the worktree is the agent's: call git there only from the main checkout, as the commands in the end do. `git status` in the worktree can run commands that an agent put into the settings of another repo inside it. The same is true of its scripts, which you run without the fence.
 
@@ -68,7 +70,8 @@ What it does not keep out: a process that detaches itself outlives the run, stil
 - No resume, no steering, and pi's questions are declined, as nobody is there to answer.
 - When pi ends during a stage, the next stage of that thread goes on with its session in a new pi.
 - A verdict that is no valid JSON is refused in other words.
-- With an isolation, the commits call no git hooks and leave out changes in repos inside the worktree.
+- With an isolation, the commits call no git hooks and leave out changes in repos inside the worktree. A repo whose files go through a git filter cannot run with one, as the filter's command would run outside; only Git LFS can.
+- What a cancelled or failed stage did is committed when the run ends. agent-fab does so before a merge.
 
 The options, the exit codes and the output are the same as agent-fab's, as JSON (`--json`) and as text. Different on purpose:
 
