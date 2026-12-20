@@ -1,0 +1,47 @@
+[
+  {
+    "name": "goes through every loop of the workflow",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "check": "grep -q right calc.txt && exit 0\necho 'comparing'\necho \"FAIL: calc.txt is $(cat calc.txt)\"\nexit 4\n",
+    "answers": [
+      { "do": "echo wrong > calc.txt; git add calc.txt; git -c user.name=a -c user.email=a@a.invalid commit -qm 'by the agent'; echo more > more.txt", "say": "built it\n\n- all of it" },
+      { "do": "echo right > calc.txt", "say": "fixed" },
+      { "say": "Looks good but:\n```json\n{\"preferred_next_label\": \"Changes\", \"context_updates\": {\"review_notes\": \"say\\n  Größe   first\", \"score\": 2.5}}\n```" },
+      { "do": "echo 'Größe right' > calc.txt", "say": "done" },
+      { "do": "echo 'by the review' > review.txt", "say": "{\"preferred_next_label\": \"Approve\"}" },
+      { "say": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}" }
+    ]
+  },
+  {
+    "name": "asks a review again that gives no verdict",
+    "ticket": ".scratch/odd one/issues/7_it's a $(touch gone) \"one\".md",
+    "check": "true\n",
+    "answers": [
+      { "say": "{\"outcome\": \"partially_succeeded\"}" },
+      { "say": "Looks good" },
+      { "say": "{\"outcome\": \"fine\"}" },
+      { "say": "I would approve { it }" },
+      { "crash": true },
+      { "say": "no" },
+      { "say": "{\"preferred_next_label\": \"Approve\", \"context_updates\": {\"a\": 1}" }
+    ]
+  },
+  {
+    "name": "ends when the checks never pass",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "check": "echo \"try $(cat tries 2>/dev/null)\"; exit 1\n",
+    "answers": [{ "do": "echo 1 > tries" }, { "do": "echo 2 > tries" }, {}, { "do": "echo 3 > tries" }, {}, {}]
+  },
+  {
+    "name": "ends when the model cannot be asked",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "check": "true\n",
+    "answers": [{ "do": "echo half > calc.txt", "error": "401 no credit" }]
+  },
+  {
+    "name": "ends when the ticket is gone",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "check": "true\n",
+    "answers": [{ "do": "rm -r .scratch" }, { "say": "{\"suggested_next_ids\": [\"resolve\"]}" }]
+  }
+]

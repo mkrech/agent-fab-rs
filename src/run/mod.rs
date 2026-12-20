@@ -1,0 +1,529 @@
+//! agent-fab-rs run: the run of a ticket without agent-fab's daemon, in this process. Petri goes through the
+//! workflow; worktree, commits, pi and isolation are from here.
+
+mod backlog;
+mod isolation;
+mod journal;
+mod login;
+mod pi;
+mod process;
+mod routing;
+mod steps;
+mod worktree;
+
+use std::collections::{BTreeMap, HashMap};
+use std::hash::{BuildHasher, Hasher};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use runtime::engine::RunError;
+use runtime::frontend::{CompileInputs, MapFiles};
+use runtime::ir::{CancelScopeId, Graph, RunStatus, TimeoutPolicy};
+use runtime::{RunOptions, Runtime};
+use serde::Serialize;
+use serde_json::Value;
+use tokio::signal::unix::{Signal, SignalKind, signal};
+
+use crate::boards::fab_env;
+use crate::repo::{NOT_FOR_RUNS, Repo, started_by_fab};
+use crate::{JSON_FORMAT, Outcome, exit, note, pretty};
+pub use isolation::Isolation;
+use isolation::{Fence, GIT_SETTINGS, Srt, TEMPORARY};
+use journal::{About, Journal};
+use login::Login;
+use process::Place;
+use steps::{AgentStep, CommandStep, Run, StageStep, State};
+use worktree::{Worktree, current_branch, git};
+
+/// How often a login that pi renewed is taken over
+const SYNC: Duration = Duration::from_secs(5);
+
+pub const WORKFLOWS: [&str; 1] = ["implement-ticket"];
+
+/// The files of the workflows, by their names there
+fn file(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "implement-ticket.dot" => include_str!("../../workflows/implement-ticket.dot"),
+        "prompts/ticket/implement.md" => include_str!("../../workflows/prompts/ticket/implement.md"),
+        "scripts/check.sh" => include_str!("../../workflows/scripts/check.sh"),
+        "scripts/ticket/resolve.sh" => include_str!("../../workflows/scripts/ticket/resolve.sh"),
+        _ => return None,
+    })
+}
+
+pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json: bool) -> Result<Outcome, String> {
+    if started_by_fab() {
+        return Err(NOT_FOR_RUNS.into());
+    }
+    // all that can be wrong is, before there is anything to clean up
+    let top = Path::new(&repo.path);
+    if let Some((agent, from)) = agent(repo)?.filter(|(agent, _)| agent != "pi") {
+        return Err(format!("run knows only pi so far, not {agent} (from {from}); --agent pi runs it with pi"));
+    }
+    let ticket = backlog::startable(top, ticket)?;
+    if let Some(named) = ticket.workflow.as_ref().filter(|named| *named != workflow) {
+        note(&format!("Note: The ticket names the workflow {named}; this runs {workflow}"));
+    }
+    let srt = match isolation {
+        Isolation::Local => None,
+        Isolation::Srt => Some(Srt::find(top)?),
+    };
+    let base = current_branch(top)?;
+    let graph = graph(workflow, &ticket.path)?;
+
+    let name = top.file_name().unwrap_or_default().to_string_lossy();
+    let parent = worktrees(repo)?;
+    if let Err(why) = exclude(top, &parent) {
+        note(&format!("Note: The worktree may show up in git status: {why}"));
+    }
+    let path = |id: &str| parent.join(format!("{name}-run-{id}"));
+    let ids = || format!("{:06x}", std::hash::RandomState::new().build_hasher().finish() & 0xff_ffff);
+    let (id, dir) = new_run(top, &runs()?, path, std::iter::repeat_with(ids).take(1000))?;
+    let branch = format!("run/{id}");
+    let sessions = dir.join("pi");
+    let pi = repo.daemon.pi.clone().or_else(|| fab_env("PI")?.into_string().ok()).unwrap_or("pi".into());
+    // nothing ran there when this fails
+    let started = std::fs::create_dir(&sessions)
+        .map_err(|e| format!("{}: {e}", sessions.display()))
+        .and_then(|()| Worktree::create(top, &path(&id), &branch, &base))
+        .and_then(|mut worktree| {
+            let fence = srt.map_or(Ok(Fence::default()), |srt| srt.fence(top, &mut worktree, &dir, &sessions, &pi));
+            let fence = fence.inspect_err(|_| {
+                let path = worktree.path.to_string_lossy();
+                for args in [&["worktree", "remove", "--force", &*path][..], &["branch", "-D", &branch]] {
+                    if let Err(why) = git(top, args) {
+                        note(&format!("Note: {why}"));
+                    }
+                }
+            })?;
+            Ok((worktree, fence))
+        });
+    let (worktree, Fence { command, env, login }) = started.inspect_err(|_| {
+        if let Err(why) = std::fs::remove_dir_all(&dir) {
+            note(&format!("Note: {}: {why}", dir.display()));
+        }
+    })?;
+
+    let title = format!("{}: {}", ticket.number, ticket.title);
+    note(&format!("Started run {id} for ticket {} ({}); ^C ends it", ticket.id, ticket.title));
+    note(&format!("  branch {branch}, worktree {}, {}", worktree.path.display(), described(isolation)));
+    let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
+    let about = About {
+        id: id.clone(),
+        workflow: param("attractor.workflow"),
+        goal: param("goal"),
+        branch: branch.clone(),
+        base: base.clone(),
+    };
+    let vars = [("RUN_ID", &id), ("TITLE", &title), ("BRANCH", &branch), ("BASE_BRANCH", &base)];
+    let both = |(name, value): (&str, &String)| ["AGENT_FAB", "PI_FAB"].map(|p| (format!("{p}_{name}"), value.clone()));
+    let place = Place {
+        worktree: worktree.path.to_string_lossy().into_owned(),
+        env: vars.into_iter().flat_map(both).chain(env).collect(),
+        fence: command,
+    };
+    let worktree_path = place.worktree.clone();
+    let run = Run {
+        about,
+        title: title.clone(),
+        ticket: ticket.path.clone(),
+        worktree,
+        pi,
+        sessions,
+        ways: ways(&graph),
+        file,
+        state: Default::default(),
+        stop: Default::default(),
+    };
+    let ended = follow(graph, run, place, login, &dir);
+    let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
+    let _ = std::fs::remove_dir_all(dir.join(TEMPORARY));
+    let Ended { status, error, journal, uncommitted } = ended?;
+
+    let code = if status == "succeeded" { exit::OK } else { exit::FAILED };
+    let result = Finished {
+        version: JSON_FORMAT,
+        id: &id,
+        workflow,
+        ticket: &ticket.path,
+        title: &title,
+        status,
+        error: error.as_deref(),
+        branch: &branch,
+        base: &base,
+        worktree: &worktree_path,
+        uncommitted: uncommitted.as_deref(),
+        isolation: described(isolation),
+        directory: &dir,
+        journal: &journal,
+    };
+    let result = pretty(&serde_json::to_value(result).map_err(|e| e.to_string())?)?;
+    let file = dir.join("run.json");
+    std::fs::write(&file, format!("{result}\n")).map_err(|e| format!("{}: {e}", file.display()))?;
+    if json {
+        return Ok(Outcome { code, ..Outcome::found(result) });
+    }
+    let error = error.map(|e| format!(" ({e})")).unwrap_or_default();
+    let uncommitted = uncommitted
+        .map(|why| format!("\n  NOT all of it is committed ({why}): see {worktree_path}"))
+        .unwrap_or_default();
+    let out = format!(
+        "run {id} {title}: {status}{error}{uncommitted}\n  its changes   git diff {}\n  to take them  git merge --no-ff {branch}\n  \
+         to clean up   git worktree remove --force {} && git branch -D {branch}\n  what was said {}",
+        word(&format!("{base}...{branch}")),
+        word(&worktree_path),
+        file.display()
+    );
+    Ok(Outcome { code, ..Outcome::found(out) })
+}
+
+#[derive(Serialize)]
+struct Finished<'a> {
+    version: u32,
+    id: &'a str,
+    workflow: &'a str,
+    ticket: &'a str,
+    title: &'a str,
+    status: &'a str,
+    error: Option<&'a str>,
+    branch: &'a str,
+    base: &'a str,
+    worktree: &'a str,
+    /// Why there is more in the worktree than on the branch
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uncommitted: Option<&'a str>,
+    isolation: &'a str,
+    directory: &'a Path,
+    #[serde(flatten)]
+    journal: &'a Journal,
+}
+
+fn described(isolation: Isolation) -> &'static str {
+    match isolation {
+        Isolation::Local => "isolation local",
+        Isolation::Srt => "isolation srt",
+    }
+}
+
+/// As one word for a shell, whatever is in it
+fn quoted(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// The same for a person to read, so with quotes only where it needs them
+fn word(text: &str) -> String {
+    let is_plain = |c: char| c.is_alphanumeric() || "_@%+=:,./-".contains(c);
+    if !text.is_empty() && text.chars().all(is_plain) { text.into() } else { quoted(text) }
+}
+
+/// A directory for worktrees in the repo is not to show up as new files there, as agent-fab has it
+fn exclude(top: &Path, worktrees: &Path) -> Result<(), String> {
+    let mut dir = PathBuf::new();
+    for part in worktrees.components() {
+        match part {
+            Component::ParentDir => drop(dir.pop()),
+            Component::CurDir => {}
+            part => dir.push(part),
+        }
+    }
+    let Ok(inside) = dir.strip_prefix(top) else { return Ok(()) };
+    let literal = |name: &str| {
+        name.chars().flat_map(|c| "\\*?[]!#".contains(c).then_some('\\').into_iter().chain([c])).collect::<String>()
+    };
+    let line = if inside.as_os_str().is_empty() {
+        format!("/{}-run-*/", literal(&top.file_name().unwrap_or_default().to_string_lossy()))
+    } else {
+        format!("/{}/", literal(&inside.to_string_lossy()))
+    };
+    let file = top.join(git(top, &["rev-parse", "--git-path", "info/exclude"])?.trim());
+    let failed = |e: std::io::Error| format!("{}: {e}", file.display());
+    let mut text = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(failed(e)),
+    };
+    if text.lines().any(|there| there == line) {
+        return Ok(());
+    }
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    std::fs::create_dir_all(file.parent().unwrap_or(top)).map_err(failed)?;
+    std::fs::write(&file, format!("{text}{line}\n")).map_err(failed)
+}
+
+/// The agent of this repo's runs and what names it, in the order that agent-fab has
+fn agent(repo: &Repo) -> Result<Option<(String, &'static str)>, String> {
+    const CONFIG: &str = ".board/config.json";
+    let named = |agent: Option<String>| agent.filter(|agent| !agent.is_empty());
+    if let Some(agent) = named(repo.daemon.agent.clone()) {
+        return Ok(Some((agent, "--agent")));
+    }
+    if let Some(agent) = named(fab_env("AGENT").map(|agent| agent.to_string_lossy().into_owned())) {
+        return Ok(Some((agent, "AGENT_FAB_AGENT")));
+    }
+    let text = match std::fs::read_to_string(Path::new(&repo.path).join(CONFIG)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{CONFIG}: {e}")),
+    };
+    let config: Value = serde_json::from_str(&text).map_err(|e| format!("{CONFIG} is not valid JSON: {e}"))?;
+    let config = config.as_object().ok_or_else(|| format!("{CONFIG} must hold a JSON object"))?;
+    match config.get("agent") {
+        None => Ok(None),
+        Some(Value::String(agent)) if !agent.trim().is_empty() => Ok(Some((agent.trim().into(), CONFIG))),
+        Some(_) => Err(format!("{CONFIG}: agent must be the name of an agent, e.g. \"pi\"")),
+    }
+}
+
+/// The first of these ids that nothing has yet, and its directory: the history of another run stays
+fn new_run(
+    top: &Path,
+    runs: &Path,
+    worktree: impl Fn(&str) -> PathBuf,
+    ids: impl Iterator<Item = String>,
+) -> Result<(String, PathBuf), String> {
+    std::fs::create_dir_all(runs).map_err(|e| format!("{}: {e}", runs.display()))?;
+    for id in ids {
+        let branch = format!("refs/heads/run/{id}");
+        if worktree(&id).exists() || git(top, &["rev-parse", "-q", "--verify", &branch]).is_ok() {
+            continue;
+        }
+        let dir = runs.join(&id);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok((id, dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
+        }
+    }
+    Err(format!("No name is left for a run in {}", runs.display()))
+}
+
+/// A directory for each run, with pi's sessions
+fn runs() -> Result<PathBuf, String> {
+    match fab_env("RUNS_DIR").filter(|dir| !dir.is_empty()) {
+        Some(dir) => std::path::absolute(dir).map_err(|e| e.to_string()),
+        None => {
+            Ok(std::env::home_dir().ok_or("There is no home directory for the runs")?.join(".agent-fab").join("runs"))
+        }
+    }
+}
+
+/// Next to the repo, if not said otherwise
+fn worktrees(repo: &Repo) -> Result<PathBuf, String> {
+    let top = Path::new(&repo.path);
+    let dir = repo.daemon.worktrees.clone().map(PathBuf::from).or_else(|| fab_env("WORKTREES").map(PathBuf::from));
+    match dir.filter(|dir| !dir.as_os_str().is_empty()) {
+        Some(dir) => Ok(top.join(dir)),
+        None => {
+            top.parent().map(Path::to_path_buf).ok_or("The repo has no directory around it for the worktree".into())
+        }
+    }
+}
+
+fn engine() -> Runtime {
+    Runtime::standard().frontend(frontend_attractor::Attractor::new()).step(StageStep).step(CommandStep).step(AgentStep)
+}
+
+/// A workflow as Petri runs it
+fn graph(workflow: &str, ticket: &str) -> Result<Graph, String> {
+    let name = format!("{workflow}.dot");
+    let text = file(&name).ok_or_else(|| format!("There is no workflow {workflow}"))?;
+    let prompt = "prompts/ticket/implement.md";
+    // Petri drops a line break at the end of a template
+    let files: BTreeMap<_, _> = file(prompt).map(|text| (prompt.into(), format!("{text}\n"))).into_iter().collect();
+    let inputs = CompileInputs::new().with_input("ticket", ticket);
+    let checked = engine().check_source(&name, text, &MapFiles(files), None, &inputs).map_err(|e| e.to_string())?;
+    let wrong: Vec<String> = checked.diagnostics.errors().map(ToString::to_string).collect();
+    let mut graph = checked.graph.filter(|_| wrong.is_empty()).ok_or_else(|| wrong.join("\n"))?;
+    for node in &mut graph.body.nodes {
+        // a stage that is out of time still has its commit to make
+        node.budget.timeout_policy = TimeoutPolicy::HandlerManaged;
+    }
+    Ok(graph)
+}
+
+/// By node: the labels of the ways on, and the nodes they lead to, as the workflow has them
+fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
+    let of = |meta: &Value| {
+        let edges = meta["edges"].as_object().into_iter().flatten();
+        let mut edges: Vec<(u32, &Value)> = edges.filter_map(|(id, edge)| Some((id.parse().ok()?, edge))).collect();
+        edges.sort_by_key(|(id, _)| *id);
+        let text = |key: &str| -> Vec<String> {
+            edges
+                .iter()
+                .filter_map(|(_, edge)| edge[key].as_str())
+                .filter(|t| !t.is_empty())
+                .map(String::from)
+                .collect()
+        };
+        let mut nodes = vec![];
+        for node in text("to") {
+            if !nodes.contains(&node) {
+                nodes.push(node);
+            }
+        }
+        (text("label"), nodes)
+    };
+    graph.nodes.iter().map(|node| (node.name.to_string(), of(&node.meta))).collect()
+}
+
+struct Ended {
+    status: &'static str,
+    error: Option<String>,
+    journal: Journal,
+    uncommitted: Option<String>,
+}
+
+/// Those that are to end a run. One that is ignored stays so: nohup has the hangup ignored, and a shell the
+/// interrupt for what it starts in the background
+fn signals() -> Result<Vec<Signal>, String> {
+    let is_ignored = |number: libc::c_int| {
+        let mut now = std::mem::MaybeUninit::<libc::sigaction>::uninit();
+        // SAFETY: asks only, and what it fills in is read only when it did
+        unsafe {
+            libc::sigaction(number, std::ptr::null(), now.as_mut_ptr()) == 0
+                && now.assume_init().sa_sigaction == libc::SIG_IGN
+        }
+    };
+    let kinds = [SignalKind::interrupt(), SignalKind::terminate(), SignalKind::hangup()];
+    let heard = kinds.into_iter().filter(|kind| !is_ignored(kind.as_raw_value()));
+    heard.map(|kind| signal(kind).map_err(|e| e.to_string())).collect()
+}
+
+/// The next of these signals, however long it takes
+async fn any(signals: &mut [Signal]) {
+    std::future::poll_fn(|context| {
+        let came = signals.iter_mut().any(|signal| signal.poll_recv(context).is_ready());
+        if came { std::task::Poll::Ready(()) } else { std::task::Poll::Pending }
+    })
+    .await
+}
+
+#[tokio::main]
+async fn follow(graph: Graph, run: Run, place: Place, mut login: Option<Login>, dir: &Path) -> Result<Ended, String> {
+    let mut signals = signals()?;
+    let run = Arc::new(run);
+    let mut options = RunOptions::new(dir.join("petri"));
+    options.verify_replay = false;
+    let runtime = engine().options(options).executor(place).capability(run.clone());
+    let driver = runtime.driver(graph);
+    let handle = driver.handle();
+    let mut sync = tokio::time::interval(SYNC);
+    let mut driving = Box::pin(driver.run());
+    let report = loop {
+        tokio::select! {
+            report = &mut driving => break report,
+            () = any(&mut signals) => {}
+            () = run.stop.notified() => {}
+            _ = sync.tick() => {
+                // not now is soon enough
+                let _ = login.as_mut().map(Login::sync);
+                continue;
+            }
+        }
+        handle.cancel(CancelScopeId::ROOT).await;
+    };
+
+    let mut state = std::mem::take(&mut *run.state.lock().await);
+    state.close().await;
+    if let Some(Err(why)) = login.map(Login::close) {
+        note(&format!("Note: {why}"));
+    }
+    // what a stage did that did not come to its end
+    let uncommitted = match run.worktree.commit(&format!("agent-fab({}): final changes", run.about.id)) {
+        Err(why) => Some(why),
+        Ok(_) => run.worktree.is_merging().then(|| "a merge is not finished".into()),
+    };
+    let State { journal, fatal, .. } = state;
+    let (status, error) = match (fatal, report.status) {
+        (Some(why), _) => ("failed", Some(why)),
+        (None, RunStatus::Success) => ("succeeded", None),
+        (None, RunStatus::Cancelled) => ("cancelled", None),
+        (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal))),
+    };
+    Ok(Ended { status, error, journal, uncommitted })
+}
+
+fn why_failed(state: &runtime::engine::EngineState, journal: &Journal) -> String {
+    if let Some(RunError::BudgetExceeded { node, max_firings }) = state.errors().first() {
+        let name = state.graph().node(*node).map(|n| n.name.to_string()).unwrap_or_default();
+        return format!(
+            "Node \"{name}\" visited {max_firings}× (graph limit {max_firings}); the run is stuck in a loop"
+        );
+    }
+    if let Some(error) = state.errors().first() {
+        return error.to_string();
+    }
+    match journal.stages.last() {
+        Some(stage) if stage.status == "failed" => {
+            let reason = stage.reason.as_ref().map(|r| format!(": {r}")).unwrap_or_default();
+            format!("\"{}\" failed{reason}", stage.node)
+        }
+        Some(stage) => format!("No matching edge from \"{}\"", stage.node),
+        None => "Petri could not start the run".into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_a_shell_word_as_it_is_when_it_can() {
+        assert_eq!(word("/a/größe-1...run/x"), "/a/größe-1...run/x");
+        assert_eq!(
+            (word("/a b"), word("it's $(x)"), word("")),
+            ("'/a b'".into(), r"'it'\''s $(x)'".into(), "''".into())
+        );
+    }
+
+    #[test]
+    fn takes_no_id_that_something_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path().join("app");
+        for name in ["app", "runs/old", "app-run-tree"] {
+            std::fs::create_dir_all(dir.path().join(name)).unwrap();
+        }
+        git(&top, &["init", "-q", "-b", "main"]).unwrap();
+        let name = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"];
+        git(&top, &[&name[..], &["commit", "-q", "--allow-empty", "-m", "a"]].concat()).unwrap();
+        git(&top, &["branch", "run/branch"]).unwrap();
+        let next = |ids: &[&str]| {
+            let path = |id: &str| dir.path().join(format!("app-run-{id}"));
+            new_run(&top, &dir.path().join("runs"), path, ids.iter().map(|id| id.to_string()))
+        };
+        let (id, made) = next(&["old", "tree", "branch", "new", "newer"]).unwrap();
+        assert!(id == "new" && made.is_dir());
+        assert!(next(&["old", "new"]).unwrap_err().starts_with("No name is left"));
+    }
+
+    #[test]
+    fn excludes_worktrees_in_the_repo_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path().canonicalize().unwrap().join("a#b");
+        std::fs::create_dir(&top).unwrap();
+        git(&top, &["init", "-q"]).unwrap();
+        let file = top.join(".git/info/exclude");
+        std::fs::write(&file, "x").unwrap();
+        for worktrees in ["..", "../a#bc", "./w/../runs[1]/in", "runs[1]/in", "."] {
+            exclude(&top, &top.join(worktrees)).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "x\n/runs\\[1\\]/in/\n/a\\#b-run-*/\n");
+    }
+
+    #[test]
+    fn has_every_workflow_with_its_files() {
+        for workflow in WORKFLOWS {
+            let graph = graph(workflow, "a b.md").unwrap();
+            for node in &graph.nodes {
+                let script = node.step.config["script"].as_str().map(|s| s.trim_start_matches('@'));
+                assert!(script.is_none_or(|name| file(name).is_some()), "{script:?}");
+            }
+            let (labels, nodes) = &ways(&graph)["review"];
+            assert_eq!(*labels, ["Approve", "Changes"]);
+            assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);
+        }
+    }
+}

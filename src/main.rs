@@ -1,5 +1,6 @@
 //! A trial of agent-fab's command line in Rust. It talks to the daemon of the agent-fab that is
 //! installed, over its control socket: the daemon does the work, this asks it, and the person first.
+//! Only run does the work itself, without a daemon.
 
 mod act;
 mod boards;
@@ -8,6 +9,8 @@ mod diff;
 mod log;
 mod passes;
 mod repo;
+#[cfg(unix)]
+mod run;
 mod runs;
 mod start;
 mod status;
@@ -62,6 +65,21 @@ enum Commands {
         /// Only their size
         #[arg(long)]
         stat: bool,
+        #[command(flatten)]
+        common: Common,
+    },
+    /// Run a ticket here, without the daemon: in a worktree, until it ends
+    #[cfg(unix)]
+    Run {
+        /// What to run
+        #[arg(value_parser = run::WORKFLOWS)]
+        workflow: String,
+        /// Its id, number or path
+        #[arg(value_parser = word)]
+        ticket: String,
+        /// What the run may reach beyond its worktree
+        #[arg(long, value_enum, default_value = "local")]
+        isolation: run::Isolation,
         #[command(flatten)]
         common: Common,
     },
@@ -389,6 +407,10 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
             watch::watch(&watch::Options { repo: which.repo()?.as_deref(), json, until_eof })?;
             // it wrote itself what there was
             return Ok(Outcome::found(String::new()));
+        }
+        #[cfg(unix)]
+        Commands::Run { workflow, ticket, isolation, common } => {
+            return run::run(&the_repo(common.repo, daemon)?, &workflow, &ticket, isolation, common.json);
         }
         Commands::Start { ticket, wait, common } => {
             return start::start(&the_repo(common.repo, daemon)?, &ticket, wait, common.json);

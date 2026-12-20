@@ -168,9 +168,36 @@ pub fn cut(text: &str, most: usize) -> Option<String> {
     None
 }
 
+/// The same with the end of a text
+pub fn cut_start(text: &str, most: usize) -> Option<String> {
+    let mut units = 0;
+    for (at, c) in text.char_indices().rev() {
+        if units + c.len_utf16() > most {
+            let half = if units < most { "\u{fffd}" } else { "" };
+            return Some(half.to_string() + &text[at + c.len_utf8()..]);
+        }
+        units += c.len_utf16();
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
-    use super::cut;
+    use super::{cut, cut_start};
+
+    #[test]
+    fn cuts_the_start_as_agent_fab_counts() {
+        let cases = [
+            ("abc", 3, None),
+            ("abcd", 3, Some("bcd")),
+            ("😀ü", 3, None),
+            ("x😀ü", 3, Some("😀ü")),
+            ("😀ü", 2, Some("\u{fffd}ü")),
+        ];
+        for (text, most, end) in cases {
+            assert_eq!(cut_start(text, most).as_deref(), end, "{text}");
+        }
+    }
 
     #[test]
     fn cuts_as_agent_fab_counts() {
