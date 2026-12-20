@@ -171,6 +171,7 @@ fn starts_no_daemon_that_is_not_wanted() {
     assert!(!status(json!({ "board": "lib" }), cwd, &[]));
     assert!(!status(json!({}), cwd, &[("AGENT_FAB_AUTOSTART", "0")]));
     assert!(!status(json!({}), cwd, &[("PI_FAB_AUTOSTART", "0")]));
+    assert!(!status(json!({}), cwd, &[("AGENT_FAB_DAEMON", "0")]));
     assert!(status(json!({}), cwd, &[("PI_FAB_AUTOSTART", "0"), ("AGENT_FAB_AUTOSTART", "1")]));
     assert!(!status(json!({}), dir.path().to_str().unwrap(), &[]));
     std::fs::remove_dir(repo.join(".board")).unwrap();

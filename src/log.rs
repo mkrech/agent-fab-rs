@@ -6,7 +6,7 @@ use chrono::DateTime;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::repo::connect;
+use crate::repo::{Repo, connect};
 use crate::runs::{Run, filled, run_lines};
 use crate::{Outcome, pretty};
 
@@ -60,7 +60,7 @@ struct Version {
     tag: String,
 }
 
-pub fn log(repo: &str, id: &str, stages: usize, as_json: bool) -> Result<Outcome, String> {
+pub fn log(repo: &Repo, id: &str, stages: usize, as_json: bool) -> Result<Outcome, String> {
     let (mut client, info) = connect(repo)?;
     let details =
         client.request_with("run", json!({ "run": id }), crate::client::TIMEOUT).map_err(|e| e.to_string())?;

@@ -32,14 +32,17 @@ And what the plugins for pi and opencode call, one call of a board tool as JSON:
 echo '{"params":{"run":"a3d7d8"},"canAsk":true}' | cargo run -- tool board_merge
 ```
 
+`--pi`, `--agent` and `--worktrees` go to the daemon when a command starts it, as with agent-fab.
+
 The options, the exit codes and the output are the same as agent-fab's, as JSON (`--json`) and as text. Different on purpose:
 
-- No command notes that the daemon runs another version or agent than agent-fab would start now.
-- Wrong arguments are refused in other words (with 2 as well).
+- No command notes that the daemon runs another version than this agent-fab, and only with `--agent` that it runs another agent.
+- Wrong arguments are refused in other words (with 2 as well), and so is a whole number written as `2.0`.
+- When the board does not answer, `auto-stop` and the other commands for a pass say so, not that there is no pass.
 - Where agent-fab cut a text in the middle of a character (it counts UTF-16 units), the JSON has `\ufffd` instead of half a surrogate pair.
 - The text writes times as `2025-12-20 14:00:00`, not as the system's language does.
 - Sockets that a crashed board left behind are ignored, not removed.
-- `tool` starts no daemon when `AGENT_FAB_DAEMON` is 0, and says so. Calls that the plugins' own checks would not let through get other errors.
+- `tool` starts no daemon when `AGENT_FAB_DAEMON` or `AGENT_FAB_CONTROL` is 0. Calls that the plugins' own checks would not let through can get other answers.
 
 ## In pi
 

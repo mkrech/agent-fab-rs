@@ -29,6 +29,8 @@ use serde_json::Value;
 struct Cli {
     #[command(subcommand)]
     command: Commands,
+    #[command(flatten)]
+    daemon: repo::DaemonOptions,
 }
 
 #[derive(Subcommand)]
@@ -354,7 +356,7 @@ pub fn column_title(column: &str) -> &str {
 }
 
 fn main() -> ExitCode {
-    let outcome = run(Cli::parse().command).unwrap_or_else(|message| Outcome {
+    let outcome = run(Cli::parse()).unwrap_or_else(|message| Outcome {
         out: String::new(),
         notes: vec![message],
         code: exit::FAILED,
@@ -367,19 +369,19 @@ fn main() -> ExitCode {
     outcome.code.into()
 }
 
-fn run(command: Commands) -> Result<Outcome, String> {
+fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
     use act::{Action, PassAction, RunAction, act};
     let on_run = |on: OnRun, action| (Action::Run { run: on.run, action }, on.asking);
     let on_pass = |on: OnPass, action| (Action::Pass { action, pass: on.pass }, on.asking);
     let (action, asking) = match command {
         Commands::Tickets { feature, common } => {
-            return tickets::tickets(&repo_root(common.repo)?, feature.as_deref(), common.json);
+            return tickets::tickets(&the_repo(common.repo, daemon)?, feature.as_deref(), common.json);
         }
         Commands::Log { run, stages, common } => {
-            return log::log(&repo_root(common.repo)?, &run, stages as usize, common.json);
+            return log::log(&the_repo(common.repo, daemon)?, &run, stages as usize, common.json);
         }
-        Commands::Diff { run, stat, common } => return diff::diff(&repo_root(common.repo)?, &run, stat, common.json),
-        Commands::Tool { name } => return tool::tool(&name),
+        Commands::Diff { run, stat, common } => return diff::diff(&the_repo(common.repo, daemon)?, &run, stat, common.json),
+        Commands::Tool { name } => return tool::tool(&name, daemon),
         Commands::Status { which, json } => return status::status(which.repo()?.as_deref(), json),
         Commands::Watch { which, json, until_eof } => {
             watch::watch(&watch::Options { repo: which.repo()?.as_deref(), json, until_eof })?;
@@ -387,11 +389,11 @@ fn run(command: Commands) -> Result<Outcome, String> {
             return Ok(Outcome::found(String::new()));
         }
         Commands::Start { ticket, wait, common } => {
-            return start::start(&repo_root(common.repo)?, &ticket, wait, common.json);
+            return start::start(&the_repo(common.repo, daemon)?, &ticket, wait, common.json);
         }
         Commands::Auto { feature, only, max, hours, dry_run, wait, common } => {
             let limits = start::Limits { only: only.map(|o| o.0), max, hours };
-            return start::auto(&repo_root(common.repo)?, &feature, &limits, dry_run, wait, common.json);
+            return start::auto(&the_repo(common.repo, daemon)?, &feature, &limits, dry_run, wait, common.json);
         }
         Commands::Merge(on) => on_run(on, RunAction::Merge),
         Commands::Deliver(on) => on_run(on, RunAction::Deliver),
@@ -412,7 +414,7 @@ fn run(command: Commands) -> Result<Outcome, String> {
                 title,
                 what: filled(what),
                 criteria: Some(criterion).filter(|c| !c.is_empty()),
-                blocked_by: blocked_by.as_deref().map(list).filter(|b| !b.is_empty()),
+                blocked_by: filled(blocked_by).as_deref().map(list),
                 workflow: filled(workflow),
                 feature: filled(feature),
             };
@@ -425,12 +427,16 @@ fn run(command: Commands) -> Result<Outcome, String> {
         Commands::AutoDiscard(on) => on_pass(on, PassAction::Discard),
     };
     let how = act::How { yes: asking.yes, dry_run: asking.dry_run, json: asking.common.json };
-    act(&repo_root(asking.common.repo)?, action, &how)
+    act(&the_repo(asking.common.repo, daemon)?, action, &how)
 }
 
 /// Empty is the same as missing
 pub fn filled(text: Option<String>) -> Option<String> {
     text.filter(|t| !t.is_empty())
+}
+
+fn the_repo(dir: Option<PathBuf>, daemon: repo::DaemonOptions) -> Result<repo::Repo, String> {
+    Ok(repo::Repo { path: repo_root(dir)?, daemon })
 }
 
 /// The top of the git repo that dir is in: boards are known by this path, as git gives it
@@ -449,4 +455,14 @@ pub fn repo_root(dir: Option<PathBuf>) -> Result<String, String> {
         return Err(not_a_repo());
     }
     Ok(String::from_utf8_lossy(&git.stdout).trim().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn has_arguments_that_go_together() {
+        Cli::command().debug_assert();
+    }
 }

@@ -11,12 +11,12 @@ use std::io::Read;
 use serde::Deserialize;
 use serde_json::{Number, Value, json};
 
-use crate::act::{Board, Done, NewTicket, PassAction, Question, RunAction, Step};
+use crate::act::{Board, Done, NewTicket, PassAction, Question, RunAction, Step, TOOLS};
 use crate::act::{find_pass, new_ticket, on_pass, on_run, understood};
 use crate::boards::{board_labels, board_query, fab_env, matches_board, socket_dir};
 use crate::client::{Client, Error, TIMEOUT, parse};
 use crate::passes::{Pass, pass_lines, plan_lines};
-use crate::repo::{NOT_FOR_RUNS, start_daemon, started_by_fab};
+use crate::repo::{DaemonOptions, NOT_FOR_RUNS, Repo, start_daemon, started_by_fab, starts_daemons};
 use crate::runs::{Run, cut, run_lines};
 use crate::start::{START_TIMEOUT, no_autopilot, preview};
 use crate::status::{Found, each, find_boards, shown_passes};
@@ -87,11 +87,11 @@ enum Answer {
     Ask(Question),
 }
 
-pub fn tool(names: &[String]) -> Result<Outcome, String> {
+pub fn tool(names: &[String], daemon: DaemonOptions) -> Result<Outcome, String> {
     let mut input = Vec::new();
     let read = std::io::stdin().read_to_end(&mut input).map_err(|e| format!("The call cannot be read: {e}"));
     let mut notes = Vec::new();
-    let answer = read.and_then(|_| call(names, &input, &mut notes));
+    let answer = read.and_then(|_| call(names, &input, daemon, &mut notes));
     let code = if answer.is_ok() { exit::OK } else { exit::FAILED };
 
     let mut output = json!({ "format": TOOL_FORMAT });
@@ -112,7 +112,7 @@ pub fn tool(names: &[String]) -> Result<Outcome, String> {
     Ok(Outcome { code, ..Outcome::found(output.to_string()) })
 }
 
-fn call(names: &[String], input: &[u8], notes: &mut Vec<String>) -> Result<Answer, String> {
+fn call(names: &[String], input: &[u8], daemon: DaemonOptions, notes: &mut Vec<String>) -> Result<Answer, String> {
     let [name] = names else {
         return Err("tool takes the name of one board tool, and its call as JSON on stdin".into());
     };
@@ -131,7 +131,7 @@ fn call(names: &[String], input: &[u8], notes: &mut Vec<String>) -> Result<Answe
         Value::Null => Params::default(),
         params => Params::deserialize(params).map_err(|e| format!("The parameters of {name} are not understood: {e}"))?,
     };
-    let boards = Boards { query: filled(params.board.clone()), cwd, can_ask, notes };
+    let boards = Boards { query: filled(params.board.clone()), cwd, can_ask, daemon, notes };
     let (mut board, step) = match run_tool(name, params, boards)? {
         Call::Text(text) => return Ok(Answer::Text(text)),
         Call::Step(board, step) => (board, step),
@@ -162,7 +162,7 @@ enum Call {
 
 fn run_tool(name: &str, params: Params, mut boards: Boards) -> Result<Call, String> {
     let need = |value: Option<String>, what: &str| filled(value).ok_or_else(|| format!("{name} needs {what}"));
-    let run_action = match name {
+    match name {
         "board_status" => {
             return match filled(params.ticket) {
                 Some(ticket) => ticket_text(&mut boards, &ticket),
@@ -210,6 +210,11 @@ fn run_tool(name: &str, params: Params, mut boards: Boards) -> Result<Call, Stri
             let stages = params.stages.unwrap_or(30.0).max(1.0) as usize;
             return run_log(board, &run, stages).map(Call::Text);
         }
+        _ if TOOLS.iter().any(|(tool, _)| *tool == name) => {}
+        _ => return Err(format!("Unknown board tool: {name}")),
+    }
+    let (mut board, run) = boards.find_run(&need(params.run, "run")?)?;
+    let action = match name {
         "board_merge" => RunAction::Merge,
         "board_deliver" => RunAction::Deliver,
         "board_cancel" => RunAction::Cancel,
@@ -241,8 +246,7 @@ fn run_tool(name: &str, params: Params, mut boards: Boards) -> Result<Call, Stri
         }
         _ => return Err(format!("Unknown board tool: {name}")),
     };
-    let (mut board, run) = boards.find_run(&need(params.run, "run")?)?;
-    let step = on_run(&mut board, run, run_action)?;
+    let step = on_run(&mut board, run, action)?;
     Ok(Call::Step(board, step))
 }
 
@@ -259,6 +263,7 @@ struct Boards<'a> {
     query: Option<String>,
     cwd: Option<String>,
     can_ask: bool,
+    daemon: DaemonOptions,
     /// For the person
     notes: &'a mut Vec<String>,
 }
@@ -303,9 +308,8 @@ impl Boards<'_> {
 
     /// Only for a repo that is set up for agent-fab, and not when another board is asked for
     fn start_here(&mut self, found: &[Found]) -> Result<Option<String>, String> {
-        let Some(cwd) = self.cwd.as_ref().filter(|_| fab_env("AUTOSTART").is_none_or(|on| on != "0")) else {
-            return Ok(None);
-        };
+        let wanted = starts_daemons() && fab_env("AUTOSTART").is_none_or(|on| on != "0");
+        let Some(cwd) = self.cwd.as_ref().filter(|_| wanted) else { return Ok(None) };
         let Ok(repo) = repo_root(Some(cwd.into())) else { return Ok(None) };
         if !std::path::Path::new(&repo).join(".board").exists() || found.iter().any(|b| b.info.repo == repo) {
             return Ok(None);
@@ -314,9 +318,10 @@ impl Boards<'_> {
         if self.query.as_ref().is_some_and(|query| !matches_board(&repo, name, name, query)) {
             return Ok(None);
         }
+        let repo = Repo { path: repo, daemon: std::mem::take(&mut self.daemon) };
         start_daemon(&repo)?;
-        self.notes.push(format!("agent-fab: started the daemon for {repo}"));
-        Ok(Some(repo))
+        self.notes.push(format!("agent-fab: started the daemon for {}", repo.path));
+        Ok(Some(repo.path))
     }
 
     fn label(&self, found: Vec<Found>) -> Result<Vec<Labelled>, String> {

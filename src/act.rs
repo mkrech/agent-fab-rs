@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Client, Error, TIMEOUT};
 use crate::passes::Pass;
-use crate::repo::connect;
+use crate::repo::{Repo, connect};
 use crate::runs::{Run, with};
 use crate::start::no_autopilot;
 use crate::{JSON_FORMAT, Outcome, exit, pretty};
@@ -103,7 +103,7 @@ impl Question {
 }
 
 /// Ask, then act
-pub fn act(repo: &str, action: Action, how: &How) -> Result<Outcome, String> {
+pub fn act(repo: &Repo, action: Action, how: &How) -> Result<Outcome, String> {
     let (client, info) = connect(repo)?;
     let board = Board { client, name: info.repo_name, started: None, can_ask: true };
     let report = |done: bool, rest: Value| {
@@ -163,29 +163,31 @@ fn is_yes(answer: &str) -> bool {
     ["y", "yes", "j", "ja"].contains(&answer.trim().to_lowercase().as_str())
 }
 
+/// The board tools, and the commands that do the same
+pub const TOOLS: [(&str, &str); 19] = [
+    ("board_status", "status"),
+    ("board_answer", "answer"),
+    ("board_start_ticket", "start"),
+    ("board_create_ticket", "new"),
+    ("board_merge", "merge"),
+    ("board_discard", "discard"),
+    ("board_cancel", "cancel"),
+    ("board_diff", "diff"),
+    ("board_log", "log"),
+    ("board_update", "update"),
+    ("board_resume", "resume"),
+    ("board_steer", "steer"),
+    ("board_deliver", "deliver"),
+    ("board_auto_start", "auto"),
+    ("board_auto_stop", "auto-stop"),
+    ("board_auto_resume", "auto-resume"),
+    ("board_auto_merge", "auto-merge"),
+    ("board_auto_deliver", "auto-deliver"),
+    ("board_auto_discard", "auto-discard"),
+];
+
 /// The daemon's texts are written for an agent: name the commands instead of the board tools
 fn for_shell(text: &str) -> String {
-    const TOOLS: [(&str, &str); 19] = [
-        ("board_status", "status"),
-        ("board_answer", "answer"),
-        ("board_start_ticket", "start"),
-        ("board_create_ticket", "new"),
-        ("board_merge", "merge"),
-        ("board_discard", "discard"),
-        ("board_cancel", "cancel"),
-        ("board_diff", "diff"),
-        ("board_log", "log"),
-        ("board_update", "update"),
-        ("board_resume", "resume"),
-        ("board_steer", "steer"),
-        ("board_deliver", "deliver"),
-        ("board_auto_start", "auto"),
-        ("board_auto_stop", "auto-stop"),
-        ("board_auto_resume", "auto-resume"),
-        ("board_auto_merge", "auto-merge"),
-        ("board_auto_deliver", "auto-deliver"),
-        ("board_auto_discard", "auto-discard"),
-    ];
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find("board_") {
@@ -268,6 +270,7 @@ impl Board {
         understood(&self.call("needsUpdate", json!([run.id]))?)
     }
 
+    /// Fails when the board does not answer; agent-fab would say that there is no such pass
     pub fn passes(&mut self) -> Result<Vec<Pass>, String> {
         match self.client.request("auto_list") {
             Ok(passes) => understood(&passes),
@@ -747,6 +750,13 @@ mod tests {
         for (text, expected) in cases {
             assert_eq!(for_shell(text), expected);
         }
+    }
+
+    #[test]
+    fn knows_every_tool_there_is() {
+        // from agent-fab itself
+        let recorded = include_str!("../tests/fixtures/tools.tsv").lines().map(|l| l.split_once('\t').unwrap());
+        assert_eq!(recorded.collect::<Vec<_>>(), TOOLS);
     }
 
     #[test]

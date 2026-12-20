@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::repo::connect;
+use crate::repo::{Repo, connect};
 use crate::{Outcome, pretty};
 
 /// The daemon asks git, which may take a while
@@ -27,7 +27,7 @@ impl std::fmt::Display for Size {
     }
 }
 
-pub fn diff(repo: &str, id: &str, stat: bool, as_json: bool) -> Result<Outcome, String> {
+pub fn diff(repo: &Repo, id: &str, stat: bool, as_json: bool) -> Result<Outcome, String> {
     let (mut client, info) = connect(repo)?;
     let runs = client.request("list").map_err(|e| e.to_string())?;
     let run = runs.as_array().into_iter().flatten().find(|r| r["id"] == id);

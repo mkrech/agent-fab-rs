@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::client::{Client, Error, TIMEOUT};
 use crate::passes::{Pass, Plan, pass_lines, plan_lines};
-use crate::repo::connect;
+use crate::repo::{Repo, connect};
 use crate::{Outcome, exit, note, pretty};
 
 /// Starting a run may check the models first, which waits up to a minute for an answer
@@ -42,7 +42,7 @@ struct Ticket {
     title: String,
 }
 
-pub fn start(repo: &str, ticket: &str, wait: bool, as_json: bool) -> Result<Outcome, String> {
+pub fn start(repo: &Repo, ticket: &str, wait: bool, as_json: bool) -> Result<Outcome, String> {
     let (mut client, _) = connect(repo)?;
     let mut started = client
         .request_with("start_ticket", json!({ "ticket": ticket }), START_TIMEOUT)
@@ -92,7 +92,7 @@ pub struct Limits {
 }
 
 pub fn auto(
-    repo: &str,
+    repo: &Repo,
     feature: &str,
     limits: &Limits,
     dry_run: bool,

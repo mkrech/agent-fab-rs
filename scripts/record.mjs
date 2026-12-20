@@ -18,6 +18,8 @@ const secondBoard = read("second.json");
 const fab = resolve(process.argv[2] ?? "../pi-fab");
 const bin = join(fab, "bin", "agent-fab.js");
 const { socketPath } = await import(join(fab, "src", "control", "protocol.ts"));
+const { BOARD_TOOL_NAMES } = await import(join(fab, "src", "control", "board-tools.ts"));
+const { commandOfTool } = await import(join(fab, "src", "cli.ts"));
 
 // short: a socket's path may have about 100 characters
 const root = mkdtempSync("/tmp/fab-rs-");
@@ -44,7 +46,8 @@ const COMMANDS = [
   ["answer", "a1b2c3", "A", "--question", "q1", "--yes"], ["answer", "a1b2c3", "A", "--question", "q0", "--yes"], ["answer", "778899", "A", "--yes"],
   ...runs.map((id) => ["steer", id, " use the other file, see board_diff ", "--yes"]), ...asked("steer", "99aabb", "go on", "--follow-up"),
   ...asked("new", "Neues Ticket", "--feature", "calc", "--what", "Das hier", "--criterion", "eins", "--criterion", "zwei, drei", "--blocked-by", "02, 03", "--workflow", "quick"),
-  ...asked("new", "Blocked"), ["new", "Unknown", "--yes"],
+  ...asked("new", "Blocked"), ["new", "Unknown", "--yes"], ["new", "Blocked", "--blocked-by", ",", "--yes"],
+  ...["pi", "opencode"].map((agent) => ["tickets", "docs", "--agent", agent]), ["--agent", "opencode", "merge", "d4e5f6", "--dry-run"], ["--pi", "/x/pi", "tickets", "docs", "--worktrees", "/x"],
   ...["stop", "resume", "merge", "deliver", "discard"].flatMap((name) => [[], ["p1"], ["p2"], ["#p3"], ["p5"], ["p9"]].flatMap((id) => asked(`auto-${name}`, ...id))),
 ];
 
@@ -77,6 +80,7 @@ const CALLS = [
   call(1, "board_answer", { run: "a1b2c3", choice: "A" }, {}),
   ...runs.map((run) => call(1, "board_steer", { run, text: " use the other file, see board_diff " })),
   ...[{ text: "go on", mode: "followUp" }, { text: "go on", mode: "steer" }, { text: "go on", mode: "later" }, { text: "  " }, {}].map((how) => call(1, "board_steer", { run: "99aabb", ...how })), call(1, "board_steer", { run: "445566", text: "x" }, {}),
+  call(1, "board_steer", { run: "nope", mode: "later" }), call(1, "board_discard", { run: "nope", as: "lost" }), call(1, "board_steer", { run: "a1b2c3", mode: "later" }),
   ...[{ title: "Blocked" }, { title: "Blocked", criteria: [], blockedBy: [], what: "", feature: "" }, { title: "Unknown" }].map((params) => call(1, "board_create_ticket", params)), call(1, "board_create_ticket", ticket, {}),
   ...["gate/01", "calc/01"].map((id) => call(1, "board_start_ticket", { ticket: id }, {})),
   ...[{ feature: "calc", tickets: ["01", "02"] }, { feature: "docs", tickets: ["01"] }, { feature: "many", maxTickets: 2, hours: 1.5 }, { feature: "none" }, { feature: "gate" }, { feature: "nope" }].flatMap((params) => [call(1, "board_auto_start", params), call(1, "board_auto_start", params, {})]),
@@ -179,7 +183,7 @@ try {
     const { out, err, code } = await run(dir, ...command, "--repo", repo);
     server.close();
     // which agent-fab the daemon runs is not said here
-    return { command, out: clock(out), err: err.replace(/^Note: .*\n/, ""), code, told };
+    return { command, out: clock(out), err: err.replace(/^Note: the daemon runs agent-fab .*\n/, ""), code, told };
   });
   write("commands.json", recorded);
 
@@ -202,6 +206,8 @@ try {
     return [first, ...more];
   });
   write("tools.json", called.flat());
+
+  writeFileSync(new URL("tools.tsv", fixtures), BOARD_TOOL_NAMES.map((tool) => `${tool}\t${commandOfTool(tool)}\n`).join(""));
 
   const watch = (i, ...args) => agentFab(join(root, `${i}`), "watch", "--all", "--until-eof", ...args);
   const [status, ...watched] = await Promise.all([

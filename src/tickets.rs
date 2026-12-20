@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::repo::connect;
+use crate::repo::{Repo, connect};
 use crate::{Outcome, pretty};
 
 #[derive(Deserialize)]
@@ -37,7 +37,7 @@ struct Run {
     status: String,
 }
 
-pub fn tickets(repo: &str, feature: Option<&str>, as_json: bool) -> Result<Outcome, String> {
+pub fn tickets(repo: &Repo, feature: Option<&str>, as_json: bool) -> Result<Outcome, String> {
     let (mut client, info) = connect(repo)?;
     let Value::Array(mut tickets) = client.request("backlog").map_err(|e| e.to_string())? else {
         return Err(format!("{}: its backlog is no list", info.repo));

@@ -16,4 +16,6 @@ serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision
 sha2 = "0.10"
 
 [dev-dependencies]
+# a terminal to answer in
+rustix = { version = "1", features = ["pty"] }
 tempfile = "3"
