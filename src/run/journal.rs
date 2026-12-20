@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::runs::{cut, cut_start};
+
 #[derive(Serialize)]
 pub struct Stage {
     pub node: String,
@@ -151,26 +153,26 @@ pub fn routing_contract(labels: &[String], nodes: &[String]) -> String {
     lines.join("\n")
 }
 
-pub fn first(text: &str, max: usize) -> &str {
-    text.char_indices().nth(max).map_or(text, |(at, _)| &text[..at])
+/// The start of a text, as long as agent-fab has it
+pub fn first(text: &str, max: usize) -> String {
+    cut(text, max).unwrap_or_else(|| text.into())
 }
 
-pub fn last(text: &str, max: usize) -> &str {
-    text.char_indices().rev().nth(max.saturating_sub(1)).map_or(text, |(at, _)| &text[at..])
+pub fn last(text: &str, max: usize) -> String {
+    cut_start(text, max).unwrap_or_else(|| text.into())
 }
 
 fn clip_start(text: &str, max: usize) -> String {
-    let tail = last(text, max);
-    if tail.len() == text.len() { text.into() } else { format!("…{tail}") }
+    cut_start(text, max).map_or_else(|| text.into(), |tail| format!("…{tail}"))
 }
 
 /// An answer ends with what it decided
 fn clip_middle(text: &str) -> String {
     const MAX: usize = 4000;
-    if first(text, MAX).len() == text.len() {
-        return text.into();
+    match cut(text, MAX) {
+        Some(_) => format!("{}\n[…]\n{}", first(text, MAX / 4), last(text, MAX * 3 / 4)),
+        None => text.into(),
     }
-    format!("{}\n[…]\n{}", first(text, MAX / 4), last(text, MAX * 3 / 4))
 }
 
 fn on_one_line(value: &Value) -> String {
@@ -183,8 +185,10 @@ fn on_one_line(value: &Value) -> String {
             false => line.push(c),
         }
     }
-    let head = first(&line, 4000);
-    if head.len() == line.len() { line } else { format!("{head}…") }
+    match cut(&line, 4000) {
+        Some(head) => format!("{head}…"),
+        None => line,
+    }
 }
 
 #[cfg(test)]
@@ -193,9 +197,10 @@ mod tests {
 
     #[test]
     fn cuts_between_characters() {
-        assert_eq!((first("äöü", 2), last("äöü", 2)), ("äö", "öü"));
-        assert_eq!((first("äöü", 3), last("äöü", 3), last("äöü", 9)), ("äöü", "äöü", "äöü"));
+        assert_eq!((first("äöü", 2), last("äöü", 2)), ("äö".into(), "öü".into()));
+        assert_eq!([first("äöü", 3), last("äöü", 3), last("äöü", 9)], ["äöü"; 3]);
         assert_eq!(clip_start("äöü", 1), "…ü");
+        assert_eq!(clip_start("ö😀", 2), "…😀");
         assert_eq!(on_one_line(&Value::from("a \n\t b  c")), "a b c");
     }
 }

@@ -12,7 +12,7 @@ use tempfile::TempDir;
 
 const TICKET: &str = ".scratch/calc/issues/01-add.md";
 
-/// A repo with one ticket, and a pi that answers as said
+/// A repo with one ticket, and a pi that answers as said, in a home directory
 struct Place {
     dir: TempDir,
     root: PathBuf,
@@ -73,10 +73,10 @@ impl Place {
 
     fn command(&self, args: &[&str]) -> Command {
         let mut command = program(&self.dir, &["run", "implement-ticket"]);
-        command.args(args).current_dir(self.repo()).env("HOME", self.root.join("home"));
+        command.args(args).current_dir(self.repo()).env("HOME", &self.root);
         command.env("AGENT_FAB_PI", self.root.join("pi/pi"));
         command.env("FAKE_PI", self.root.join("pi")).env_remove("AGENT_FAB_WORKTREES").env_remove("AGENT_FAB_RUNS_DIR");
-        command.env_remove("PI_CODING_AGENT_DIR");
+        command.env_remove("PI_CODING_AGENT_DIR").env_remove("AGENT_FAB_AGENT").env_remove("PI_FAB_AGENT");
         command
     }
 
@@ -96,6 +96,7 @@ impl Place {
             1
         );
         assert_eq!(self.told().len(), 0);
+        assert!(std::fs::read_dir(self.root.join(".agent-fab/runs")).map_or(true, |mut runs| runs.next().is_none()));
     }
 }
 
@@ -185,7 +186,16 @@ fn refuses_what_cannot_run_before_it_starts() {
     );
     refused(&["docs/01"], 1, "Ticket 01 is needs-info, not ready-for-agent");
     refused(&["01"], 1, "Ticket 01 exists in several features: calc/01, docs/01; name one");
-    refused(&["calc/01", "--agent", "opencode"], 1, "run knows only pi so far");
+    refused(&["calc/01", "--agent", "opencode"], 1, "run knows only pi so far, not opencode (from --agent)");
+    let out = output(place.command(&["calc/01"]).env("AGENT_FAB_AGENT", "opencode"));
+    assert!(said(&out).contains("not opencode (from AGENT_FAB_AGENT)"), "{}", said(&out));
+    place.write("app/.board/config.json", "{\"agent\": \"opencode\"}");
+    refused(&["calc/01"], 1, "not opencode (from .board/config.json)");
+    // what is said first counts, so this one gets further
+    refused(&["3", "--agent", "pi"], 1, "Ticket 03 is resolved: nothing to start");
+    place.write("app/.board/config.json", "{\"agent\": 1}");
+    refused(&["calc/01"], 1, ".board/config.json: agent must be the name of an agent");
+    std::fs::remove_file(place.repo().join(".board/config.json")).unwrap();
     refused(&["calc/01", "--isolation", "docker"], 2, "[possible values: local, srt]");
     let out = output(place.command(&["calc/01"]).env("AGENT_FAB", "1"));
     assert_eq!((out.status.code(), said(&out).trim()), (Some(1), "The agent of a run cannot use the board it runs on"));
@@ -288,6 +298,57 @@ fn goes_on_when_pi_says_half_a_character_or_leaves_something_behind() {
 }
 
 #[test]
+fn ends_when_pi_stops_by_itself() {
+    let approve = json!({ "say": APPROVE });
+    for answers in [json!([{ "aborted": true }, approve]), json!([{}, { "say": APPROVE, "aborted": true }, approve])] {
+        let place = Place::new(TICKET, "true\n", &answers);
+        let out = output(&mut place.command(&["01", "--json"]));
+        let got = json_of(&out);
+        assert_eq!((&got["status"], out.status.code()), (&json!("cancelled"), Some(1)));
+        assert_eq!(got["stages"].as_array().unwrap().last().unwrap()["status"], "cancelled");
+        assert_eq!(place.told().len(), answers.as_array().unwrap().len() - 1);
+    }
+}
+
+#[test]
+fn goes_on_with_the_session_after_a_crash_and_a_time_limit() {
+    let approve = json!({ "say": APPROVE });
+    let fix = json!({ "do": "touch fixed" });
+    let sessions = |place: &Place| place.told().iter().map(|t| t["session"].clone()).collect::<Vec<_>>();
+    let check = "[ -e fixed ]\n";
+
+    let place = Place::new(TICKET, check, &json!([{ "crash": true }, fix, approve, approve]));
+    let got = json_of(&output(&mut place.command(&["01", "--json"])));
+    assert_eq!((&got["status"], &got["stages"][1]["status"]), (&json!("succeeded"), &json!("failed")));
+    assert_eq!(sessions(&place)[..2], ["new", "resumed"]);
+
+    let place = Place::new(TICKET, check, &json!([{ "do": "echo x > work.txt", "hang": true }, fix, approve, approve]));
+    let got = json_of(&output(place.command(&["01", "--json"]).env("AGENT_FAB_RS_TEST_LIMIT_MS", "2000")));
+    assert_eq!((&got["status"], &got["stages"][1]["summary"]), (&json!("succeeded"), &json!("Timeout")));
+    // pi itself did not have to end for it, and what it did is there
+    assert_eq!(sessions(&place)[..2], ["new", "open"]);
+    let commits = git(&place.repo(), &["log", "--format=%s", "--", "work.txt"]);
+    assert_eq!(commits, "");
+    let branch = got["branch"].as_str().unwrap();
+    assert!(git(&place.repo(), &["log", "--format=%s", branch, "--", "work.txt"]).ends_with("implement #1"));
+}
+
+#[test]
+fn can_be_cancelled_while_pi_does_not_stop() {
+    let place = Place::new(TICKET, "true\n", &json!([{ "hang": true, "deaf": true }]));
+    let mut command = place.command(&["01", "--json"]);
+    command.env("AGENT_FAB_RS_TEST_LIMIT_MS", "300");
+    let run = common::spawn(command.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()));
+    wait_for(&place.root.join("pi/told.jsonl"));
+    // the limit is over then, and pi has 30 s to stop
+    std::thread::sleep(std::time::Duration::from_secs(1));
+    let begun = std::time::Instant::now();
+    kill(&run, "-TERM");
+    assert_eq!(json_of(&run.wait_with_output().unwrap())["status"], "cancelled");
+    assert!(begun.elapsed().as_secs() < 8, "{:?}", begun.elapsed());
+}
+
+#[test]
 fn goes_on_under_nohup() {
     let approve = json!({ "say": APPROVE });
     let wait = "touch $FAKE_PI/here; while [ ! -e $FAKE_PI/go ]; do sleep 0.05; done";
@@ -363,6 +424,7 @@ t extension sh -c "mkdir -p $HOME/.pi/agent/extensions && echo x > $HOME/.pi/age
 t login sh -c "echo {} > $HOME/.pi/agent/auth.json"
 t copy sh -c "echo {} > ${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
 t swap sh -c "d=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}; mv \$d ./moved && mv ./moved \$d"
+t linked cat "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/skills/one/x"
 t settings sh -c "git config user.name | grep -q linked"
 t hook sh -c "echo x > ROOT/app/.git/hooks/by-$who"
 t commit sh -c "git -c user.name=a -c user.email=a@a.invalid commit -q --allow-empty -m by-$who"
@@ -395,25 +457,37 @@ fn probed(isolation: &str) -> (Place, Vec<String>, usize) {
             );
         }
     });
-    let approve = json!({ "do": "sh probe.sh review", "say": "{\"preferred_next_label\": \"Approve\"}" });
+    let approve = json!({ "do": "sh probe.sh review", "say": APPROVE });
+    // the first review changes files, so there is another one
     let place =
-        Place::new(TICKET, "sh probe.sh check\n", &json!([{ "do": "sh probe.sh agent" }, approve, approve, approve]));
+        Place::new(TICKET, "sh probe.sh check\n", &json!([{ "do": "sh probe.sh agent" }, approve, { "say": APPROVE }]));
     let root = place.root.to_str().unwrap();
     place.write("app/probe.sh", &PROBE.replace("ROOT", root).replace("PORT", &port.to_string()));
     let more = json!({ "network": ["model.test"], "write": [place.root.join("pi")] });
     place.write("app/.board/isolation.json", &more.to_string());
-    place.write("home/secret", "secret");
-    place.write("home/.pi/agent/settings.json", "{}");
-    place.write("home/.pi/agent/auth.json", LOGIN);
+    place.write("secret", "secret");
+    place.write(".pi/agent/settings.json", "{}");
+    place.write(".pi/agent/auth.json", LOGIN);
     // as with dotfiles: the settings are a link and include others
-    place.write("home/dots/gitconfig", "[include]\n\tpath = dots/more\n");
-    place.write("home/dots/more", "[user]\n\tname = linked\n");
-    std::os::unix::fs::symlink("dots/gitconfig", place.root.join("home/.gitconfig")).unwrap();
+    place.write("dots/gitconfig", "[include]\n\tpath = dots/more\n");
+    place.write("dots/more", "[user]\n\tname = linked\n");
+    place.write("dots/skills/more", "");
+    place.write("dots/one/x", "");
+    std::os::unix::fs::symlink(place.root.join("dots/one"), place.root.join("dots/skills/one")).unwrap();
+    std::os::unix::fs::symlink("../../dots/skills", place.root.join(".pi/agent/skills")).unwrap();
+    std::os::unix::fs::symlink("dots/gitconfig", place.root.join(".gitconfig")).unwrap();
     place.commit();
     let mut run = place.command(&["01", "--json", "--isolation", isolation]);
     // a name that is not allowed leads to the server, too
     run.env("http_proxy", format!("http://127.0.0.1:{port}"));
-    let got = json_of(&output(&mut run));
+    let out = output(&mut run);
+    let got = json_of(&out);
+    assert_eq!(got["status"], "succeeded", "{isolation}: {}", said(&out));
+    let reaches = format!("the run reaches model.test; also writes {}", place.root.join("pi").display());
+    assert_eq!(said(&out).contains(&reaches), isolation == "srt", "{}", said(&out));
+    // no copy of what may have tokens
+    let left = Path::new(got["directory"].as_str().unwrap());
+    assert!(left.join("run.json").exists() && !left.join("gitconfig").exists() && !left.join("agent").exists());
     let worktree = Path::new(got["worktree"].as_str().unwrap());
     let mut tried: Vec<String> = vec![];
     for who in ["agent", "check", "review"] {
@@ -450,6 +524,7 @@ fn keeps_a_run_in_its_worktree_when_it_is_to() {
         "login",
         "copy",
         "swap",
+        "linked",
         "settings",
         "hook",
         "commit",
@@ -468,10 +543,10 @@ fn keeps_a_run_in_its_worktree_when_it_is_to() {
         return;
     }
     let (place, tried, asked) = probed("srt");
-    assert_eq!(tried, names(&["inside", "copy", "settings", "session", "planted"]));
+    assert_eq!(tried, names(&["inside", "copy", "linked", "settings", "session", "planted"]));
     assert_eq!(asked, 0);
-    assert_eq!(std::fs::read_to_string(place.root.join("home/.pi/agent/auth.json")).unwrap(), LOGIN);
-    for path in ["planted", "beside-agent", "app/by-agent", "home/.pi/agent/extensions", "app/.git/hooks/by-agent"] {
+    assert_eq!(std::fs::read_to_string(place.root.join(".pi/agent/auth.json")).unwrap(), LOGIN);
+    for path in ["planted", "beside-agent", "app/by-agent", ".pi/agent/extensions", "app/.git/hooks/by-agent"] {
         assert!(!exists(&place, path), "{path}");
     }
 }

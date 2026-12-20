@@ -29,7 +29,7 @@ use crate::boards::fab_env;
 use crate::repo::{NOT_FOR_RUNS, Repo, started_by_fab};
 use crate::{JSON_FORMAT, Outcome, exit, note, pretty};
 pub use isolation::Isolation;
-use isolation::{Fence, Srt};
+use isolation::{Fence, GIT_SETTINGS, Srt};
 use journal::{About, Journal};
 use login::Login;
 use process::Place;
@@ -56,11 +56,11 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     if started_by_fab() {
         return Err(NOT_FOR_RUNS.into());
     }
-    if repo.daemon.agent.as_deref().is_some_and(|agent| agent != "pi") {
-        return Err("run knows only pi so far".into());
-    }
     // all that can be wrong is, before there is anything to clean up
     let top = Path::new(&repo.path);
+    if let Some((agent, from)) = agent(repo)?.filter(|(agent, _)| agent != "pi") {
+        return Err(format!("run knows only pi so far, not {agent} (from {from}); --agent pi runs it with pi"));
+    }
     let ticket = backlog::startable(top, ticket)?;
     if let Some(named) = ticket.workflow.as_ref().filter(|named| *named != workflow) {
         note(&format!("Note: The ticket names the workflow {named}; this runs {workflow}"));
@@ -72,24 +72,37 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
     let base = current_branch(top)?;
     let graph = graph(workflow, &ticket.path)?;
 
-    let id = format!("{:06x}", std::hash::RandomState::new().build_hasher().finish() & 0xff_ffff);
-    let branch = format!("run/{id}");
-    let dir = runs()?.join(&id);
-    let sessions = dir.join("pi");
-    std::fs::create_dir_all(&sessions).map_err(|e| format!("{}: {e}", sessions.display()))?;
     let name = top.file_name().unwrap_or_default().to_string_lossy();
     let parent = worktrees(repo)?;
     if let Err(why) = exclude(top, &parent) {
         note(&format!("Note: The worktree may show up in git status: {why}"));
     }
-    let mut worktree = Worktree::create(top, &parent.join(format!("{name}-run-{id}")), &branch, &base)?;
+    let path = |id: &str| parent.join(format!("{name}-run-{id}"));
+    let ids = || format!("{:06x}", std::hash::RandomState::new().build_hasher().finish() & 0xff_ffff);
+    let (id, dir) = new_run(top, &runs()?, path, std::iter::repeat_with(ids).take(1000))?;
+    let branch = format!("run/{id}");
+    let sessions = dir.join("pi");
     let pi = repo.daemon.pi.clone().or_else(|| fab_env("PI")?.into_string().ok()).unwrap_or("pi".into());
-    let fence = srt.map_or(Ok(Fence::default()), |srt| srt.fence(top, &mut worktree, &dir, &sessions, &pi));
-    let Fence { command, env, login } = fence.inspect_err(|_| {
-        // nothing ran there yet
-        let _ = git(top, &["worktree", "remove", &worktree.path.to_string_lossy()]);
-        let _ = git(top, &["branch", "-d", &branch]);
-        let _ = std::fs::remove_dir_all(dir.join("agent"));
+    // nothing ran there when this fails
+    let started = std::fs::create_dir(&sessions)
+        .map_err(|e| format!("{}: {e}", sessions.display()))
+        .and_then(|()| Worktree::create(top, &path(&id), &branch, &base))
+        .and_then(|mut worktree| {
+            let fence = srt.map_or(Ok(Fence::default()), |srt| srt.fence(top, &mut worktree, &dir, &sessions, &pi));
+            let fence = fence.inspect_err(|_| {
+                let path = worktree.path.to_string_lossy();
+                for args in [&["worktree", "remove", "--force", &*path][..], &["branch", "-D", &branch]] {
+                    if let Err(why) = git(top, args) {
+                        note(&format!("Note: {why}"));
+                    }
+                }
+            })?;
+            Ok((worktree, fence))
+        });
+    let (worktree, Fence { command, env, login }) = started.inspect_err(|_| {
+        if let Err(why) = std::fs::remove_dir_all(&dir) {
+            note(&format!("Note: {}: {why}", dir.display()));
+        }
     })?;
 
     let title = format!("{}: {}", ticket.number, ticket.title);
@@ -123,7 +136,9 @@ pub fn run(repo: &Repo, workflow: &str, ticket: &str, isolation: Isolation, json
         state: Default::default(),
         stop: Default::default(),
     };
-    let Ended { status, error, journal, uncommitted } = follow(graph, run, place, login, &dir)?;
+    let ended = follow(graph, run, place, login, &dir);
+    let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
+    let Ended { status, error, journal, uncommitted } = ended?;
 
     let code = if status == "succeeded" { exit::OK } else { exit::FAILED };
     let result = Finished {
@@ -235,6 +250,53 @@ fn exclude(top: &Path, worktrees: &Path) -> Result<(), String> {
     }
     std::fs::create_dir_all(file.parent().unwrap_or(top)).map_err(failed)?;
     std::fs::write(&file, format!("{text}{line}\n")).map_err(failed)
+}
+
+/// The agent of this repo's runs and what names it, in the order that agent-fab has
+fn agent(repo: &Repo) -> Result<Option<(String, &'static str)>, String> {
+    const CONFIG: &str = ".board/config.json";
+    let named = |agent: Option<String>| agent.filter(|agent| !agent.is_empty());
+    if let Some(agent) = named(repo.daemon.agent.clone()) {
+        return Ok(Some((agent, "--agent")));
+    }
+    if let Some(agent) = named(fab_env("AGENT").map(|agent| agent.to_string_lossy().into_owned())) {
+        return Ok(Some((agent, "AGENT_FAB_AGENT")));
+    }
+    let text = match std::fs::read_to_string(Path::new(&repo.path).join(CONFIG)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("{CONFIG}: {e}")),
+    };
+    let config: Value = serde_json::from_str(&text).map_err(|e| format!("{CONFIG} is not valid JSON: {e}"))?;
+    let config = config.as_object().ok_or_else(|| format!("{CONFIG} must hold a JSON object"))?;
+    match config.get("agent") {
+        None => Ok(None),
+        Some(Value::String(agent)) if !agent.trim().is_empty() => Ok(Some((agent.trim().into(), CONFIG))),
+        Some(_) => Err(format!("{CONFIG}: agent must be the name of an agent, e.g. \"pi\"")),
+    }
+}
+
+/// The first of these ids that nothing has yet, and its directory: the history of another run stays
+fn new_run(
+    top: &Path,
+    runs: &Path,
+    worktree: impl Fn(&str) -> PathBuf,
+    ids: impl Iterator<Item = String>,
+) -> Result<(String, PathBuf), String> {
+    std::fs::create_dir_all(runs).map_err(|e| format!("{}: {e}", runs.display()))?;
+    for id in ids {
+        let branch = format!("refs/heads/run/{id}");
+        if worktree(&id).exists() || git(top, &["rev-parse", "-q", "--verify", &branch]).is_ok() {
+            continue;
+        }
+        let dir = runs.join(&id);
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok((id, dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("{}: {e}", dir.display())),
+        }
+    }
+    Err(format!("No name is left for a run in {}", runs.display()))
 }
 
 /// A directory for each run, with pi's sessions
@@ -414,6 +476,26 @@ mod tests {
             (word("/a b"), word("it's $(x)"), word("")),
             ("'/a b'".into(), r"'it'\''s $(x)'".into(), "''".into())
         );
+    }
+
+    #[test]
+    fn takes_no_id_that_something_has() {
+        let dir = tempfile::tempdir().unwrap();
+        let top = dir.path().join("app");
+        for name in ["app", "runs/old", "app-run-tree"] {
+            std::fs::create_dir_all(dir.path().join(name)).unwrap();
+        }
+        git(&top, &["init", "-q", "-b", "main"]).unwrap();
+        let name = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"];
+        git(&top, &[&name[..], &["commit", "-q", "--allow-empty", "-m", "a"]].concat()).unwrap();
+        git(&top, &["branch", "run/branch"]).unwrap();
+        let next = |ids: &[&str]| {
+            let path = |id: &str| dir.path().join(format!("app-run-{id}"));
+            new_run(&top, &dir.path().join("runs"), path, ids.iter().map(|id| id.to_string()))
+        };
+        let (id, made) = next(&["old", "tree", "branch", "new", "newer"]).unwrap();
+        assert!(id == "new" && made.is_dir());
+        assert!(next(&["old", "new"]).unwrap_err().starts_with("No name is left"));
     }
 
     #[test]

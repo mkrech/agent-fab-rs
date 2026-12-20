@@ -116,6 +116,12 @@ async fn wait(limit: Option<u64>) {
     }
 }
 
+/// How long an agent may take. A test cannot wait for that of the workflow
+fn time_limit(config: &AgentConfig) -> Option<u64> {
+    let of_test = || std::env::var("AGENT_FAB_RS_TEST_LIMIT_MS").ok()?.parse().ok();
+    if cfg!(debug_assertions) { of_test().or(config.timeout_ms) } else { config.timeout_ms }
+}
+
 impl Run {
     fn begin(&self, state: &mut State, node: &str, kind: &'static str) -> Begun {
         note(&format!("  {node}"));
@@ -195,7 +201,7 @@ impl Run {
                     output.push('\n');
                 }
                 if output.len() > 50 * OUTPUT {
-                    output = last(&output, 10 * OUTPUT).into();
+                    output = last(&output, 10 * OUTPUT);
                 }
             }
             process.wait().await
@@ -239,17 +245,24 @@ impl Run {
         let env = ctx.env.clone();
         let answer = tokio::select! {
             answer = self.ask(config, &*env, &state.journal, at, &mut thread) => Some(answer),
-            () = wait(config.timeout_ms) => None,
+            () = wait(time_limit(config)) => None,
             () = cancelled(ctx) => Some(Err(Trouble::Cancelled.into())),
         };
         let ended = match answer {
             Some(Ok(end)) => Ok(end),
             None => {
                 if let Some(mut pi) = thread.pi.take() {
-                    if pi.abort().await {
+                    let stopped = tokio::select! {
+                        stopped = pi.abort() => Some(stopped),
+                        () = cancelled(ctx) => None,
+                    };
+                    if stopped == Some(true) {
                         thread.pi = Some(pi);
                     } else {
                         pi.close().await;
+                    }
+                    if stopped.is_none() {
+                        return Err(Trouble::Cancelled);
                     }
                 }
                 let mut end = End::failed("Timeout", "Timeout");
@@ -258,6 +271,12 @@ impl Run {
             }
             Some(Err(Asking::Model(why))) => {
                 state.fatal = Some(why);
+                self.stop.notify_one();
+                cancelled(ctx).await;
+                Err(Trouble::Cancelled)
+            }
+            Some(Err(Asking::Stopped)) => {
+                note("    pi stopped it, so the run ends");
                 self.stop.notify_one();
                 cancelled(ctx).await;
                 Err(Trouble::Cancelled)
@@ -356,6 +375,7 @@ impl Run {
 
 enum Asking {
     Model(String),
+    Stopped,
     Trouble(Trouble),
 }
 
@@ -363,6 +383,7 @@ impl From<Failure> for Asking {
     fn from(failure: Failure) -> Asking {
         match failure {
             Failure::Model(why) => Asking::Model(why),
+            Failure::Stopped => Asking::Stopped,
             Failure::Other(why) => Asking::Trouble(Trouble::Failed(why)),
         }
     }
@@ -382,7 +403,7 @@ fn with_inputs(script: &str, ticket: &str) -> String {
 }
 
 /// A line "FAIL: …" in the output says more than the exit code
-fn fail_line(output: &str) -> Option<&str> {
+fn fail_line(output: &str) -> Option<String> {
     static FAIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(?:FAIL|ERROR|Fehler):\s*(\S.*)$").unwrap());
     let line = output.lines().find_map(|line| FAIL.captures(line))?.get(1)?;
     Some(first(line.as_str().trim(), 200))
@@ -486,7 +507,7 @@ mod tests {
     #[test]
     fn quotes_inputs_and_finds_the_failure() {
         assert_eq!(with_inputs("f={{ inputs.ticket }}", "a'$(x)"), r"f='a'\''$(x)'");
-        assert_eq!(fail_line("ok\n  FAIL: 2 tests \r\nERROR: more"), Some("2 tests"));
+        assert_eq!(fail_line("ok\n  FAIL: 2 tests \r\nERROR: more").as_deref(), Some("2 tests"));
         assert_eq!(fail_line("FAILED: no\nFAIL:"), None);
     }
 }

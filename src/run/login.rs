@@ -23,6 +23,8 @@ pub struct Login {
     safe: PathBuf,
     /// A file in dir that they cannot write to: so they cannot put a link in the place of dir either
     pub anchor: PathBuf,
+    /// Where links in pi's directory lead to, as with dotfiles
+    pub linked: Vec<PathBuf>,
     /// What both had last
     known: Map<String, Value>,
 }
@@ -72,7 +74,8 @@ impl Login {
         std::fs::write(&anchor, "").map_err(failed)?;
         let real = from.join("auth.json");
         let real = real.canonicalize().unwrap_or(real);
-        let mut login = Login { real, dir: dir.clone(), safe: run.into(), anchor, known: Map::new() };
+        let mut login =
+            Login { real, dir: dir.clone(), safe: run.into(), anchor, linked: linked(from), known: Map::new() };
         if login.real.exists() {
             login.known = read(&login.real).ok_or_else(|| format!("{} cannot be read", login.real.display()))?;
             login.write(&login.known, &login.copied()).map_err(failed)?;
@@ -143,6 +146,36 @@ impl Login {
         }
         std::fs::remove_dir_all(&self.dir).map_err(|e| format!("{}: {e}", self.dir.display()))
     }
+}
+
+/// What the links in a directory lead to outside of it, and the links in there. Not what holds the home
+/// directory, as nothing would be left to hide
+fn linked(dir: &Path) -> Vec<PathBuf> {
+    let Ok(dir) = dir.canonicalize() else { return vec![] };
+    let home = std::env::home_dir().and_then(|home| home.canonicalize().ok());
+    let sessions = dir.join("sessions");
+    let (mut seen, mut left) = (vec![dir.clone()], vec![dir]);
+    while let Some(dir) = left.pop() {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() && path != sessions => left.push(path),
+                Ok(kind) if kind.is_symlink() => {
+                    let Ok(target) = path.canonicalize() else { continue };
+                    let is_too_much = home.as_ref().is_some_and(|home| home.starts_with(&target));
+                    if is_too_much || seen.iter().any(|dir| target.starts_with(dir)) {
+                        continue;
+                    }
+                    if target.is_dir() {
+                        left.push(target.clone());
+                    }
+                    seen.push(target);
+                }
+                _ => {}
+            }
+        }
+    }
+    seen.split_off(1)
 }
 
 /// A login from a file that an agent may have replaced by anything
@@ -231,6 +264,34 @@ mod tests {
         let before = place.real();
         assert!(place.login.sync());
         assert_eq!(place.real(), before);
+    }
+
+    #[test]
+    fn finds_what_links_lead_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        for name in ["pi/skills", "pi/sessions", "dots/one", "dots/two", "other"] {
+            std::fs::create_dir_all(root.join(name)).unwrap();
+        }
+        std::fs::write(root.join("file"), "").unwrap();
+        // one within another, a circle, one that stays inside, one to a file, one to nowhere, one to everything
+        let links = [
+            ("dots/one", "pi/extensions"),
+            ("dots/two", "pi/skills/two"),
+            ("other", "dots/two/more"),
+            ("pi", "other/back"),
+            ("pi/skills", "pi/same"),
+            ("file", "pi/mcp.json"),
+            ("nowhere", "pi/gone"),
+            ("other", "pi/sessions/x"),
+        ];
+        for (to, link) in links {
+            symlink(root.join(to), root.join(link)).unwrap();
+        }
+        symlink("/", root.join("pi/all")).unwrap();
+        let mut found = linked(&root.join("pi"));
+        found.sort();
+        assert_eq!(found, ["dots/one", "dots/two", "file", "other"].map(|name| root.join(name)));
     }
 
     #[test]

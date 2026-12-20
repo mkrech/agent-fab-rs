@@ -1,6 +1,9 @@
 //! What the processes of a run may reach beyond its worktree. This is a choice, and what was chosen is never
 //! replaced by less: when it is not there, no run starts.
 
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -23,6 +26,8 @@ pub enum Isolation {
 
 /// What a repo's runs may reach in addition, in its main checkout
 const FILE: &str = ".board/isolation.json";
+/// In the run's directory, until it ends
+pub const GIT_SETTINGS: &str = "gitconfig";
 const EXAMPLE: &str = r#"e.g. { "network": ["api.anthropic.com"], "read": [], "write": [] }"#;
 
 #[derive(Debug, Default, Deserialize)]
@@ -94,14 +99,15 @@ impl Srt {
         let real = |path: &Path| path.canonicalize().unwrap_or(path.into()).to_string_lossy().into_owned();
         let pi = std::env::var_os("PI_CODING_AGENT_DIR").map_or_else(|| home.join(".pi/agent"), PathBuf::from);
         let login = Login::copy(&pi, dir)?;
-        let settings = dir.join("gitconfig");
+        let settings = dir.join(GIT_SETTINGS);
         write(&settings, &git_settings(worktree))?;
 
         let Additions { network, read, write: more } = &self.additions;
         let own = [real(&worktree.path), real(sessions), real(&login.dir)];
         // the copies of pi's settings have links to its extensions
         let shown = [real(Path::new(common.trim())), real(&pi), real(&settings), real(&home.join(".config/git"))];
-        let allow_read = [&own[..], &shown, &files_named_by_git(worktree), read, more].concat();
+        let linked: Vec<String> = login.linked.iter().map(|path| real(path)).collect();
+        let allow_read = [&own[..], &shown, &linked, &files_named_by_git(worktree), read, more].concat();
         let allow_write = [&own[..], more].concat();
         let rules = json!({
             "network": { "allowedDomains": network, "deniedDomains": [] },
@@ -139,6 +145,13 @@ impl Srt {
         };
         tried(&["true"]).map_err(|why| format!("srt does not work: {why}"))?;
 
+        // the repo says so, and you may not have written it
+        let also = |what: &str, names: &[String]| {
+            if names.is_empty() { String::new() } else { format!("; {what} {}", names.join(", ")) }
+        };
+        let (reads, writes) = (also("also reads", read), also("also writes", more));
+        note(&format!("As {FILE} says, the run reaches {}{reads}{writes}", network.join(", ")));
+
         let hidden = hidden(&home, &allow_read);
         let hint = format!("{FILE} can name more folders to \"read\"");
         for words in [&["git", "status", "--short"][..], &[agent, "--version"]] {
@@ -152,8 +165,11 @@ impl Srt {
     }
 }
 
+/// For you alone, as git's settings can have tokens
 fn write(file: &Path, text: &str) -> Result<(), String> {
-    std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))
+    let mut options = OpenOptions::new();
+    let file_for_you = options.write(true).create_new(true).mode(0o600).open(file);
+    file_for_you.and_then(|mut file| file.write_all(text.as_bytes())).map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// The user's git settings in one file: theirs may be a link or include others, all over the home directory

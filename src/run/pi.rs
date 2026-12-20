@@ -36,6 +36,8 @@ pub struct Pi {
 pub enum Failure {
     /// The model could not be asked. The next agent could not ask it either, so this ends the run
     Model(String),
+    /// pi stopped it, not this run: an extension can do so. There is no whole answer then
+    Stopped,
     Other(String),
 }
 
@@ -178,6 +180,7 @@ impl Pi {
                     let why = || message["errorMessage"].as_str().unwrap_or("unknown error").to_string();
                     failed = (message["stopReason"] == "error").then(why);
                 }
+                Some("agent_settled") if said["aborted"] == true => return Err(Failure::Stopped),
                 Some("agent_settled") => break,
                 _ => {}
             }
