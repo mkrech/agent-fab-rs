@@ -30,6 +30,10 @@ pub struct Pi {
     requests: u32,
     /// Its session, to go on with it later
     pub file: Option<String>,
+    /// What it is told once at this time while it works
+    pub steer: Option<(Instant, String)>,
+    /// Whether it was
+    pub steered: bool,
 }
 
 #[derive(Debug)]
@@ -55,16 +59,28 @@ impl Pi {
         dir: &Path,
         name: &str,
         session: Option<&str>,
+        more: &[String],
     ) -> Result<Pi, String> {
         let dir = dir.to_string_lossy();
         let mut args = vec!["--mode", "rpc", "--session-dir", &*dir, "--name", name];
         args.extend(session.into_iter().flat_map(|file| ["--session", file]));
+        args.extend(more.iter().map(String::as_str));
         let spec = ProcessSpec::new(command, &args).with_stdin(StdinMode::Piped);
         let mut process = env.spawn(spec).await.map_err(|e| format!("pi could not be started: {e}"))?;
         let (Some(lines), Some(stdin)) = (process.lines(), process.stdin()) else {
             return Err("pi was started without its output or input".into());
         };
-        let mut pi = Pi { process, lines, stdin, stderr: String::new(), ended: None, requests: 0, file: None };
+        let mut pi = Pi {
+            process,
+            lines,
+            stdin,
+            stderr: String::new(),
+            ended: None,
+            requests: 0,
+            file: None,
+            steer: None,
+            steered: false,
+        };
         match pi.request(json!({ "type": "get_state" })).await {
             Ok(state) => pi.file = state["sessionFile"].as_str().map(String::from),
             Err(why) => {
@@ -165,7 +181,29 @@ impl Pi {
         self.send(&json!({ "type": "prompt", "message": text, "id": id })).await?;
         let mut failed = None;
         loop {
-            let said = self.next().await?;
+            let said = match self.steer.take() {
+                Some((at, text)) => {
+                    let said = tokio::select! {
+                        said = self.next() => Some(said?),
+                        () = tokio::time::sleep_until(at) => None,
+                    };
+                    match said {
+                        Some(said) => {
+                            self.steer = Some((at, text));
+                            said
+                        }
+                        None => {
+                            self.requests += 1;
+                            let steer =
+                                json!({ "type": "steer", "message": text, "id": format!("b{}", self.requests) });
+                            self.send(&steer).await?;
+                            self.steered = true;
+                            continue;
+                        }
+                    }
+                }
+                None => self.next().await?,
+            };
             match said["type"].as_str() {
                 Some("response") if said["id"] == id.as_str() => {
                     if said["success"] == false {

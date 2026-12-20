@@ -31,9 +31,22 @@ pub struct About {
     pub base: String,
 }
 
+/// A version that a run published: a tag of its branch
+#[derive(Serialize)]
+pub struct Version {
+    pub n: usize,
+    pub tag: String,
+    pub commit: String,
+    pub node: String,
+    /// Since the run began
+    pub seconds: f64,
+}
+
 #[derive(Default, Serialize)]
 pub struct Journal {
     pub stages: Vec<Stage>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<Version>,
     /// What the stages left for those after them
     pub context: Map<String, Value>,
     #[serde(skip)]

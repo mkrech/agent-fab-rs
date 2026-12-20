@@ -4,12 +4,28 @@
     "ticket": ".scratch/calc/issues/01-add.md",
     "check": "grep -q right calc.txt && exit 0\necho 'comparing'\necho \"FAIL: calc.txt is $(cat calc.txt)\"\nexit 4\n",
     "answers": [
-      { "do": "echo wrong > calc.txt; git add calc.txt; git -c user.name=a -c user.email=a@a.invalid commit -qm 'by the agent'; echo more > more.txt", "say": "built it\n\n- all of it" },
-      { "do": "echo right > calc.txt", "say": "fixed" },
-      { "say": "Looks good but:\n```json\n{\"preferred_next_label\": \"Changes\", \"context_updates\": {\"review_notes\": \"say\\n  Größe   first\", \"score\": 2.5}}\n```" },
-      { "do": "echo 'Größe right' > calc.txt", "say": "done" },
-      { "do": "echo 'by the review' > review.txt", "say": "{\"preferred_next_label\": \"Approve\"}" },
-      { "say": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}" }
+      {
+        "do": "echo wrong > calc.txt; git add calc.txt; git -c user.name=a -c user.email=a@a.invalid commit -qm 'by the agent'; echo more > more.txt",
+        "say": "built it\n\n- all of it"
+      },
+      {
+        "do": "echo right > calc.txt",
+        "say": "fixed"
+      },
+      {
+        "say": "Looks good but:\n```json\n{\"preferred_next_label\": \"Changes\", \"context_updates\": {\"review_notes\": \"say\\n  Größe   first\", \"score\": 2.5}}\n```"
+      },
+      {
+        "do": "echo 'Größe right' > calc.txt",
+        "say": "done"
+      },
+      {
+        "do": "echo 'by the review' > review.txt",
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      },
+      {
+        "say": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}"
+      }
     ]
   },
   {
@@ -17,31 +33,287 @@
     "ticket": ".scratch/odd one/issues/7_it's a $(touch gone) \"one\".md",
     "check": "true\n",
     "answers": [
-      { "say": "{\"outcome\": \"partially_succeeded\"}" },
-      { "say": "Looks good" },
-      { "say": "{\"outcome\": \"fine\"}" },
-      { "say": "I would approve { it }" },
-      { "crash": true },
-      { "say": "no" },
-      { "say": "{\"preferred_next_label\": \"Approve\", \"context_updates\": {\"a\": 1}" }
+      {
+        "say": "{\"outcome\": \"partially_succeeded\"}"
+      },
+      {
+        "say": "Looks good"
+      },
+      {
+        "say": "{\"outcome\": \"fine\"}"
+      },
+      {
+        "say": "I would approve { it }"
+      },
+      {
+        "crash": true
+      },
+      {
+        "say": "no"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\", \"context_updates\": {\"a\": 1}"
+      }
     ]
   },
   {
     "name": "ends when the checks never pass",
     "ticket": ".scratch/calc/issues/01-add.md",
     "check": "echo \"try $(cat tries 2>/dev/null)\"; exit 1\n",
-    "answers": [{ "do": "echo 1 > tries" }, { "do": "echo 2 > tries" }, {}, { "do": "echo 3 > tries" }, {}, {}]
+    "answers": [
+      {
+        "do": "echo 1 > tries"
+      },
+      {
+        "do": "echo 2 > tries"
+      },
+      {},
+      {
+        "do": "echo 3 > tries"
+      },
+      {},
+      {}
+    ]
   },
   {
     "name": "ends when the model cannot be asked",
     "ticket": ".scratch/calc/issues/01-add.md",
     "check": "true\n",
-    "answers": [{ "do": "echo half > calc.txt", "error": "401 no credit" }]
+    "answers": [
+      {
+        "do": "echo half > calc.txt",
+        "error": "401 no credit"
+      }
+    ]
   },
   {
     "name": "ends when the ticket is gone",
     "ticket": ".scratch/calc/issues/01-add.md",
     "check": "true\n",
-    "answers": [{ "do": "rm -r .scratch" }, { "say": "{\"suggested_next_ids\": [\"resolve\"]}" }]
+    "answers": [
+      {
+        "do": "rm -r .scratch"
+      },
+      {
+        "say": "{\"suggested_next_ids\": [\"resolve\"]}"
+      }
+    ]
+  },
+  {
+    "name": "quick-ticket: builds and fixes, without a review",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "quick-ticket",
+    "check": "grep -q right calc.txt && exit 0\necho \"FAIL: calc.txt is $(cat calc.txt)\"\nexit 1\n",
+    "answers": [
+      {
+        "do": "echo wrong > calc.txt",
+        "say": "built"
+      },
+      {
+        "do": "echo right > calc.txt",
+        "say": "fixed"
+      }
+    ]
+  },
+  {
+    "name": "thorough-ticket: both reviews, then back with what the first one asked",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "thorough-ticket",
+    "check": "grep -q right calc.txt\n",
+    "answers": [
+      {
+        "do": "echo right > calc.txt",
+        "say": "built"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Changes\", \"context_updates\": {\"review_notes\": \"test it\"}}"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      },
+      {
+        "do": "echo 'right, tested' > calc.txt",
+        "say": "tested"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      }
+    ]
+  },
+  {
+    "name": "research-ticket: a document, its check, a fix and the review",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "research-ticket",
+    "check": "true\n",
+    "answers": [
+      {
+        "do": "mkdir -p docs/research/calc && cat > docs/research/calc/01-add.md <<'DOC'\n# Adding\n\n## Short answer\n\nIt works [1].\n\n## Answers\n\n- works\n\n  Yes, see [1].\n\n## Tried out\n\n## Uncertain\n\nNothing.\n\n## Sources\n\n- [1] file .board/check.sh – the check\nDOC",
+        "say": "researched"
+      },
+      {
+        "do": "mkdir -p docs/research/calc && cat > docs/research/calc/01-add.md <<'DOC'\n# Adding\n\n## Short answer\n\nIt works [1].\n\n## Answers\n\n- works\n\n  Yes, see [1].\n\n## Comparison\n\nNothing to compare with [1].\n\n## Tried out\n\n## Uncertain\n\nNothing.\n\n## Sources\n\n- [1] file .board/check.sh – the check\nDOC",
+        "say": "fixed"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      }
+    ]
+  },
+  {
+    "name": "audit-ticket: ends without a spec, before an agent",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "audit-ticket",
+    "check": "true\n",
+    "answers": []
+  },
+  {
+    "name": "versions-ticket: a version for each change, the last with the ticket resolved",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "versions-ticket",
+    "check": "grep -q right calc.txt\n",
+    "answers": [
+      {
+        "do": "echo right > calc.txt",
+        "say": "v1"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Next version\"}"
+      },
+      {
+        "say": "nothing to add"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Ticket done\"}"
+      }
+    ]
+  },
+  {
+    "name": "versions-ticket: ends with its versions when the time is up",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "versions-ticket",
+    "check": "grep -q right calc.txt\n",
+    "files": {
+      ".board/workflows/versions-ticket.dot": "// Versions Ticket: a ticket from the backlog is built step by step within a time budget: an early\n// small working v1, then better version by version, until an audit finds every acceptance criterion\n// met, the budget is used up or a stop is requested (key f on its line). For larger or open-ended\n// tickets. The ticket asks for it with a line\n//   **Workflow:** versions-ticket\n//\n// Every green check publishes a version (tag run/<id>/v<n>); m merges the last one. The ticket's\n// Status becomes resolved only when the audit finds it done, in a last version of its own. When the\n// time is up before, the run ends with the versions it has and the ticket stays open: merge them\n// and start the ticket again to go on, or raise the budget during the run (b). The autopilot halts\n// at such a run instead of merging it.\n//\n// budget, budget_steer, version and internal.* are agent-fab extensions, not a Fabro standard.\n\ndigraph VersionsTicket {\n    graph [\n        goal=\"Implement the ticket {{ inputs.ticket }}\",\n        budget=\"1ms\",\n        budget_steer=true,\n        max_node_visits=40\n    ]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    subgraph cluster_build {\n        label = \"Build\"\n        node [thread_id=\"build\", fidelity=\"full\"]\n\n        next [label=\"Next version\", timeout=\"45m\", max_visits=12, prompt=\"@prompts/ticket/next-version.md\"]\n        fix  [label=\"Fix\", timeout=\"30m\", max_visits=10, prompt=\"The checks are failing. Fix the root cause based on the output above, without starting new features. Only change tests if they are provably wrong.\"]\n    }\n\n    // Every green check is a version\n    checks [label=\"Checks\", version=true, timeout=\"15m\", script=\"@scripts/check.sh\"]\n\n    // Own session: checks independently and proposes the next version\n    audit [label=\"Audit\", timeout=\"30m\", output_schema=\"routing\", output_retries=2, max_visits=14, prompt=\"@prompts/ticket/audit.md\"]\n\n    // A version, too: m merges the last one, and the ticket's new Status must be in it\n    resolve [label=\"Resolve ticket\", shape=parallelogram, version=true, script=\"@scripts/ticket/resolve.sh\"]\n\n    start -> next -> checks\n\n    // also when the time is up: only the audit knows whether the ticket is done\n    checks -> audit [condition=\"outcome=succeeded\"]\n    // time up or stop on red checks: the last version remains\n    checks -> exit  [label=\"Time up (red)\", condition=\"outcome=failed && internal.budget_exhausted && internal.version_count > 0 || outcome=failed && internal.stop_requested && internal.version_count > 0\", weight=2]\n    checks -> fix\n    fix -> checks\n\n    // an audit that changed files itself: they need a check, and are in no version yet\n    audit -> checks  [condition=\"internal.stage_changed && !internal.budget_exhausted && !internal.stop_requested\", weight=4]\n    audit -> resolve [label=\"Ticket done\", condition=\"outcome=succeeded && preferred_label=\\\"Ticket done\\\" && !internal.stage_changed\", weight=3]\n    // time up or stop; without a label, which the audit could choose\n    audit -> exit    [condition=\"internal.budget_exhausted || internal.stop_requested\", weight=2]\n    audit -> next    [label=\"Next version\"]\n\n    resolve -> exit [condition=\"outcome=succeeded\"]\n}\n"
+    },
+    "answers": [
+      {
+        "do": "echo right > calc.txt",
+        "say": "v1"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Next version\"}"
+      }
+    ]
+  },
+  {
+    "name": "quick-ticket: runs as this program has it, with no copy in the repo",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "quick-ticket",
+    "bundled": true,
+    "check": "grep -q right calc.txt\n",
+    "answers": [
+      {
+        "do": "echo right > calc.txt",
+        "say": "built"
+      }
+    ]
+  },
+  {
+    "name": "audit-ticket: an audit, its check, a fix, the review and the next audit",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "audit-ticket",
+    "check": "true\n",
+    "files": {
+      ".scratch/calc/spec.md": "# Calc\n\n- adds two numbers\n- divides two numbers\n"
+    },
+    "answers": [
+      {
+        "do": "cat > .scratch/calc/audit.md <<'A'\n# Audit calc\n\n## Points\n\n### Met\n\n> adds two numbers\n\nProof: `grep -q add calc.txt`\nA",
+        "say": "audited"
+      },
+      {
+        "do": "cat > .scratch/calc/audit.md <<'A'\n# Audit calc\n\n## Points\n\n### Met\n\n> adds two numbers\n\nProof: `grep -q add calc.txt`\n\n### Gap\n\n> divides two numbers\n\nProof: `grep -q divide calc.txt`\n\nTicket: 02\nA\ncat > .scratch/calc/issues/02-divide.md <<'T'\n# 02: Divide two numbers\n\n**Status:** ready-for-agent\n\n**Blocked by:** None\n\n- [ ] divides\nT",
+        "say": "fixed"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Approve\"}"
+      }
+    ]
+  },
+  {
+    "name": "versions-ticket: tells the agent once that the time is up",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "versions-ticket",
+    "check": "grep -q right calc.txt\n",
+    "files": {
+      ".board/workflows/versions-ticket.dot": "// Versions Ticket: a ticket from the backlog is built step by step within a time budget: an early\n// small working v1, then better version by version, until an audit finds every acceptance criterion\n// met, the budget is used up or a stop is requested (key f on its line). For larger or open-ended\n// tickets. The ticket asks for it with a line\n//   **Workflow:** versions-ticket\n//\n// Every green check publishes a version (tag run/<id>/v<n>); m merges the last one. The ticket's\n// Status becomes resolved only when the audit finds it done, in a last version of its own. When the\n// time is up before, the run ends with the versions it has and the ticket stays open: merge them\n// and start the ticket again to go on, or raise the budget during the run (b). The autopilot halts\n// at such a run instead of merging it.\n//\n// budget, budget_steer, version and internal.* are agent-fab extensions, not a Fabro standard.\n\ndigraph VersionsTicket {\n    graph [\n        goal=\"Implement the ticket {{ inputs.ticket }}\",\n        budget=\"1ms\",\n        budget_steer=true,\n        max_node_visits=40\n    ]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    subgraph cluster_build {\n        label = \"Build\"\n        node [thread_id=\"build\", fidelity=\"full\"]\n\n        next [label=\"Next version\", timeout=\"45m\", max_visits=12, prompt=\"@prompts/ticket/next-version.md\"]\n        fix  [label=\"Fix\", timeout=\"30m\", max_visits=10, prompt=\"The checks are failing. Fix the root cause based on the output above, without starting new features. Only change tests if they are provably wrong.\"]\n    }\n\n    // Every green check is a version\n    checks [label=\"Checks\", version=true, timeout=\"15m\", script=\"@scripts/check.sh\"]\n\n    // Own session: checks independently and proposes the next version\n    audit [label=\"Audit\", timeout=\"30m\", output_schema=\"routing\", output_retries=2, max_visits=14, prompt=\"@prompts/ticket/audit.md\"]\n\n    // A version, too: m merges the last one, and the ticket's new Status must be in it\n    resolve [label=\"Resolve ticket\", shape=parallelogram, version=true, script=\"@scripts/ticket/resolve.sh\"]\n\n    start -> next -> checks\n\n    // also when the time is up: only the audit knows whether the ticket is done\n    checks -> audit [condition=\"outcome=succeeded\"]\n    // time up or stop on red checks: the last version remains\n    checks -> exit  [label=\"Time up (red)\", condition=\"outcome=failed && internal.budget_exhausted && internal.version_count > 0 || outcome=failed && internal.stop_requested && internal.version_count > 0\", weight=2]\n    checks -> fix\n    fix -> checks\n\n    // an audit that changed files itself: they need a check, and are in no version yet\n    audit -> checks  [condition=\"internal.stage_changed && !internal.budget_exhausted && !internal.stop_requested\", weight=4]\n    audit -> resolve [label=\"Ticket done\", condition=\"outcome=succeeded && preferred_label=\\\"Ticket done\\\" && !internal.stage_changed\", weight=3]\n    // time up or stop; without a label, which the audit could choose\n    audit -> exit    [condition=\"internal.budget_exhausted || internal.stop_requested\", weight=2]\n    audit -> next    [label=\"Next version\"]\n\n    resolve -> exit [condition=\"outcome=succeeded\"]\n}\n"
+    },
+    "answers": [
+      {
+        "do": "sleep 6; echo right > calc.txt",
+        "say": "v1"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Next version\"}"
+      }
+    ]
+  },
+  {
+    "name": "a workflow of its own: its models, internal values, a label seen after its node, and a prompt in the home directory",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "own",
+    "check": "true\n",
+    "files": {
+      ".board/workflows/own.dot": "digraph Own {\n    graph [goal=\"Do {{ inputs.ticket }}\", model_stylesheet=\"#judge { model: m-style; provider: p-style; reasoning_effort: high; }\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    work  [label=\"Work\", fidelity=\"full\", prompt=\"@~/own/work.md\", provider=\"p1\", model=\"m1\", reasoning_effort=\"low\"]\n    judge [label=\"Judge\", output_schema=\"routing\", prompt=\"Judge it\"]\n\n    start -> work  [condition=\"internal.run_id && internal.work_dir && current_node=start && internal.version_count=0\"]\n    work  -> judge [condition=\"internal.fidelity=full && internal.thread_id=__run__ && current_node=work\"]\n    judge -> exit  [label=\"Done\", condition=\"internal.label.judge=Done\"]\n    judge -> work  [condition=\"!internal.label.judge\"]\n}\n",
+      "~/own/work.md": "Work on {{ inputs.ticket }}\n"
+    },
+    "answers": [
+      {
+        "say": "worked"
+      },
+      {
+        "say": "{\"outcome\": \"succeeded\"}"
+      },
+      {
+        "say": "worked again"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Done\"}"
+      },
+      {
+        "say": "worked a third time"
+      },
+      {
+        "say": "{\"preferred_next_label\": \"Done\"}"
+      }
+    ]
+  },
+  {
+    "name": "a failed stage goes to its retry target",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "retry",
+    "check": "grep -q right calc.txt\n",
+    "files": {
+      ".board/workflows/retry.dot": "digraph Retry {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    checks [label=\"Checks\", shape=parallelogram, script=\"@scripts/check.sh\", retry_target=\"fix\"]\n    fix    [label=\"Fix\", prompt=\"Fix it\"]\n\n    start -> checks\n    checks -> exit [condition=\"outcome=succeeded\"]\n    fix -> checks\n}\n"
+    },
+    "answers": [
+      {
+        "do": "echo right > calc.txt",
+        "say": "fixed"
+      }
+    ]
+  },
+  {
+    "name": "a failed stage goes on as if it had succeeded with on_failure=succeed",
+    "ticket": ".scratch/calc/issues/01-add.md",
+    "workflow": "lenient",
+    "check": "exit 1\n",
+    "files": {
+      ".board/workflows/lenient.dot": "digraph Lenient {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    checks [label=\"Checks\", shape=parallelogram, script=\"@scripts/check.sh\", on_failure=\"succeed\"]\n\n    start -> checks\n    checks -> exit [condition=\"outcome=succeeded\"]\n}\n"
+    },
+    "answers": []
   }
 ]

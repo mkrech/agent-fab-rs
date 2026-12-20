@@ -8,8 +8,7 @@ if [ -z "$file" ] || [ ! -f "$file" ]; then
   echo "FAIL: ticket not found: $file"
   exit 1
 fi
-# the place is given, as with an isolation only TMPDIR can be written to
-tmp=$(mktemp "${TMPDIR:-/tmp}/fab.XXXXXX")
+tmp=$(mktemp)
 # the first Status line, plain or bold (**Status:** x, **Status**: x, Status: x)
 if grep -qiE '^[[:space:]>*_-]*\**status\**[[:space:]]*:' "$file"; then
   awk 'BEGIN { done = 0 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stands in for pi in tests: `pi --mode rpc` whose model says what $FAKE_PI/answers.json has, one entry for
 // each prompt. An entry may run a command first ("do"), say something ("say"), fail as a model does
-// ("error"), end pi ("crash"), never answer ("hang"), not even to an abort ("deaf"), stop by itself ("aborted") or say half a character ("half"). What it was told is in $FAKE_PI/told.jsonl.
+// ("error"), end pi ("crash"), never answer ("hang"), not even to an abort ("deaf"), stop by itself ("aborted") or say half a character ("half"). What it was told is in $FAKE_PI/told.jsonl, the
+// model it was started with in started.jsonl, and what it was told while it worked (steer) in steered.jsonl.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -12,6 +13,8 @@ const out = (what) => process.stdout.write(`${JSON.stringify(what)}\n`);
 const resumed = args.includes("--session");
 const file = resumed ? option("--session") : `${option("--session-dir")}/${process.pid}.jsonl`;
 let text = "", prompts = 0, deaf = false;
+const model = Object.fromEntries(["--provider", "--model", "--thinking"].filter((name) => args.includes(name)).map((name) => [name.slice(2), option(name)]));
+appendFileSync(`${dir}/started.jsonl`, `${JSON.stringify(model)}\n`);
 
 function prompt(message) {
   const answers = JSON.parse(readFileSync(`${dir}/answers.json`, "utf8"));
@@ -35,5 +38,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   const data = { get_state: { sessionFile: file }, get_last_assistant_text: { text }, get_session_stats: { tokens: { total: 1 }, cost: 0 } }[type];
   out({ type: "response", command: type, id, success: true, ...(data ? { data } : {}) });
   if (type === "prompt") prompt(message);
+  if (type === "steer") appendFileSync(`${dir}/steered.jsonl`, `${JSON.stringify({ message })}\n`);
   if (type === "abort" && !deaf) out({ type: "agent_settled", aborted: true });
 }).on("close", () => process.exit(0));

@@ -1,0 +1,60 @@
+// Versions Ticket: a ticket from the backlog is built step by step within a time budget: an early
+// small working v1, then better version by version, until an audit finds every acceptance criterion
+// met, the budget is used up or a stop is requested (key f on its line). For larger or open-ended
+// tickets. The ticket asks for it with a line
+//   **Workflow:** versions-ticket
+//
+// Every green check publishes a version (tag run/<id>/v<n>); m merges the last one. The ticket's
+// Status becomes resolved only when the audit finds it done, in a last version of its own. When the
+// time is up before, the run ends with the versions it has and the ticket stays open: merge them
+// and start the ticket again to go on, or raise the budget during the run (b). The autopilot halts
+// at such a run instead of merging it.
+//
+// budget, budget_steer, version and internal.* are agent-fab extensions, not a Fabro standard.
+
+digraph VersionsTicket {
+    graph [
+        goal="Implement the ticket {{ inputs.ticket }}",
+        budget="60m",
+        budget_steer=true,
+        max_node_visits=40
+    ]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    subgraph cluster_build {
+        label = "Build"
+        node [thread_id="build", fidelity="full"]
+
+        next [label="Next version", timeout="45m", max_visits=12, prompt="@prompts/ticket/next-version.md"]
+        fix  [label="Fix", timeout="30m", max_visits=10, prompt="The checks are failing. Fix the root cause based on the output above, without starting new features. Only change tests if they are provably wrong."]
+    }
+
+    // Every green check is a version
+    checks [label="Checks", version=true, timeout="15m", script="@scripts/check.sh"]
+
+    // Own session: checks independently and proposes the next version
+    audit [label="Audit", timeout="30m", output_schema="routing", output_retries=2, max_visits=14, prompt="@prompts/ticket/audit.md"]
+
+    // A version, too: m merges the last one, and the ticket's new Status must be in it
+    resolve [label="Resolve ticket", shape=parallelogram, version=true, script="@scripts/ticket/resolve.sh"]
+
+    start -> next -> checks
+
+    // also when the time is up: only the audit knows whether the ticket is done
+    checks -> audit [condition="outcome=succeeded"]
+    // time up or stop on red checks: the last version remains
+    checks -> exit  [label="Time up (red)", condition="outcome=failed && internal.budget_exhausted && internal.version_count > 0 || outcome=failed && internal.stop_requested && internal.version_count > 0", weight=2]
+    checks -> fix
+    fix -> checks
+
+    // an audit that changed files itself: they need a check, and are in no version yet
+    audit -> checks  [condition="internal.stage_changed && !internal.budget_exhausted && !internal.stop_requested", weight=4]
+    audit -> resolve [label="Ticket done", condition="outcome=succeeded && preferred_label=\"Ticket done\" && !internal.stage_changed", weight=3]
+    // time up or stop; without a label, which the audit could choose
+    audit -> exit    [condition="internal.budget_exhausted || internal.stop_requested", weight=2]
+    audit -> next    [label="Next version"]
+
+    resolve -> exit [condition="outcome=succeeded"]
+}

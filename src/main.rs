@@ -71,12 +71,12 @@ enum Commands {
     /// Run a ticket here, without the daemon: in a worktree, until it ends
     #[cfg(unix)]
     Run {
-        /// What to run
-        #[arg(value_parser = run::WORKFLOWS)]
-        workflow: String,
         /// Its id, number or path
         #[arg(value_parser = word)]
         ticket: String,
+        /// The workflow to run instead of the one the ticket names, e.g. quick-ticket
+        #[arg(long, value_parser = word)]
+        workflow: Option<String>,
         /// What the run may reach beyond its worktree
         #[arg(long, value_enum, default_value = "local")]
         isolation: run::Isolation,
@@ -410,7 +410,7 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
         }
         #[cfg(unix)]
         Commands::Run { workflow, ticket, isolation, common } => {
-            return run::run(&the_repo(common.repo, daemon)?, &workflow, &ticket, isolation, common.json);
+            return run::run(&the_repo(common.repo, daemon)?, workflow.as_deref(), &ticket, isolation, common.json);
         }
         Commands::Start { ticket, wait, common } => {
             return start::start(&the_repo(common.repo, daemon)?, &ticket, wait, common.json);
