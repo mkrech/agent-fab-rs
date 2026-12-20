@@ -129,7 +129,9 @@ fn call(names: &[String], input: &[u8], daemon: DaemonOptions, notes: &mut Vec<S
     let Input { params, cwd, can_ask, agreed } = input;
     let params = match params {
         Value::Null => Params::default(),
-        params => Params::deserialize(params).map_err(|e| format!("The parameters of {name} are not understood: {e}"))?,
+        params => {
+            Params::deserialize(params).map_err(|e| format!("The parameters of {name} are not understood: {e}"))?
+        }
     };
     let boards = Boards { query: filled(params.board.clone()), cwd, can_ask, daemon, notes };
     let (mut board, step) = match run_tool(name, params, boards)? {
@@ -154,7 +156,11 @@ fn is_agreed(question: &Question, agreed: Option<&Agreed>) -> bool {
     })
 }
 
+/// The boards that run, or why there is none to use
+type Running = Result<Vec<Labelled>, String>;
+
 /// What a tool gives: a text, or what it would do and on which board
+#[expect(clippy::large_enum_variant, reason = "there is one for each call of the program")]
 enum Call {
     Text(String),
     Step(Board, Step),
@@ -291,12 +297,12 @@ impl Boards<'_> {
     }
 
     /// Those that run, or why there is none to use
-    fn running(&self) -> Result<Vec<Labelled>, String> {
+    fn running(&self) -> Running {
         self.label(find_boards(&socket_dir()?))
     }
 
     /// The same, but starts the daemon of the agent's repo first when none runs there; gives that repo, too
-    fn running_here(&mut self) -> Result<(Result<Vec<Labelled>, String>, Option<String>), String> {
+    fn running_here(&mut self) -> Result<(Running, Option<String>), String> {
         let dir = socket_dir()?;
         let mut found = find_boards(&dir);
         let started = self.start_here(&found)?;
@@ -440,9 +446,7 @@ fn overview(boards: &mut Boards, run: Option<&str>, compact: bool) -> Result<Str
         Ok(running) => {
             let texts: Vec<String> = each(running, |board| board_text(board, run, compact))
                 .into_iter()
-                .filter_map(|(board, text)| {
-                    text.unwrap_or_else(|e| Some(format!("agent-fab {}: {e}", board.label)))
-                })
+                .filter_map(|(board, text)| text.unwrap_or_else(|e| Some(format!("agent-fab {}: {e}", board.label))))
                 .collect();
             match (texts.join("\n\n"), run) {
                 (text, Some(run)) if text.is_empty() => format!("No run #{run} on the running boards."),
@@ -598,8 +602,10 @@ fn start_pass(boards: &mut Boards, mut call: Value) -> Result<Call, String> {
     let mut board = boards.for_new_ticket()?;
     let (_, plan) = preview(&mut board.client, &call)?;
     if plan.order.is_empty() {
-        let skipped: String = plan.skipped.iter().map(|s| format!("\n  {} {}: {}", s.number, s.title, s.reason)).collect();
-        let nothing = format!("Nothing for the autopilot in {} on {}: no ready ticket.{skipped}", plan.feature, board.name);
+        let skipped: String =
+            plan.skipped.iter().map(|s| format!("\n  {} {}: {}", s.number, s.title, s.reason)).collect();
+        let nothing =
+            format!("Nothing for the autopilot in {} on {}: no ready ticket.{skipped}", plan.feature, board.name);
         return Ok(Call::Text(nothing));
     }
     board.may_ask("Starting the autopilot")?;

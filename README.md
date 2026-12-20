@@ -70,6 +70,7 @@ Against one daemon without runs, on a Mac with Apple silicon, agent-fab 0.19.1:
 ```bash
 cargo test
 cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
+cargo fmt --check
 ```
 
 The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. To write them again after agent-fab changed:

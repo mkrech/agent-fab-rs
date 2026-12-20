@@ -88,7 +88,17 @@ fn a_board_that_hangs_does_not_hide_the_others() {
 #[test]
 fn refuses_wrong_arguments() {
     let dir = sockets();
-    for args in [&["status", "a", "--all"][..], &["status", "a", "--repo", "b"], &["status", "a", "b"], &["status", "--nope"], &["status", "--until-eof"], &["watch", "a", "--all"], &["log"], &["log", "a", "--stages", "0"], &["diff", "a", "b"]] {
+    for args in [
+        &["status", "a", "--all"][..],
+        &["status", "a", "--repo", "b"],
+        &["status", "a", "b"],
+        &["status", "--nope"],
+        &["status", "--until-eof"],
+        &["watch", "a", "--all"],
+        &["log"],
+        &["log", "a", "--stages", "0"],
+        &["diff", "a", "b"],
+    ] {
         assert_eq!(run(&dir, args).status.code(), Some(2), "{args:?}");
     }
     let nowhere = run(&dir, &["status", dir.path().to_str().unwrap()]);

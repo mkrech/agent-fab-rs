@@ -41,7 +41,9 @@ impl Watch {
         let line: Value = serde_json::from_str(&self.line()).unwrap();
         assert_eq!(line["format"], 1);
         let boards = line["boards"].as_array().unwrap().iter();
-        boards.map(|b| json!([b["name"], b["runs"].as_array().unwrap().iter().map(|r| &r["id"]).collect::<Vec<_>>()])).collect()
+        boards
+            .map(|b| json!([b["name"], b["runs"].as_array().unwrap().iter().map(|r| &r["id"]).collect::<Vec<_>>()]))
+            .collect()
     }
 
     /// The lines until it knows as many boards; they come in the order they answer
@@ -171,8 +173,7 @@ fn ends_with_its_stdin_only_when_asked_to() {
 fn ends_when_nobody_reads_it_any_more() {
     let dir = sockets();
     let subscribers = serve(&dir.path().join("a.sock"), board("/me/app", json!([])));
-    let mut child =
-        spawn(program(&dir, &["watch", "--all", "--json"]).stdout(Stdio::piped()).stderr(Stdio::piped()));
+    let mut child = spawn(program(&dir, &["watch", "--all", "--json"]).stdout(Stdio::piped()).stderr(Stdio::piped()));
     let mut stdout = BufReader::new(child.stdout.take().unwrap());
     stdout.read_line(&mut String::new()).unwrap();
     drop(stdout);

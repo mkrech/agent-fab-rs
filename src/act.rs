@@ -463,7 +463,9 @@ fn update(board: &mut Board, run: Run) -> Result<Question, String> {
     board.may_ask("Updating a run")?;
     let moved = match board.stale(&run) {
         Err(e) => format!("Whether {base} moved could not be checked ({e})."),
-        Ok(None) => format!("{base} has no new commits for this run: the update only runs its checks and review again."),
+        Ok(None) => {
+            format!("{base} has no new commits for this run: the update only runs its checks and review again.")
+        }
         Ok(Some(Stale { behind, conflicts })) => {
             let conflicts = match conflicts.as_slice() {
                 [] => String::new(),
@@ -644,7 +646,9 @@ pub fn on_pass(board: &Board, action: PassAction, pass: Pass) -> Result<Question
         PassAction::Stop => (
             "auto_stop",
             "Stop autopilot?",
-            format!("Stop pass {id} ({feature}); its active run is cancelled and stays on the board. It can be resumed."),
+            format!(
+                "Stop pass {id} ({feature}); its active run is cancelled and stays on the board. It can be resumed."
+            ),
         ),
         PassAction::Resume => {
             let after = with(" after run #", &pass.current);
@@ -677,7 +681,9 @@ pub fn on_pass(board: &Board, action: PassAction, pass: Pass) -> Result<Question
         let after = board.client.request_with(method, json!({ "pass": pass.id }), timeout).map_err(no_autopilot)?;
         let (name, Pass { branch, from, .. }) = (&board.name, &pass);
         Ok(match action {
-            PassAction::Merge => format!("Merged {branch} ({count} ticket(s)) into {from} on {name} and deleted the branch."),
+            PassAction::Merge => {
+                format!("Merged {branch} ({count} ticket(s)) into {from} on {name} and deleted the branch.")
+            }
             PassAction::Discard => format!("Deleted {branch} on {name}; nothing was merged."),
             PassAction::Deliver => {
                 let url = after["prUrl"].as_str().unwrap_or("a pull/merge request");

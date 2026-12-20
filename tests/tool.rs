@@ -52,7 +52,10 @@ fn gives_the_same_as_agent_fab() {
         let told = told.each_ref().map(|t| std::mem::take(&mut *t.lock().unwrap()));
         let got = json!({ "boards": boards, "name": name, "input": input, "out": out, "code": code, "told": told });
         if got != expected {
-            wrong.push(format!("{name} {boards} {input}\n     got {out} {told:?}\nexpected {} {}", expected["out"], expected["told"]));
+            wrong.push(format!(
+                "{name} {boards} {input}\n     got {out} {told:?}\nexpected {} {}",
+                expected["out"], expected["told"]
+            ));
         }
     }
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));

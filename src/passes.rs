@@ -129,7 +129,13 @@ pub fn pass_lines(pass: &Pass) -> Vec<String> {
         0 => String::new(),
         n => format!(", {n} skipped"),
     };
-    let mut lines = vec![format!("  pass {} {}: {state}, {} merged on {}{skipped}", pass.id, pass.feature, count("merged"), pass.branch)];
+    let mut lines = vec![format!(
+        "  pass {} {}: {state}, {} merged on {}{skipped}",
+        pass.id,
+        pass.feature,
+        count("merged"),
+        pass.branch
+    )];
     if let (Some(reason), None) = (&pass.reason, &pass.closed) {
         lines.push(format!("    {reason}"));
     }
@@ -138,7 +144,11 @@ pub fn pass_lines(pass: &Pass) -> Vec<String> {
         lines.push(format!("    only {}", numbers.join(", ")));
     }
     if pass.status == "running" {
-        lines.push(format!("    ends after {} ticket(s) or at {}", pass.max_tickets, local_time(pass.deadline, "%H:%M:%S")));
+        lines.push(format!(
+            "    ends after {} ticket(s) or at {}",
+            pass.max_tickets,
+            local_time(pass.deadline, "%H:%M:%S")
+        ));
     }
     for ticket in &pass.tickets {
         let what = match (ticket.result.as_str(), &ticket.reason) {
@@ -154,7 +164,8 @@ pub fn pass_lines(pass: &Pass) -> Vec<String> {
 }
 
 pub fn local_time(ms: f64, format: &str) -> String {
-    DateTime::from_timestamp_millis(ms as i64).map_or_else(|| "?".into(), |t| t.with_timezone(&Local).format(format).to_string())
+    DateTime::from_timestamp_millis(ms as i64)
+        .map_or_else(|| "?".into(), |t| t.with_timezone(&Local).format(format).to_string())
 }
 
 /// "45s", "3m 20s", "1h 05m", "2d 3h"
@@ -175,7 +186,8 @@ mod tests {
 
     #[test]
     fn writes_durations_as_agent_fab_does() {
-        let cases = [(-5.0, "0s"), (59_999.0, "59s"), (60_000.0, "1m 00s"), (3_900_000.0, "1h 05m"), (183_600_000.0, "2d 3h")];
+        let cases =
+            [(-5.0, "0s"), (59_999.0, "59s"), (60_000.0, "1m 00s"), (3_900_000.0, "1h 05m"), (183_600_000.0, "2d 3h")];
         for (ms, text) in cases {
             assert_eq!(duration(ms), text);
         }

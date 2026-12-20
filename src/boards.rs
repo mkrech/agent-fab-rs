@@ -31,7 +31,10 @@ pub fn fab_env(name: &str) -> Option<std::ffi::OsString> {
 pub fn socket_dir() -> Result<PathBuf, String> {
     match fab_env("SOCKET_DIR") {
         Some(dir) if !dir.is_empty() => Ok(dir.into()),
-        _ => Ok(std::env::home_dir().ok_or("There is no home directory to look for boards in")?.join(".agent-fab").join("boards")),
+        _ => Ok(std::env::home_dir()
+            .ok_or("There is no home directory to look for boards in")?
+            .join(".agent-fab")
+            .join("boards")),
     }
 }
 
@@ -119,7 +122,16 @@ mod tests {
     use super::*;
 
     fn board(repo: &str, demo: bool, started_at: i64) -> BoardInfo {
-        BoardInfo { repo: repo.into(), repo_name: "x".into(), pid: 1, started_at, demo, version: None, daemon: true, agent: None }
+        BoardInfo {
+            repo: repo.into(),
+            repo_name: "x".into(),
+            pid: 1,
+            started_at,
+            demo,
+            version: None,
+            daemon: true,
+            agent: None,
+        }
     }
 
     fn names(boards: &[BoardInfo]) -> Vec<String> {
@@ -130,7 +142,8 @@ mod tests {
     #[test]
     fn names_sockets_as_agent_fab_does() {
         // from socketPath() in agent-fab
-        for (repo, socket) in include_str!("../tests/fixtures/sockets.tsv").lines().map(|l| l.split_once('\t').unwrap()) {
+        for (repo, socket) in include_str!("../tests/fixtures/sockets.tsv").lines().map(|l| l.split_once('\t').unwrap())
+        {
             assert_eq!(socket_path(repo, Path::new("/s")), Path::new("/s").join(socket), "{repo}");
         }
     }
@@ -138,9 +151,15 @@ mod tests {
     #[test]
     fn tells_boards_with_the_same_name_apart() {
         assert_eq!(names(&[board("/me/app", false, 0)]), ["app"]);
-        assert_eq!(names(&[board("/me/work/app", false, 0), board("/me/private/app", false, 0), board("/me/lib", false, 0)]), ["work/app", "private/app", "lib"]);
+        assert_eq!(
+            names(&[board("/me/work/app", false, 0), board("/me/private/app", false, 0), board("/me/lib", false, 0)]),
+            ["work/app", "private/app", "lib"]
+        );
         assert_eq!(names(&[board("/app", false, 0), board("/me/app", false, 0)]), ["app", "me/app"]);
-        assert_eq!(names(&[board("/t/b", true, 2), board("/t/a", true, 1), board("/me/demo", false, 0)]), ["demo 2", "demo", "me/demo"]);
+        assert_eq!(
+            names(&[board("/t/b", true, 2), board("/t/a", true, 1), board("/me/demo", false, 0)]),
+            ["demo 2", "demo", "me/demo"]
+        );
         assert_eq!(names(&[board("/", false, 0)]), ["/"]);
     }
 }

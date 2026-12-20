@@ -44,9 +44,8 @@ struct Ticket {
 
 pub fn start(repo: &Repo, ticket: &str, wait: bool, as_json: bool) -> Result<Outcome, String> {
     let (mut client, _) = connect(repo)?;
-    let mut started = client
-        .request_with("start_ticket", json!({ "ticket": ticket }), START_TIMEOUT)
-        .map_err(|e| e.to_string())?;
+    let mut started =
+        client.request_with("start_ticket", json!({ "ticket": ticket }), START_TIMEOUT).map_err(|e| e.to_string())?;
     let ticket: Ticket = read(&started["ticket"]).map_err(|e| e.to_string())?;
     let mut last = started["run"].take();
     let id = read::<Run>(&last).map_err(|e| e.to_string())?.id;

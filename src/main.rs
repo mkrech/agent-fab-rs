@@ -380,7 +380,9 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
         Commands::Log { run, stages, common } => {
             return log::log(&the_repo(common.repo, daemon)?, &run, stages as usize, common.json);
         }
-        Commands::Diff { run, stat, common } => return diff::diff(&the_repo(common.repo, daemon)?, &run, stat, common.json),
+        Commands::Diff { run, stat, common } => {
+            return diff::diff(&the_repo(common.repo, daemon)?, &run, stat, common.json);
+        }
         Commands::Tool { name } => return tool::tool(&name, daemon),
         Commands::Status { which, json } => return status::status(which.repo()?.as_deref(), json),
         Commands::Watch { which, json, until_eof } => {

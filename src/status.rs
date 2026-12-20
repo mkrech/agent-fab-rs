@@ -53,11 +53,15 @@ pub fn status(repo: Option<&str>, as_json: bool) -> Result<Outcome, String> {
     }
     let ok = !boards.is_empty();
     if !ok {
-        notes.push(repo.map_or("No agent-fab is running.".to_string(), |repo| format!("No agent-fab daemon runs for {repo}.")));
+        notes.push(
+            repo.map_or("No agent-fab is running.".to_string(), |repo| format!("No agent-fab daemon runs for {repo}.")),
+        );
     }
     let out = if as_json {
-        let boards: Vec<Value> =
-            boards.into_iter().map(|b| json!({ "name": b.name, "info": b.raw, "runs": b.runs, "autopilot": b.autopilot })).collect();
+        let boards: Vec<Value> = boards
+            .into_iter()
+            .map(|b| json!({ "name": b.name, "info": b.raw, "runs": b.runs, "autopilot": b.autopilot }))
+            .collect();
         pretty(&json!({ "format": JSON_FORMAT, "boards": boards }))?
     } else {
         boards.iter().map(as_text).collect::<Result<Vec<_>, _>>()?.join("\n")
@@ -157,7 +161,11 @@ mod tests {
 
     #[test]
     fn shows_the_open_passes_or_the_last_closed_one() {
-        let [a, b, c] = [json!({ "id": "a", "closed": "merged" }), json!({ "id": "b" }), json!({ "id": "c", "closed": "discarded" })];
+        let [a, b, c] = [
+            json!({ "id": "a", "closed": "merged" }),
+            json!({ "id": "b" }),
+            json!({ "id": "c", "closed": "discarded" }),
+        ];
         assert_eq!(shown_passes(json!([a, b, c])), json!([b]));
         assert_eq!(shown_passes(json!([a, c])), json!([a]));
         assert_eq!(shown_passes(json!([])), json!([]));

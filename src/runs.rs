@@ -174,7 +174,13 @@ mod tests {
 
     #[test]
     fn cuts_as_agent_fab_counts() {
-        let cases = [("abc", 3, None), ("abcd", 3, Some("abc")), ("ü😀", 3, None), ("ü😀x", 3, Some("ü😀")), ("ü😀", 2, Some("ü\u{fffd}"))];
+        let cases = [
+            ("abc", 3, None),
+            ("abcd", 3, Some("abc")),
+            ("ü😀", 3, None),
+            ("ü😀x", 3, Some("ü😀")),
+            ("ü😀", 2, Some("ü\u{fffd}")),
+        ];
         for (text, most, start) in cases {
             assert_eq!(cut(text, most).as_deref(), start, "{text}");
         }

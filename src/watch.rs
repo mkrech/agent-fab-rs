@@ -32,10 +32,19 @@ pub struct Options<'a> {
 
 enum Message {
     /// A board said who it is; its runs are still unknown
-    Board { path: PathBuf, raw: Value, info: BoardInfo },
-    Runs { path: PathBuf, runs: Value },
+    Board {
+        path: PathBuf,
+        raw: Value,
+        info: BoardInfo,
+    },
+    Runs {
+        path: PathBuf,
+        runs: Value,
+    },
     /// A board stopped, or the socket has none
-    Gone { path: PathBuf },
+    Gone {
+        path: PathBuf,
+    },
     /// stdin ended
     End,
 }
@@ -177,7 +186,8 @@ fn show(boards: &[Watched], options: &Options, last: &mut Option<String>) -> Res
             known.map(|(name, board, runs)| json!({ "name": name, "info": board.raw, "runs": runs })).collect();
         json!({ "format": JSON_FORMAT, "boards": boards }).to_string()
     } else {
-        let boards = known.map(|(name, board, runs)| as_text(name, &board.info, runs)).collect::<Result<Vec<_>, _>>()?;
+        let boards =
+            known.map(|(name, board, runs)| as_text(name, &board.info, runs)).collect::<Result<Vec<_>, _>>()?;
         match (boards.is_empty(), options.repo) {
             (false, _) => boards.join("\n"),
             (true, None) => "No agent-fab runs; waiting for one".into(),
@@ -227,7 +237,13 @@ fn as_text(name: &str, info: &BoardInfo, runs: &Value) -> Result<String, String>
     }
     for run in &runs {
         if let Some(question) = &run.question {
-            lines.push(format!("  ? #{} {}: {}  {}", run.id, run.title, question.title, choices(&question.options, question.freeform)));
+            lines.push(format!(
+                "  ? #{} {}: {}  {}",
+                run.id,
+                run.title,
+                question.title,
+                choices(&question.options, question.freeform)
+            ));
         }
     }
     for run in runs.iter().filter(|r| r.question.is_none()) {
