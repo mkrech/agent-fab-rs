@@ -3,13 +3,32 @@
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::io::Write;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStringExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::LazyLock;
 
 use regex::Regex;
+
+/// What srt lets nobody write in the directory it starts in. On Linux it has an empty file for each that is not
+/// there, as long as something runs behind the fence
+const PLACEHOLDERS: [&str; 14] = [
+    ".gitconfig",
+    ".gitmodules",
+    ".bashrc",
+    ".bash_profile",
+    ".zshrc",
+    ".zprofile",
+    ".profile",
+    ".ripgreprc",
+    ".mcp.json",
+    ".vscode",
+    ".idea",
+    ".claude",
+    ".claude/commands",
+    ".claude/agents",
+];
 
 /// The PATH with full paths. An entry like ./node_modules/.bin would lead into the worktree for what starts
 /// there, and so to the programs that a run put there
@@ -167,14 +186,25 @@ impl Worktree {
         if self.is_merging() {
             return Ok(false);
         }
-        let others = if self.guards.is_some() { self.other_repos()? } else { vec![] };
-        self.run(&["add", "-A", "--", "."], &others, &[])?;
+        let left_out =
+            if self.guards.is_some() { [self.other_repos()?, self.placeholders()?].concat() } else { vec![] };
+        self.run(&["add", "-A", "--", "."], &left_out, &[])?;
         if self.git(&["diff", "--cached", "--name-only"])?.trim().is_empty() {
             return Ok(false);
         }
         let name = ["-c", "user.name=agent-fab", "-c", "user.email=agent-fab@localhost"];
         self.git(&[&name[..], &["commit", "-q", "--no-verify", "-m", message]].concat())?;
         Ok(true)
+    }
+
+    /// Those of srt, which are no work of an agent
+    fn placeholders(&self) -> Result<Vec<OsString>, String> {
+        let tracked = self.git(&[&["ls-files", "-z", "--"], &PLACEHOLDERS[..]].concat())?;
+        let is_one = |name: &&str| {
+            let file = self.path.join(name).symlink_metadata();
+            file.is_ok_and(|file| file.is_file() && file.len() == 0) && !tracked.split('\0').any(|file| file == *name)
+        };
+        Ok(PLACEHOLDERS.iter().copied().filter(is_one).map(|name| excluded(name.as_bytes())).collect())
     }
 
     /// The repos within this one, to leave them out: to see whether they changed, git goes by their own
@@ -184,16 +214,19 @@ impl Worktree {
     }
 }
 
+fn excluded(path: &[u8]) -> OsString {
+    OsString::from_vec([b":(exclude,top,literal)", path].concat())
+}
+
 fn excluded_repos(files: &[u8]) -> Vec<OsString> {
     let repos = files.split(|byte| *byte == 0).filter(|file| file.starts_with(b"160000 "));
-    let path = |file: &[u8]| Some(file[file.iter().position(|byte| *byte == b'\t')? + 1..].to_vec());
-    let exclude =
-        |path: Vec<u8>| OsString::from_vec([b":(exclude,top,literal)", OsStr::from_bytes(&path).as_bytes()].concat());
-    repos.filter_map(path).map(exclude).collect()
+    repos.filter_map(|file| Some(excluded(&file[file.iter().position(|byte| *byte == b'\t')? + 1..]))).collect()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::ffi::OsStrExt;
+
     use super::*;
 
     #[test]
@@ -202,6 +235,26 @@ mod tests {
         let repos = excluded_repos(files);
         assert_eq!(repos[0].as_bytes(), b":(exclude,top,literal)sub\xff\tx");
         assert_eq!((repos.len(), repos[1].as_bytes()), (2, &b":(exclude,top,literal)two"[..]));
+    }
+
+    #[test]
+    fn leaves_out_the_placeholders_of_srt() {
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().join("a");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]).unwrap();
+        // one that is empty in the repo, too, stays
+        std::fs::write(repo.join(".profile"), "").unwrap();
+        git(&repo, &["add", "-A"]).unwrap();
+        git(&repo, &["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "a"]).unwrap();
+        let mut worktree = Worktree::create(&repo, &dir.path().join("w"), "run/a", "main").unwrap();
+        worktree.guard().unwrap();
+        for (name, text) in [(".bashrc", ""), (".mcp.json", ""), (".zshrc", "mine"), ("empty", "")] {
+            std::fs::write(worktree.path.join(name), text).unwrap();
+        }
+        assert_eq!(worktree.commit("b"), Ok(true));
+        assert_eq!(worktree.git(&["ls-files"]).unwrap(), ".profile\n.zshrc\nempty\n");
+        assert_eq!(worktree.commit("c"), Ok(false));
     }
 
     #[test]

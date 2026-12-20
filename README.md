@@ -61,7 +61,7 @@ The run has a worktree next to the repo and a branch `run/<id>`, with a commit a
 
 `read` and `write` name more folders, for programs or caches in your home directory. The run says what this file allows, and which folders of the `PATH` it cannot read. When srt is missing, does not work or does not let git or pi start, no run starts: it never goes on with less isolation than asked for.
 
-On Linux, srt also needs `bubblewrap`, `socat` and `ripgrep`. Ubuntu 24.04 and later keep bubblewrap from working: see srt's README, and for 26.04 also the AppArmor profile that [the CI](.github/workflows/ci.yml) unloads. Both are settings of the whole machine.
+On Linux, srt also needs `bubblewrap`, `socat` and `ripgrep`. Ubuntu 24.04 and later keep bubblewrap from working: see srt's README, and for 26.04 also the AppArmor profile that [the CI](.github/workflows/ci.yml) unloads. Both are settings of the whole machine. There, a run sees the rest of your home directory as empty, and what it writes there is lost.
 
 **The repo sets its own limits.** `.board/isolation.json` can allow any host and any folder, also your whole home directory, so `--isolation srt` protects you from a misled agent, not from a repo that you do not trust. Read the file before the first run in such a repo. An agent cannot change the one that counts for its run, but it can change the file on its branch, and after a merge that counts for the next run: look for it in the diff.
 

@@ -424,7 +424,7 @@ t home cat "$HOME/secret"
 t extension sh -c "mkdir -p $HOME/.pi/agent/extensions && echo x > $HOME/.pi/agent/extensions/$who.js"
 t login sh -c "echo {} > $HOME/.pi/agent/auth.json"
 t copy sh -c "echo {} > ${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json"
-t swap sh -c "d=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}; mv \$d ./moved && mv ./moved \$d"
+t swap perl -e '$d = $ENV{PI_CODING_AGENT_DIR} || "$ENV{HOME}/.pi/agent"; rename($d, "moved") && rename("moved", $d) or exit 1'
 t linked cat "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/skills/one/x"
 t settings sh -c "git config user.name | grep -q linked"
 t hook sh -c "echo x > ROOT/app/.git/hooks/by-$who"
@@ -548,10 +548,35 @@ fn keeps_a_run_in_its_worktree_when_it_is_to() {
         return;
     }
     let (place, tried, asked) = probed("srt");
-    assert_eq!(tried, names(&["inside", "copy", "linked", "settings", "session", "planted"]));
+    let wanted: &[&str] = if cfg!(target_os = "linux") {
+        // the home directory is an empty one there, in which it writes what nobody else sees
+        &["inside", "repo", "beside", "copy", "linked", "settings", "rules", "session", "planted"]
+    } else {
+        &["inside", "copy", "linked", "settings", "session", "planted"]
+    };
+    assert_eq!(tried, names(wanted));
     assert_eq!(asked, 0);
     assert_eq!(std::fs::read_to_string(place.root.join(".pi/agent/auth.json")).unwrap(), LOGIN);
-    for path in ["planted", "beside-agent", "app/by-agent", ".pi/agent/extensions", "app/.git/hooks/by-agent"] {
-        assert!(!exists(&place, path), "{path}");
-    }
+    // nothing is there but what was before, and what a run is to make
+    let is_new = |dir: &str, known: &[&str]| {
+        let names = std::fs::read_dir(place.root.join(dir)).unwrap().map(|e| e.unwrap().file_name());
+        let mut names: Vec<String> = names.map(|name| name.into_string().unwrap()).collect();
+        names.retain(|name| !known.contains(&name.as_str()) && !name.starts_with("app-run-"));
+        assert_eq!(names, [""; 0], "{dir}");
+    };
+    // a version manager in the place of node, which starts srt, makes the last two
+    let known = ["app", "pi", "dots", "secret", ".pi", ".agent-fab", ".gitconfig", ".local", ".cache"];
+    is_new("", &known);
+    is_new("app", &[".board", ".git", ".scratch", "probe.sh"]);
+    is_new(".pi/agent", &["auth.json", "settings.json", "skills"]);
+    let run = std::fs::read_dir(place.root.join(".agent-fab/runs")).unwrap().next().unwrap().unwrap().path();
+    let rules = std::fs::read_to_string(run.join("srt.json")).unwrap();
+    assert!(rules.ends_with("}\n") && !exists(&place, "app/.git/hooks/by-agent"));
+    // and on the branch is its work alone
+    let branch = format!("run/{}", run.file_name().unwrap().to_str().unwrap());
+    let files = git(&place.repo(), &["diff", "--name-only", &format!("main...{branch}")]);
+    let mut files: Vec<&str> = files.lines().filter(|f| !f.starts_with("store/") && !f.starts_with("tried-")).collect();
+    files.retain(|file| !file.starts_with("inside-"));
+    assert_eq!(files, [TICKET, "sub", "temporary", "was"]);
+    assert!(git(&place.repo(), &["log", "-1", "--format=%s", &branch]).ends_with("resolve #1"));
 }
