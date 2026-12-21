@@ -1,6 +1,6 @@
 # agent-fab-rs
 
-A trial: the command line of [agent-fab](https://github.com/mkrech/agent-fab) in Rust, to find out whether a port is worth it. agent-fab in TypeScript stays the original: its daemon does the work, and this program asks it over its socket. When none runs, the `agent-fab` on the `PATH` starts it. Only `run` does the work itself, without a daemon.
+A trial: the command line of [agent-fab](https://github.com/mkrech/agent-fab) in Rust, to find out whether a port is worth it. agent-fab in TypeScript stays the original: its daemon does the work, and this program asks it over its socket. When none runs, the `agent-fab` on the `PATH` starts it. Only `run` does the work itself, without a daemon. `serve` is the start of a daemon of its own, which does not run anything yet.
 
 ## What it can do
 
@@ -42,6 +42,25 @@ cargo run -- init [dir]       # the current directory without one; --yes takes e
 ```
 
 `init` does what agent-fab's does, with its questions: it makes a git repo with a first commit when there is none (with a skeleton for an empty directory: `--node`, `--python` or `--plain`), copies agent-fab's workflows into `.board/workflows/`, writes a `.board/check.sh` for the project's stack (with ruff for Python, if wanted), asks for the agent of `.board/config.json`, shows check.sh and commits `.board/` alone. What is there already stays. Without a terminal and without `--yes` it neither makes a repo nor commits. Ctrl-D stops it, where agent-fab waits.
+
+## A daemon of its own
+
+```bash
+cargo run -- serve [repo]     # in the foreground, until stop, SIGTERM, ^C or idle; its log on stderr
+cargo run -- stop [repo]      # stops the repo's daemon, agent-fab's as this one's
+```
+
+`serve` is the skeleton of the daemon, as agent-fab's: it takes the repo's lock (`.board/lock`, which agent-fab and this program read alike, and which it takes over when its process has ended), keeps the board's state out of git in the repo's `info/exclude`, reads the runs saved in `.board/runs` (one that was active counts as interrupted), and serves them on the repo's socket in `~/.agent-fab/boards`. The clients of both programs see the same: `status`, `watch` and `log`, and the plugins' status line. `diff` is not there yet, as it asks the daemon for the patch. It stops on `stop`, SIGTERM or ^C, and after `AGENT_FAB_IDLE_MINUTES` (default 10, 0 never), and then writes the runs back as agent-fab does. A closed terminal does not stop it.
+
+It does not run anything yet: starting a ticket or a pass, answering, acting on a run, the backlog and agent-fab's board (`agent-fab` without a command) get `<method> is not in agent-fab-rs yet`. The commands of both programs still start agent-fab's daemon when none runs. Not as in agent-fab, besides:
+
+- It hears its signals before it takes the lock, so one that comes early stops it as one that comes later. agent-fab ends at once on one before it listens, and leaves its lock.
+- It reads the runs in the order of their file names, agent-fab in the one the file system gives. A run's id twice is a broken board in either.
+- It does not check yet whether a finished run's base branch went ahead of it, nor the models of the workflows, and it leaves the autopilot's passes in `.board/auto` as they are, where agent-fab marks one that was running as interrupted.
+- It says its own version, so agent-fab's commands note that the daemon runs another one.
+- It writes the date in the message on a lock that is held in American English, where agent-fab writes it in the language of the system.
+- It reads a run file only to 64 levels deep, which no run of agent-fab reaches: a run that goes deeper shows emptied where it does, and its file stays as it was.
+- It keeps the half characters that agent-fab leaves where it cut a text, in its answers and in the runs it writes back, as one of the last 2048 characters of Unicode (U+10F800 to U+10FFFF, for private use) meanwhile. A text that has one of these itself gets half a character in its place.
 
 ## A run without the daemon
 
@@ -135,7 +154,7 @@ cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 cargo fmt --check
 ```
 
-The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. `check` has to say what agent-fab says, in `checked.json`, of the workflows in `tests/fixtures/check/`: one for each of its rules, with imports, files named with `@` and files it cannot read, the workflows in agent-fab's own tests (`from-tests/`) and its delivery and update (`examples/`), which the script copies there; and with the options of the daemon anywhere, as agent-fab takes them out before it reads the files. `init` has to say, write and commit what agent-fab's does in the places of `inits.json`, as in `inited.json`: new and empty directories, repos without a commit or without an author, each stack, a ruff that is clean, finds something, fails or cannot be started, no git, a repo set up before, configs that are wrong or no JSON, files and directories where it wants the other, and dialogs at a terminal, with the answers typed once it asks. A broken config has to get the words of `JSON.parse`, in `json-parse.json`, for some thousand texts. Ctrl-D and an answer that is not UTF-8 are tested only here: agent-fab waits for ever at the one and shows the other otherwise. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
+The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. `check` has to say what agent-fab says, in `checked.json`, of the workflows in `tests/fixtures/check/`: one for each of its rules, with imports, files named with `@` and files it cannot read, the workflows in agent-fab's own tests (`from-tests/`) and its delivery and update (`examples/`), which the script copies there; and with the options of the daemon anywhere, as agent-fab takes them out before it reads the files. `init` has to say, write and commit what agent-fab's does in the places of `inits.json`, as in `inited.json`: new and empty directories, repos without a commit or without an author, each stack, a ruff that is clean, finds something, fails or cannot be started, no git, a repo set up before, configs that are wrong or no JSON, files and directories where it wants the other, and dialogs at a terminal, with the answers typed once it asks. A broken config has to get the words of `JSON.parse`, in `json-parse.json`, for some thousand texts, and numbers the digits of `String`, in `numbers.tsv`, for some ten thousand. Ctrl-D and an answer that is not UTF-8 are tested only here: agent-fab waits for ever at the one and shows the other otherwise. `serve` and `stop` have to say and answer what agent-fab's do in the places of `daemons.json`, as in `served.json`, and leave the same files: saved runs of every kind, the requests that it answers and wrong ones, a lock held, stale, unreadable or being taken over, a socket someone listens on or nobody, wrong arguments and configs, and each way to stop. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab
@@ -143,6 +162,8 @@ node scripts/record-runs.mjs ../pi-fab
 node scripts/record-checks.mjs ../pi-fab
 node scripts/record-inits.mjs ../pi-fab   # its dialogs at a terminal need python3
 node scripts/record-json.mjs
+node scripts/record-numbers.mjs
+node scripts/record-daemons.mjs ../pi-fab
 ```
 
 agent-fab's own tests of its plugins run with this program, too, in a copy of its repo:
@@ -153,7 +174,7 @@ node scripts/plugin-tests.mjs
 
 ## Open
 
-- The daemon, the board itself, `serve` and `stop`. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
+- The daemon running anything: `start`, `auto` and acting on runs and passes, the backlog, and the board itself. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
 - `run` with opencode, and with a run to resume. `--isolation srt` is not tried with a login of pi that has to be renewed during a run
 - The installed plugins still call agent-fab, not this program. opencode itself with this one is not tried, only agent-fab's tests of its plugin
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried
