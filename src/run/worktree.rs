@@ -110,6 +110,13 @@ impl Worktree {
         Ok(Worktree { path, git_dir, guards: None })
     }
 
+    /// One that is there already, as a run that goes on finds it
+    pub fn open(path: &Path) -> Result<Worktree, String> {
+        let path = path.canonicalize().map_err(|e| format!("{}: {e}", path.display()))?;
+        let git_dir = git(&path, &["rev-parse", "--absolute-git-dir"])?.trim().into();
+        Ok(Worktree { path, git_dir, guards: None })
+    }
+
     /// From now on, what is in the worktree is not trusted
     pub fn guard(&mut self) -> Result<(), String> {
         let mut guards = vec![("core.hooksPath".into(), "/dev/null"), ("core.fsmonitor".into(), "false")];

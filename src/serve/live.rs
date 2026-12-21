@@ -7,7 +7,10 @@ use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 
 use crate::node::number_value;
-use crate::run::journal::Journal;
+use std::collections::BTreeMap;
+
+use crate::run::Before;
+use crate::run::journal::{Journal, Stage, ThreadInfo, Version};
 use crate::workflow::{self, Workflow};
 
 /// What the board puts into the context of a run before it starts
@@ -110,6 +113,15 @@ pub fn created(new: &New) -> Map<String, Value> {
 /// What the runner sets as it begins, before the first stage: prepare in runner.ts
 /// budget: the workflow's, in ms
 pub fn prepared(state: &mut Map<String, Value>, budget: Option<u64>, now: f64) {
+    prepare(state, budget, now, false);
+}
+
+/// A run that stopped goes on: prepare() of a resuming runner
+pub fn resumed(state: &mut Map<String, Value>, budget: Option<u64>, now: f64) {
+    prepare(state, budget, now, true);
+}
+
+fn prepare(state: &mut Map<String, Value>, budget: Option<u64>, now: f64, resuming: bool) {
     for (key, value) in [("graph.goal", "goal"), ("internal.run_id", "id"), ("internal.work_dir", "worktree")] {
         let value = state_text(state, value);
         object(state, "context").insert(key.into(), value.into());
@@ -121,7 +133,15 @@ pub fn prepared(state: &mut Map<String, Value>, budget: Option<u64>, now: f64) {
     if let Some(budget) = budget.filter(|_| !state.contains_key("budgetMs")) {
         state.insert("budgetMs".into(), budget.into());
     }
-    times(state, 0, now);
+    let versions = state.get("versions").and_then(Value::as_array).map_or(0, Vec::len);
+    times(state, versions, now);
+    if resuming {
+        let resumes = state.get("resumes").and_then(Value::as_f64).unwrap_or(0.0);
+        state.insert("resumes".into(), number_value(resumes + 1.0));
+        for key in ["error", "finishedAt", "pending"] {
+            state.shift_remove(key);
+        }
+    }
     state.insert("status".into(), json!("running"));
     state.insert("updatedAt".into(), number_value(now));
 }
@@ -166,13 +186,20 @@ fn round_tenth(x: f64) -> f64 {
     (x * 10.0 + 0.5).floor() / 10.0
 }
 
-/// The run as its journal has it now
-pub fn follow(state: &mut Map<String, Value>, journal: &Journal, shape: &Shape, now: f64) {
+/// The run as its journal has it now. kept: its stages before it went on where it stopped, which stay as the
+/// board has them, as agent-fab's runner keeps its history
+pub fn follow(state: &mut Map<String, Value>, journal: &Journal, shape: &Shape, kept: usize, now: f64) {
     let mut visits: IndexMap<String, u32> = IndexMap::new();
     let mut verify = state.get("verifyStarted").and_then(Value::as_bool).unwrap_or(false);
+    let before = state.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut history = vec![];
     for (at, stage) in journal.stages.iter().enumerate() {
-        *visits.entry(stage.node.clone()).or_default() += 1;
+        // a stage counts as a visit, but the one a run stopped in, which it does again
+        *visits.entry(stage.node.clone()).or_default() = stage.visit;
+        if let Some(record) = before.get(at).filter(|_| at < kept) {
+            history.push(record.clone());
+            continue;
+        }
         let kind = shape.kind(&stage.node, stage.kind);
         verify |= match shape.phase(&stage.node) {
             Some(phase) => phase == "verify",
@@ -304,4 +331,145 @@ pub fn ended(state: &mut Map<String, Value>, status: &str, error: Option<&str>, 
     state.insert("status".into(), status.into());
     state.insert("finishedAt".into(), number_value(now));
     state.insert("updatedAt".into(), number_value(now));
+}
+
+/// What a run that stopped had, for it to go on at the node it stopped in, as prepareResume in agent-fab's
+/// runner.ts takes it: that node's visit does not count, and a thread whose last stage was the one that stopped
+/// goes back to its stage before, so that it is told again what happened since
+pub fn before(state: &Map<String, Value>, shape: &Shape) -> Before {
+    let at = state.get("currentNode").and_then(Value::as_str).unwrap_or_default().to_string();
+    let empty = vec![];
+    let history = state.get("history").and_then(Value::as_array).unwrap_or(&empty);
+    let text = |record: &Value, key: &str| record.get(key).and_then(Value::as_str).map(String::from);
+    let number = |record: &Value, key: &str| record.get(key).and_then(Value::as_f64);
+    let stages: Vec<Stage> = history
+        .iter()
+        .map(|record| {
+            let node = text(record, "nodeId").unwrap_or_default();
+            // as the board had it, whatever the workflow says now
+            let typed = record.get("type").and_then(Value::as_str);
+            let known = workflow::TYPES.iter().map(|(kind, _)| *kind).find(|kind| Some(*kind) == typed);
+            let kind = known.or_else(|| shape.workflow.nodes.get(&node).map(|n| n.kind)).unwrap_or("agent");
+            let started_at = number(record, "startedAt").unwrap_or(0.0);
+            let ended_at = number(record, "endedAt");
+            Stage {
+                kind,
+                visit: number(record, "visit").map_or(1, |v| v as u32),
+                status: text(record, "status").unwrap_or_default(),
+                summary: text(record, "summary"),
+                reason: None,
+                seconds: ended_at.map_or(0.0, |end| (end - started_at) / 1000.0),
+                started_at,
+                ended_at,
+                route: text(record, "route"),
+                // as it was: none for one that went nowhere
+                next: Some(text(record, "next")),
+                error: text(record, "error"),
+                model: text(record, "model"),
+                node,
+            }
+        })
+        .collect();
+    let mut visits: BTreeMap<String, u32> = state
+        .get("visits")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(node, n)| (node.clone(), n.as_f64().map_or(0, |n| n as u32)))
+        .collect();
+    if let Some(visit) = visits.get_mut(&at) {
+        *visit = visit.saturating_sub(1);
+    }
+    let versions: Vec<Version> = state
+        .get("versions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|v| Version {
+            n: number(v, "n").map_or(0, |n| n as usize),
+            tag: text(v, "tag").unwrap_or_default(),
+            commit: text(v, "commit").unwrap_or_default(),
+            node: text(v, "nodeId").unwrap_or_default(),
+            seconds: number(v, "elapsedMs").unwrap_or(0.0) / 1000.0,
+            at: number(v, "at").unwrap_or(0.0),
+        })
+        .collect();
+    let used =
+        |value: Option<&Value>| value.map(|v| (number(v, "tokens").unwrap_or(0.0), number(v, "cost").unwrap_or(0.0)));
+    let last = i64::try_from(stages.len()).unwrap_or(0) - 1;
+    let mut threads = IndexMap::new();
+    for (key, info) in state.get("threads").and_then(Value::as_object).into_iter().flatten() {
+        let mut last_index = number(info, "lastIndex").map_or(-1, |i| i as i64);
+        if last_index == last {
+            let earlier = (0..stages.len().saturating_sub(1)).rev().find(|i| {
+                stages[*i].status != "cancelled" && thread_of(shape, &stages[*i].node).as_deref() == Some(key)
+            });
+            last_index = earlier.map_or(-1, |i| i as i64);
+        }
+        let resume = text(info, "resume");
+        threads.insert(key.clone(), ThreadInfo { resume, last_index, stats: used(info.get("stats")) });
+    }
+    let context = state.get("context").and_then(Value::as_object).cloned().unwrap_or_default();
+    let stats = used(state.get("stats")).unwrap_or_default();
+    let model = state.get("model").and_then(Value::as_str).map(String::from);
+    let asked = state.contains_key("agent");
+    let journal = Journal::resumed(stages, versions, context, visits, stats, threads, model, asked);
+    let active_ms = state.get("activeMs").and_then(Value::as_f64).map_or(0, |ms| ms.max(0.0) as u64);
+    Before { at, journal, active_ms }
+}
+
+/// The thread of a node, by its own attributes, as threadKeyOf in agent-fab's runner.ts
+fn thread_of(shape: &Shape, node: &str) -> Option<String> {
+    let node = shape.workflow.nodes.get(node).filter(|n| n.kind == "agent")?;
+    let graph = &shape.workflow.attrs;
+    let fidelity = workflow::text(&node.attrs, "fidelity").or_else(|| workflow::text(graph, "default_fidelity"));
+    if fidelity.as_deref() != Some("full") {
+        return None;
+    }
+    let thread = workflow::text(&node.attrs, "thread_id").or_else(|| workflow::text(graph, "default_thread"));
+    Some(thread.unwrap_or_else(|| "__run__".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn goes_on_with_what_the_run_had() {
+        let text = "digraph W {\n  graph [default_fidelity=full]\n  start [shape=Mdiamond]\n  exit [shape=Msquare]\n  \
+                    plan [prompt=p]\n  impl [prompt=i]\n  start -> plan -> impl -> exit\n}\n";
+        let workflow = crate::workflow::load(text, std::path::Path::new("w.dot"), &[]).unwrap().workflow.unwrap();
+        let shape = Shape::of(workflow);
+        let stage = |node: &str, kind: &str, status: &str| json!({ "nodeId": node, "type": kind, "visit": 1, "status": status, "startedAt": 1000, "endedAt": 3000 });
+        let state = json!({
+            "status": "interrupted",
+            "currentNode": "impl",
+            "error": "agent-fab was quit while the run was active",
+            "finishedAt": 9000,
+            "history": [stage("start", "start", "succeeded"), stage("plan", "agent", "succeeded"), stage("impl", "agent", "cancelled")],
+            "visits": { "start": 1, "plan": 1, "impl": 1 },
+            "threads": { "__run__": { "resume": "s.jsonl", "lastIndex": 2, "stats": { "tokens": 5, "cost": 0.5 } } },
+            "stats": { "tokens": 8, "cost": 1 },
+            "activeMs": 3_000_000,
+            "resumes": 1,
+        });
+        let Value::Object(mut state) = state else { unreachable!() };
+        let before = super::before(&state, &shape);
+        // the time it had, the visit that it does again, and the thread back at its stage before
+        assert_eq!((before.at.as_str(), before.active_ms), ("impl", 3_000_000));
+        let mut journal = before.journal;
+        let thread = &journal.threads["__run__"];
+        assert_eq!((thread.last_index, thread.resume.as_deref()), (1, Some("s.jsonl")));
+        assert_eq!((journal.stages[2].seconds, journal.stages[2].next.clone()), (2.0, Some(None)));
+        journal.begin("impl", "agent");
+        assert_eq!(journal.stages.last().map(|stage| stage.visit), Some(1));
+        resumed(&mut state, Some(60 * 60_000), 10_000.0);
+        assert_eq!(
+            (&state["status"], &state["resumes"], &state["activeMs"]),
+            (&json!("running"), &json!(2), &json!(3_000_000))
+        );
+        assert!(["error", "finishedAt"].iter().all(|key| !state.contains_key(*key)));
+        // 50 of 60 minutes are gone
+        assert_eq!(state["context"]["internal.remaining_min"], json!(10));
+    }
 }

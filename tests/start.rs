@@ -162,9 +162,8 @@ fn ended(child: &mut Child) -> Value {
     }
 }
 
-/// What a setup gives, as the recorder has it
-fn started(setup: &Value, scenarios: &Value) -> Value {
-    let place = place(setup, scenarios);
+/// serve in the place, once it listens
+fn serve(place: &Place) -> Child {
     let mut child =
         place.command(&["serve"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -172,6 +171,33 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
         assert!(child.try_wait().unwrap().is_none() && Instant::now() < deadline, "serve did not listen");
         std::thread::sleep(Duration::from_millis(20));
     }
+    child
+}
+
+/// Until the run is at this node, or has this status, or else has ended; for a minute at most
+fn until(place: &Place, id: &str, node: Option<&str>, status: Option<&str>) {
+    for tries in 0.. {
+        let list = ask(&place.socket, &json!({ "id": 2, "method": "list" }));
+        let run = list["result"].as_array().unwrap().iter().find(|r| r["id"] == id).cloned();
+        let there = run.is_some_and(|run| match (node, status) {
+            (Some(node), _) => run["node"] == node && run["status"] == "running",
+            (None, Some(status)) => run["status"] == status,
+            (None, None) => run["status"] != "running",
+        });
+        if there {
+            break;
+        }
+        assert!(tries < 600, "run {id} did not get to {node:?} / {status:?}: {list}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    // until pi has been asked, or what the board notes of an ended run, its diff and base, is there
+    std::thread::sleep(Duration::from_millis(1000));
+}
+
+/// What a setup gives, as the recorder has it
+fn started(setup: &Value, scenarios: &Value) -> Value {
+    let place = place(setup, scenarios);
+    let mut child = serve(&place);
     let mut answers = vec![];
     let mut ids: Vec<String> = vec![];
     for ticket in setup["start"].as_array().unwrap() {
@@ -181,32 +207,28 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
         }
         answers.push(answer);
     }
-    let mut details = vec![];
-    // stop is the node at which the daemon stops, while the run is there
-    let stop = setup["stop"].as_str();
-    for id in ids.iter().filter(|_| stop.is_some()) {
-        for _ in 0..1200 {
-            let list = ask(&place.socket, &json!({ "id": 2, "method": "list" }));
-            let run = list["result"].as_array().unwrap().iter().find(|r| r["id"] == id.as_str()).cloned();
-            if run.is_some_and(|run| run["node"].as_str() == stop) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
+    // what is done to the first run after its start: wait for a node or status, a board call, a restart
+    let mut calls = vec![];
+    for step in setup["steps"].as_array().into_iter().flatten() {
+        let (node, status) = (step["node"].as_str(), step["status"].as_str());
+        if node.is_some() || status.is_some() {
+            until(&place, &ids[0], node, status);
         }
-        // until pi has been asked
-        std::thread::sleep(Duration::from_millis(1000));
+        if let Some(name) = step["call"].as_str() {
+            let given = step["args"].as_array().cloned().unwrap_or_else(|| vec![json!("<run>")]);
+            let args: Vec<Value> = given.into_iter().map(|a| if a == "<run>" { json!(ids[0]) } else { a }).collect();
+            let params = json!({ "name": name, "args": args });
+            calls.push(ask(&place.socket, &json!({ "id": 4, "method": "call", "params": params })));
+        }
+        if step["restart"] == true {
+            place.command(&["stop"]).output().unwrap();
+            ended(&mut child);
+            child = serve(&place);
+        }
     }
-    for id in ids.iter().filter(|_| stop.is_none()) {
-        for _ in 0..1200 {
-            let list = ask(&place.socket, &json!({ "id": 2, "method": "list" }));
-            let run = list["result"].as_array().unwrap().iter().find(|r| r["id"] == id.as_str()).cloned();
-            if run.is_some_and(|run| run["status"] != "running") {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        // what the board notes of an ended run, its diff and base, comes a moment later
-        std::thread::sleep(Duration::from_millis(1000));
+    let mut details = vec![];
+    for id in ids.iter().filter(|_| setup["stopped"] != true) {
+        until(&place, id, None, None);
         details.push(ask(&place.socket, &json!({ "id": 3, "method": "run", "params": { "run": id } })));
     }
     place.command(&["stop"]).output().unwrap();
@@ -231,14 +253,21 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
             json!(log.lines().filter(|l| !l.is_empty()).collect::<Vec<_>>())
         })
         .collect();
-    let result = json!({
-        "name": setup["name"],
-        "code": code,
-        "answers": answers,
-        "details": details,
-        "saved": saved,
-        "commits": commits,
-    });
+    let mut result = json!({ "name": setup["name"], "code": code, "answers": answers });
+    if setup.get("steps").is_some() {
+        result["calls"] = calls.into();
+    }
+    result["details"] = details.into();
+    result["saved"] = saved.into();
+    result["commits"] = commits.into();
+    // what pi was told, and told while it worked
+    if setup.get("steps").is_some() {
+        let lines = |name: &str| -> Vec<Value> {
+            let text = std::fs::read_to_string(place.root.join("pi").join(name)).unwrap_or_default();
+            text.lines().filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
+        };
+        result["pi"] = json!({ "told": lines("told.jsonl"), "steered": lines("steered.jsonl") });
+    }
     let mut result = normal(&result, &place.root.to_string_lossy(), &ids, None);
     // by their ids, which are random
     if let Some(Value::Object(saved)) = result.get_mut("saved") {

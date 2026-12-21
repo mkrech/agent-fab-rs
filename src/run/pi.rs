@@ -9,10 +9,12 @@ use runtime::executor::{
 use runtime::ir::LogStream;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::{Instant, timeout_at};
 
 use super::journal::last;
 use super::process::end;
+use super::steps::Order;
 use crate::client::parse;
 
 /// How long pi may take to stop when a stage is out of time
@@ -171,7 +173,7 @@ impl Pi {
     }
 
     /// What pi answers in the end. After one that was dropped, abort comes first
-    pub async fn prompt(&mut self, text: &str) -> Result<String, Failure> {
+    pub async fn prompt(&mut self, text: &str, orders: &mut UnboundedReceiver<Order>) -> Result<String, Failure> {
         // what came after the last answer does not belong to this one
         while let Ok(line) = self.lines.try_recv() {
             if line.stream == LogStream::Stderr {
@@ -183,30 +185,37 @@ impl Pi {
         let id = format!("b{}", self.requests);
         self.send(&json!({ "type": "prompt", "message": text, "id": id })).await?;
         let mut failed = None;
+        let mut open = true;
+        // the board's texts that pi has not answered yet, by their id
+        let mut asked = std::collections::HashMap::new();
         loop {
-            let said = match self.steer.take() {
-                Some((at, text)) => {
-                    let said = tokio::select! {
-                        said = self.next() => Some(said?),
-                        () = tokio::time::sleep_until(at) => None,
-                    };
-                    match said {
-                        Some(said) => {
-                            self.steer = Some((at, text));
-                            said
-                        }
-                        None => {
-                            self.requests += 1;
-                            let steer =
-                                json!({ "type": "steer", "message": text, "id": format!("b{}", self.requests) });
-                            self.send(&steer).await?;
-                            self.steered = true;
-                            continue;
-                        }
-                    }
+            let at = self.steer.as_ref().map(|(at, _)| *at);
+            let said = tokio::select! {
+                said = self.next() => said?,
+                () = until(at) => {
+                    // the time is up, and the agent is told so
+                    let text = self.steer.take().map(|(_, text)| text).unwrap_or_default();
+                    self.order("steer", Some(text.into())).await?;
+                    self.steered = true;
+                    continue;
                 }
-                None => self.next().await?,
+                order = orders.recv(), if open => {
+                    match order {
+                        Some(Order { kind, message, reply }) => {
+                            let id = self.order(kind, message).await?;
+                            asked.insert(id, reply);
+                        }
+                        None => open = false,
+                    }
+                    continue;
+                }
             };
+            let answered = said["type"] == "response";
+            if let Some(reply) = said["id"].as_str().filter(|_| answered).and_then(|id| asked.remove(id)) {
+                let why = || said["error"].as_str().map_or_else(|| "steer failed".to_string(), String::from);
+                let _ = reply.send(if said["success"] == false { Err(why()) } else { Ok(true) });
+                continue;
+            }
             match said["type"].as_str() {
                 Some("response") if said["id"] == id.as_str() => {
                     if said["success"] == false {
@@ -226,6 +235,10 @@ impl Pi {
                 _ => {}
             }
         }
+        // pi had them, its answer comes no more
+        for (_, reply) in asked {
+            let _ = reply.send(Ok(true));
+        }
         if let Some(why) = failed {
             self.count().await;
             return Err(Failure::Model(format!("Model call failed: {why}")));
@@ -233,6 +246,19 @@ impl Pi {
         let last = self.request(json!({ "type": "get_last_assistant_text" })).await?;
         self.count().await;
         Ok(last["text"].as_str().or(last.as_str()).unwrap_or_default().into())
+    }
+
+    /// A text for the agent while it works; its id, for pi's response
+    async fn order(&mut self, kind: &str, message: Option<Value>) -> Result<String, String> {
+        self.requests += 1;
+        let id = format!("b{}", self.requests);
+        let mut order = json!({ "type": kind });
+        if let Some(message) = message {
+            order["message"] = message;
+        }
+        order["id"] = id.as_str().into();
+        self.send(&order).await?;
+        Ok(id)
     }
 
     /// What the session used so far, as agent-fab asks for it after each prompt; nothing when pi does not say
@@ -263,5 +289,13 @@ impl Pi {
     pub async fn close(mut self) {
         drop(self.stdin);
         end(&mut *self.process, &mut self.lines).await;
+    }
+}
+
+/// Once it is that time; never without one
+async fn until(at: Option<tokio::time::Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
     }
 }

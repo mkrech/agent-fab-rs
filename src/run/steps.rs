@@ -14,6 +14,7 @@ use runtime::steps::{Step, StepCtx};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::sync::{Mutex, Notify};
 
 use crate::workflow::select::same_label;
@@ -23,6 +24,7 @@ use super::pi::{Failure, Pi};
 use super::process::end;
 use super::quoted;
 use super::routing::{Directive, Missing, directive};
+use super::workflow::RESUMED_AT;
 use super::workflow::{DEAD_END, Extras, RETRY, Source};
 use super::worktree::Worktree;
 use crate::note;
@@ -53,11 +55,35 @@ pub struct Run {
     pub source: Source,
     pub extras: Extras,
     pub started: Instant,
+    /// How long it was active before, for one that goes on where it stopped
+    pub earlier: Duration,
     pub state: Mutex<State>,
     /// Called when the run is to end at once
     pub stop: Notify,
+    /// The node at which a run that stopped goes on; its start notes nothing then
+    pub resumed_at: Option<String>,
+    /// Where the board's texts for the agent go while it works on a prompt
+    pub steering: std::sync::Mutex<Option<UnboundedSender<Order>>>,
     /// Who follows the run as it goes: the daemon, which shows it on the board. The run says nothing itself then
     pub watcher: Option<Arc<dyn Watcher>>,
+}
+
+/// A text for the agent while it works, as pi's command takes it: steer reaches it at once, follow_up once it
+/// is done. The message goes as the board gave it, none when it gave none. What comes back: whether pi got it,
+/// or why pi refused it
+pub struct Order {
+    pub kind: &'static str,
+    pub message: Option<Value>,
+    pub reply: tokio::sync::oneshot::Sender<Result<bool, String>>,
+}
+
+/// The agent can be steered while this lives
+struct Steering<'a>(&'a Run);
+
+impl Drop for Steering<'_> {
+    fn drop(&mut self) {
+        *self.0.steering.lock().unwrap() = None;
+    }
 }
 
 /// Follows a run as it goes
@@ -106,6 +132,17 @@ struct Thread {
 }
 
 impl State {
+    /// Of a run that goes on where it stopped: its journal, whose threads go on with their sessions after their
+    /// last stage
+    pub fn resumed(journal: Journal) -> State {
+        let threads = journal.threads.iter().map(|(key, info)| {
+            let (file, last) = (info.resume.clone(), usize::try_from(info.last_index).ok());
+            (key.clone(), Thread { file, last, ..Default::default() })
+        });
+        let threads = threads.collect();
+        State { journal, threads, ..Default::default() }
+    }
+
     pub async fn close(&mut self) {
         for thread in self.threads.values_mut() {
             if let Some(pi) = thread.pi.take() {
@@ -174,6 +211,31 @@ impl Run {
     }
 
     /// Tells who follows it
+    /// Sends a text to the agent that works on a prompt now, once pi answers it: false when none works, the error
+    /// when pi refuses it, as agent-fab's runner waits for its session
+    pub async fn steer(&self, kind: &'static str, message: Option<Value>) -> Result<bool, String> {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let sent = self
+            .steering
+            .lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|orders| orders.send(Order { kind, message, reply }).is_ok());
+        if !sent {
+            return Ok(false);
+        }
+        answer.await.unwrap_or_else(|_| Err("pi ended before it answered".into()))
+    }
+
+    /// How long the run has been active, before it went on, too
+    pub fn elapsed(&self) -> Duration {
+        self.earlier + self.started.elapsed()
+    }
+
+    pub fn can_steer(&self) -> bool {
+        self.steering.lock().unwrap().is_some()
+    }
+
     pub fn changed(&self, journal: &Journal) {
         if let Some(watcher) = &self.watcher {
             watcher.changed(journal);
@@ -316,7 +378,7 @@ impl Run {
         let message = format!("{} – v{n} ({}, {node})", self.title, self.about.workflow);
         match self.worktree.tag(&tag, &message) {
             Ok(commit) => {
-                let seconds = self.started.elapsed().as_secs_f64();
+                let seconds = self.elapsed().as_secs_f64();
                 Some(Version { n, tag, commit, node: node.into(), seconds, at: now_ms() })
             }
             Err(why) => {
@@ -336,7 +398,7 @@ impl Run {
     /// How much of its time the run has used, and the like, for the conditions of the workflow
     fn times(&self, versions: usize, visit: u32) -> Map<String, Value> {
         let minutes = |ms: u128| (ms as f64 / 6000.0).round() / 10.0;
-        let elapsed = self.started.elapsed().as_millis();
+        let elapsed = self.elapsed().as_millis();
         let mut times = Map::new();
         times.insert("internal.elapsed_min".into(), json!(minutes(elapsed)));
         let remaining = self.extras.budget_ms.map(|budget| u128::from(budget).saturating_sub(elapsed));
@@ -363,7 +425,7 @@ impl Run {
         };
         let mut lines = vec!["## Delivery status".to_string()];
         if let Some(budget) = self.extras.budget_ms.map(u128::from) {
-            let remaining = budget.saturating_sub(self.started.elapsed().as_millis());
+            let remaining = budget.saturating_sub(self.elapsed().as_millis());
             lines.push(format!("- Time budget: {} of {} min left", minutes(remaining), minutes(budget)));
             if remaining == 0 {
                 lines.push(
@@ -389,11 +451,13 @@ impl Run {
     }
 
     /// When the agent is to be told that the time is up
-    /// As agent-fab looks every 5 s from the start of the run whether the budget is used up while an agent works
+    /// As agent-fab looks every 5 s from the start of its runner whether the budget is used up while an agent
+    /// works: from the start of the run, or from where it went on
     fn time_up(&self) -> Option<tokio::time::Instant> {
         let budget = self.extras.budget_ms.filter(|_| self.extras.budget_steer)?;
-        let now = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
-        let tick = budget.max(now).div_ceil(STEER_CHECK).max(1) * STEER_CHECK;
+        let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+        let (since, left) = (ms(self.started.elapsed()), budget.saturating_sub(ms(self.earlier)));
+        let tick = left.max(since).div_ceil(STEER_CHECK).max(1) * STEER_CHECK;
         Some(tokio::time::Instant::from_std(self.started + Duration::from_millis(tick)))
     }
 
@@ -553,9 +617,10 @@ impl Run {
         if let (Some(key), Some(goes_on)) = (key, thread.opened) {
             let earlier = journal.threads.get(key).and_then(|info| info.stats);
             let stats = if goes_on { earlier } else { None };
-            journal.threads.insert(key.into(), ThreadInfo { resume: thread.file.clone(), last_index: at, stats });
+            let last_index = i64::try_from(at).unwrap_or(-1);
+            journal.threads.insert(key.into(), ThreadInfo { resume: thread.file.clone(), last_index, stats });
         } else if let Some(info) = key.and_then(|key| journal.threads.get_mut(key)) {
-            info.last_index = at;
+            info.last_index = i64::try_from(at).unwrap_or(-1);
         }
     }
 
@@ -605,9 +670,11 @@ impl Run {
         let Some(pi) = &mut thread.pi else { return Err(Trouble::Failed("no pi".into()).into()) };
         pi.steer = steer.map(|at| (at, TIME_UP.into()));
         let unseen = thread.last.map(|last| last + 1);
-        let head = match unseen {
-            Some(since) if goes_on => journal.news(since),
-            _ => Some(journal.preamble(&self.about, unseen)),
+        // a session that goes on hears what is new since its thread's last stage, or since the start for one
+        // without a stage that ended
+        let head = match goes_on {
+            true => journal.news(unseen.unwrap_or(0)),
+            false => Some(journal.preamble(&self.about, unseen)),
         };
         thread.last = Some(at);
         let heads: Vec<String> = head.into_iter().chain(self.delivery(journal)).collect();
@@ -619,7 +686,11 @@ impl Run {
             let (labels, nodes) = self.ways.get(&config.node).cloned().unwrap_or_default();
             message += &format!("\n\n{}", routing_contract(&labels, &nodes));
         }
-        let mut text = pi.prompt(&message).await?;
+        // as agent-fab's active session: from its prompt to the end of the stage
+        let (steer, mut orders) = unbounded_channel();
+        *self.steering.lock().unwrap() = Some(steer);
+        let _steering = Steering(self);
+        let mut text = pi.prompt(&message, &mut orders).await?;
         let mut verdict = directive(&text);
         for _ in 0..config.output_retries.unwrap_or(CORRECTIONS) {
             let Err(missing) = &verdict else { break };
@@ -629,8 +700,13 @@ impl Run {
             let why = missing.why().map(|why| format!(" ({why})")).unwrap_or_default();
             let again =
                 format!("Your response contains no valid routing JSON{why}. Reply now with only the JSON object.");
-            text = pi.prompt(&again).await?;
+            text = pi.prompt(&again, &mut orders).await?;
             verdict = directive(&text);
+        }
+        // what came after the last prompt reached no agent
+        drop(_steering);
+        while let Ok(order) = orders.try_recv() {
+            let _ = order.reply.send(Ok(false));
         }
 
         let mut end = match verdict {
@@ -722,6 +798,16 @@ impl Step for StageStep {
             other => return Outcome::failure(format!("A {other} node is not built")),
         };
         match run_of(&ctx) {
+            Some(run) if kind == "start" && run.resumed_at.is_some() => {
+                // the run goes on where it stopped, with the context it had: the start notes nothing again, and
+                // its edge that the program added leads there
+                let journal = &run.state.lock().await.journal;
+                let mut updates = journal.context.clone();
+                updates.insert(RESUMED_AT.into(), run.resumed_at.clone().into());
+                let mut told = Outcome::new(Status::Success, json!({ "outcome": "succeeded" }));
+                told.context_updates = updates.into_iter().map(|(key, value)| (key.into(), value)).collect();
+                told
+            }
             Some(run) => {
                 let journal = &mut run.state.lock().await.journal;
                 let at = journal.begin(&config.node, kind);

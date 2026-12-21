@@ -17,7 +17,194 @@
           "hang": true
         }
       ],
-      "stop": "implement",
+      "start": [
+        "calc/01"
+      ],
+      "steps": [
+        {
+          "node": "implement"
+        }
+      ],
+      "stopped": true
+    },
+    {
+      "name": "steers, refuses a steer, cancels a run, and resumes it where it stopped",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** quick-ticket\n\n- [ ] works\n",
+        ".board/check.sh": "grep -q right calc.txt\n"
+      },
+      "answers": [
+        {
+          "hang": true,
+          "refuse": [
+            "not this"
+          ]
+        },
+        {
+          "do": "echo right > calc.txt",
+          "say": "built it"
+        }
+      ],
+      "steps": [
+        {
+          "node": "implement"
+        },
+        {
+          "call": "canSteer"
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "use small steps",
+            "steer"
+          ]
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "and test them",
+            "followUp"
+          ]
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "not this",
+            "steer"
+          ]
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "or this",
+            null
+          ]
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "cancel"
+        },
+        {
+          "status": "cancelled"
+        },
+        {
+          "call": "canSteer"
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "too late"
+          ]
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "resume"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "resumes a run that the daemon's stop interrupted",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** quick-ticket\n\n- [ ] works\n",
+        ".board/check.sh": "grep -q right calc.txt\n"
+      },
+      "answers": [
+        {
+          "hang": true
+        },
+        {
+          "do": "echo right > calc.txt",
+          "say": "built it"
+        }
+      ],
+      "steps": [
+        {
+          "node": "implement"
+        },
+        {
+          "restart": true
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "resumable"
+        },
+        {
+          "call": "resume"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses to resume, steer or cancel what it cannot",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** quick-ticket\n\n- [ ] works\n",
+        ".board/check.sh": "grep -q right calc.txt\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "status": "failed"
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "resume"
+        },
+        {
+          "call": "cancel"
+        },
+        {
+          "call": "steer",
+          "args": [
+            "<run>",
+            "x"
+          ]
+        },
+        {
+          "call": "canSteer"
+        },
+        {
+          "call": "resumeBlocker",
+          "args": [
+            "nope"
+          ]
+        },
+        {
+          "call": "resume",
+          "args": [
+            "nope"
+          ]
+        },
+        {
+          "call": "cancel",
+          "args": [
+            "nope"
+          ]
+        },
+        {
+          "call": "resumable"
+        },
+        {
+          "call": "nonsense"
+        }
+      ],
       "start": [
         "calc/01"
       ]

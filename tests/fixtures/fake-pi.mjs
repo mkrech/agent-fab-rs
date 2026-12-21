@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Stands in for pi in tests: `pi --mode rpc` whose model says what $FAKE_PI/answers.json has, one entry for
 // each prompt. An entry may run a command first ("do"), say something ("say"), fail as a model does
-// ("error"), end pi ("crash"), never answer ("hang"), not even to an abort ("deaf"), stop by itself ("aborted") or say half a character ("half"). What it was told is in $FAKE_PI/told.jsonl, the
-// model it was started with in started.jsonl, and what it was told while it worked (steer) in steered.jsonl.
+// ("error"), end pi ("crash"), never answer ("hang"), not even to an abort ("deaf"), stop by itself ("aborted") or say half a character ("half"), and refuse texts while it works ("refuse").
+// What it was told is in $FAKE_PI/told.jsonl, the model it was started with in started.jsonl, and what it was
+// told while it worked in steered.jsonl: a steer as its message, a follow-up with its type.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
@@ -14,7 +15,7 @@ const resumed = args.includes("--session");
 // the model check of agent-fab's daemon: ok, and no answer of the scenario is used for it
 const checks = args.includes("--no-session");
 const file = resumed ? option("--session") : `${option("--session-dir")}/${process.pid}.jsonl`;
-let text = "", prompts = 0, deaf = false;
+let text = "", prompts = 0, deaf = false, refuse = [];
 const model = Object.fromEntries(["--provider", "--model", "--thinking"].filter((name) => args.includes(name)).map((name) => [name.slice(2), option(name)]));
 if (!checks) appendFileSync(`${dir}/started.jsonl`, `${JSON.stringify(model)}\n`);
 
@@ -31,6 +32,7 @@ function prompt(message) {
   writeFileSync(file, "a session\n");
   if (answer.crash) process.exit(3);
   deaf = answer.deaf;
+  refuse = answer.refuse ?? [];
   if (answer.hang) return;
   text = (answer.say ?? "ok") + (answer.half ? "\ud83d" : "");
   // nobody is there to answer it
@@ -42,8 +44,10 @@ function prompt(message) {
 createInterface({ input: process.stdin }).on("line", (line) => {
   const { id, type, message } = JSON.parse(line);
   const data = { get_state: { sessionFile: file }, get_last_assistant_text: { text }, get_session_stats: { tokens: { total: 1 }, cost: 0 } }[type];
+  const steering = type === "steer" || type === "follow_up";
+  if (steering && refuse.includes(message)) return out({ type: "response", command: type, id, success: false, error: `refused: ${message}` });
   out({ type: "response", command: type, id, success: true, ...(data ? { data } : {}) });
   if (type === "prompt") prompt(message);
-  if (type === "steer") appendFileSync(`${dir}/steered.jsonl`, `${JSON.stringify({ message })}\n`);
+  if (steering) appendFileSync(`${dir}/steered.jsonl`, `${JSON.stringify(type === "steer" ? { message } : { type, message })}\n`);
   if (type === "abort" && !deaf) out({ type: "agent_settled", aborted: true });
 }).on("close", () => process.exit(0));

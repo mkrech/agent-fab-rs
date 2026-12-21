@@ -4,6 +4,7 @@
 //! stops when told, on a signal or when idle, writing the runs back. What else changes something it does not
 //! do yet: it says so to who asks for it.
 
+mod calls;
 mod live;
 pub mod lock;
 mod runs;
@@ -39,7 +40,7 @@ const PUSH_INTERVAL_MS: u64 = 250;
 /// How long the runs may take to end when the daemon stops
 const END_WAIT: Duration = Duration::from_secs(30);
 /// What agent-fab's daemon does, and this one does not do yet
-const NOT_YET: [&str; 15] = [
+const NOT_YET: [&str; 14] = [
     "backlog",
     "create_ticket",
     "answer",
@@ -54,7 +55,6 @@ const NOT_YET: [&str; 15] = [
     "subscribe_board",
     "watch_log",
     "unwatch_log",
-    "call",
 ];
 
 /// What the command says on stderr, and its exit code
@@ -528,6 +528,19 @@ impl Board {
                 }
                 _ => error("start_ticket needs params.ticket".into()),
             },
+            Some("call") => {
+                let (board, out) = (self.clone(), out.clone());
+                let name = params.and_then(|p| p.get("name")).cloned();
+                let args = params.and_then(|p| p.get("args")).and_then(Value::as_array).cloned().unwrap_or_default();
+                tokio::spawn(async move {
+                    let answer = match calls::call(board, name.as_ref(), &args).await {
+                        Ok(result) => json!({ "id": id, "result": result }),
+                        Err(why) => json!({ "id": id, "error": { "message": why } }),
+                    };
+                    let _ = out.send((node::stringify(&answer), false));
+                });
+                vec![]
+            }
             Some("run") => match params.and_then(|p| p.get("run")).and_then(Value::as_str) {
                 None => error("run needs params.run".into()),
                 Some(run) => match self.runs.lock().unwrap().details(run, now_ms()) {

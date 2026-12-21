@@ -14,7 +14,7 @@ use crate::run::backlog::{self, Ticket};
 use crate::run::journal::Journal;
 use crate::run::workflow as run_workflow;
 use crate::run::worktree::{Worktree, git};
-use crate::run::{Given, Plan, Watcher, in_daemon};
+use crate::run::{Before, Given, Plan, Resume, Watcher, in_daemon};
 use crate::workflow::select::select_next;
 use tokio::task::block_in_place;
 
@@ -61,10 +61,7 @@ pub async fn start(board: Arc<Board>, query: String) -> Result<Value, String> {
 
 /// The ticket and its workflow, when a run can start for it
 fn prepare(board: &Board, query: &str) -> Result<(Ticket, Plan, Shape), String> {
-    if board.agent != "pi" {
-        let agent = &board.agent;
-        return Err(format!("This daemon runs only pi so far, not {agent}; serve --agent pi runs its tickets with pi"));
-    }
+    only_pi(board)?;
     let top = Path::new(&board.repo);
     let mut tickets = backlog::load(top, false)?;
     let at = backlog::find(&tickets, query)?;
@@ -76,19 +73,45 @@ fn prepare(board: &Board, query: &str) -> Result<(Ticket, Plan, Shape), String> 
     let name = ticket.workflow.clone().unwrap_or(TICKET_WORKFLOW.into());
     let about = |why: String| format!("Ticket {}: {why}", ticket.number);
     let found = run_workflow::find(top, &name).map_err(about)?;
-    let loaded = crate::workflow::load(&found.text, &found.path(), &[]).map_err(about)?;
-    // as agent-fab refuses it: with the first error that check finds. Those of this program are checked by its
-    // tests, and the files they name are in it, where check would look for them beside them
-    let bundled = found.source == run_workflow::Source::Bundled;
-    if let Some(error) = loaded.diagnostics.iter().find(|d| d.error && !bundled) {
-        return Err(about(format!("workflow {} is invalid: {}", found.name, error.message)));
+    let (workflow, errors) = checked(&found).map_err(about)?;
+    // as agent-fab refuses it: with the first error that check finds
+    if let Some(error) = errors.first() {
+        return Err(about(format!("workflow {} is invalid: {error}", found.name)));
     }
-    let workflow = loaded.workflow.ok_or_else(|| about(format!("workflow {name} cannot be read")))?;
-    let plan = Plan::new(found, &ticket.path).map_err(about)?;
+    let workflow = workflow.ok_or_else(|| about(format!("workflow {name} cannot be read")))?;
+    let plan = Plan::new(found, &ticket.path, None).map_err(about)?;
     Ok((ticket, plan, Shape::of(workflow)))
 }
 
 /// A short id, as agent-fab makes it: three random bytes
+/// This daemon runs its tickets with pi alone so far
+fn only_pi(board: &Board) -> Result<(), String> {
+    if board.agent != "pi" {
+        let agent = &board.agent;
+        return Err(format!("This daemon runs only pi so far, not {agent}; serve --agent pi runs its tickets with pi"));
+    }
+    Ok(())
+}
+
+/// A workflow as the daemon loads it for a run, and the errors that check finds in it. Those of this program are
+/// checked by its tests, and the files they name are in it, where check would look for them beside them
+fn checked(found: &run_workflow::Workflow) -> Result<(Option<crate::workflow::Workflow>, Vec<String>), String> {
+    let loaded = crate::workflow::load(&found.text, &found.path(), &[])?;
+    let bundled = found.source == run_workflow::Source::Bundled;
+    let errors = loaded.diagnostics.into_iter().filter(|d| d.error && !bundled).map(|d| d.message).collect();
+    Ok((loaded.workflow, errors))
+}
+
+/// The board's directories, and git's exclude of them, as ensureBoardDirs in agent-fab's manager.ts
+fn board_dirs(board: &Board) -> Result<(), String> {
+    for dir in ["runs", "sessions"] {
+        let dir = board.board_dir.join(dir);
+        std::fs::create_dir_all(&dir).map_err(|why| node::file_error(&why, "mkdir", &dir))?;
+    }
+    super::exclude(&board.repo, board.worktrees.as_deref());
+    Ok(())
+}
+
 fn short_id() -> String {
     let mut bytes = [0u8; 3];
     if std::fs::File::open("/dev/urandom").and_then(|mut f| std::io::Read::read_exact(&mut f, &mut bytes)).is_err() {
@@ -108,11 +131,7 @@ fn make(
 ) -> Result<(String, tokio::sync::oneshot::Receiver<Map<String, Value>>), String> {
     let top = Path::new(&board.repo);
     let board_dir = top.join(".board");
-    for dir in ["runs", "sessions"] {
-        let dir = board_dir.join(dir);
-        std::fs::create_dir_all(&dir).map_err(|why| node::file_error(&why, "mkdir", &dir))?;
-    }
-    super::exclude(&board.repo, board.worktrees.as_deref());
+    board_dirs(board)?;
     let id = short_id();
     let branch = format!("run/{id}");
     if git(top, &["rev-parse", "--verify", "HEAD"]).is_err() {
@@ -166,17 +185,6 @@ fn make(
     board.runs.lock().unwrap().put(state);
     board.touched(&id);
 
-    let (first, began) = tokio::sync::oneshot::channel();
-    let follower = Arc::new(Follower {
-        board: Arc::downgrade(board),
-        id: id.clone(),
-        shape,
-        first: Mutex::new(Some(first)),
-        worktree: PathBuf::from(&worktree_path),
-        base: base.clone(),
-        stages: Mutex::new(0),
-    });
-    let following = follower.clone();
     let given = Given {
         id: id.clone(),
         title,
@@ -186,11 +194,37 @@ fn make(
         sessions: sessions.clone(),
         dir: sessions,
         pi: board.pi.clone(),
+        before: None,
     };
+    let began = launch(board, &id, plan, shape, given);
+    Ok((id, began))
+}
+/// Starts a run in the daemon and follows it to its end; what comes is the run as its first stage began
+fn launch(
+    board: &Arc<Board>,
+    id: &str,
+    plan: Plan,
+    shape: Shape,
+    given: Given,
+) -> tokio::sync::oneshot::Receiver<Map<String, Value>> {
+    // a run that goes on has its stages already
+    let stages = given.before.as_ref().map_or(0, |before| before.journal.stages.len());
+    let (first, began) = tokio::sync::oneshot::channel();
+    let follower = Arc::new(Follower {
+        board: Arc::downgrade(board),
+        id: id.to_string(),
+        shape,
+        first: Mutex::new(Some(first)),
+        worktree: given.worktree.path.clone(),
+        base: given.base.clone(),
+        stages: Mutex::new(stages),
+        kept: stages,
+    });
+    let following = follower.clone();
     let (run, driving) = in_daemon(plan, given, follower);
-    board.active.lock().unwrap().insert(id.clone(), run);
+    board.active.lock().unwrap().insert(id.to_string(), run);
     let ending = board.clone();
-    let ended_id = id.clone();
+    let ended_id = id.to_string();
     let task = tokio::runtime::Handle::current().spawn(async move {
         let ended = driving.await;
         ending.active.lock().unwrap().remove(&ended_id);
@@ -214,7 +248,7 @@ fn make(
         let now = now_ms();
         if let Some(state) = ending.runs.lock().unwrap().get_mut(&ended_id) {
             if let Ok(ended) = &ended {
-                live::follow(state, &ended.journal, &following.shape, now);
+                live::follow(state, &ended.journal, &following.shape, following.kept, now);
             }
             live::ended(state, status, error.as_deref(), now);
             if let Some(diff) = diff {
@@ -234,7 +268,7 @@ fn make(
     let mut tasks = board.tasks.lock().unwrap();
     tasks.retain(|task| !task.is_finished());
     tasks.push(task);
-    Ok((id, began))
+    began
 }
 
 /// Follows a run of this daemon: its state on the board, as it goes
@@ -248,6 +282,8 @@ struct Follower {
     base: String,
     /// The stages it has seen; agent-fab looks at the diff when there is a new one
     stages: Mutex<usize>,
+    /// Those it had before it went on where it stopped
+    kept: usize,
 }
 
 /// What the worktree changed against its base, committed or not, as git diff --shortstat counts it
@@ -295,7 +331,7 @@ impl Watcher for Follower {
         // git, while the run waits for it: the other tasks of the daemon go to other threads meanwhile
         let diff = new_stage.then(|| block_in_place(|| diff_stat(&self.worktree, &self.base))).flatten();
         if let Some(state) = board.runs.lock().unwrap().get_mut(&self.id) {
-            live::follow(state, journal, &self.shape, now_ms());
+            live::follow(state, journal, &self.shape, self.kept, now_ms());
             // agent-fab looks at the diff while it goes on, so that its answer has none
             if let Some(first) = self.first.lock().unwrap().take() {
                 let _ = first.send(state.clone());
@@ -317,5 +353,182 @@ impl Watcher for Follower {
     ) -> Option<(String, Option<String>)> {
         let selection = select_next(&self.shape.workflow, node, status, label, next, context);
         Some((selection.reason, selection.next))
+    }
+}
+
+/// Why a run cannot go on where it stopped, as resumeBlocker in agent-fab's manager.ts says it
+pub fn resume_blocker(state: Option<&Map<String, Value>>) -> Option<String> {
+    let Some(state) = state else { return Some("Run not found".into()) };
+    let text = |key: &str| node::js_string(state.get(key));
+    if !matches!(state.get("status").and_then(Value::as_str), Some("interrupted" | "cancelled")) {
+        return Some("Only interrupted or cancelled runs can be resumed".into());
+    }
+    if !node::truthy(state.get("currentNode")) {
+        return Some("The run has not reached a node yet".into());
+    }
+    if !Path::new(&text("worktree")).exists() {
+        return Some(format!("The worktree {} no longer exists", text("worktree")));
+    }
+    // one of this program is in it
+    if run_workflow::at(&text("workflowPath")).is_none() {
+        return Some(format!("The workflow file {} no longer exists", text("workflowPath")));
+    }
+    // stopped in a delivery or an update of agent-fab's, which this program does not run yet
+    if within(state, "internal.delivery_node") {
+        let why = "the delivery is not in agent-fab-rs yet";
+        return Some(format!("The run stopped in its delivery as PR/MR, which cannot continue: {why}"));
+    }
+    if within(state, "internal.update_node") {
+        let why = "the update is not in agent-fab-rs yet";
+        return Some(format!(
+            "The run stopped in its update with {}, which cannot continue: {why}",
+            text("baseBranch")
+        ));
+    }
+    None
+}
+
+/// Whether the run stands in the part of the workflow that the node in this context key houses: inDelivery and
+/// inUpdate in agent-fab's state.ts
+fn within(state: &Map<String, Value>, key: &str) -> bool {
+    let house = state.get("context").and_then(|c| c.get(key)).and_then(Value::as_str);
+    let node = state.get("currentNode").and_then(Value::as_str);
+    match (house, node) {
+        (Some(house), Some(node)) => node == house || node.strip_prefix(house).is_some_and(|r| r.starts_with('/')),
+        _ => false,
+    }
+}
+
+/// What a run that goes on needs, once it is known that it can
+struct Resuming {
+    plan: Plan,
+    shape: Shape,
+    before: Before,
+    worktree: Worktree,
+    ticket: String,
+}
+
+/// Goes on with a run that stopped, at the node it stopped in, with the workflow as it is now: resume in
+/// agent-fab's manager.ts. The answer is null, as the run goes on in the daemon
+pub async fn resume(board: Arc<Board>, id: String) -> Result<Value, String> {
+    let resuming = {
+        let (board, id) = (board.clone(), id.clone());
+        tokio::task::spawn_blocking(move || prepare_resume(&board, &id)).await.map_err(|e| e.to_string())?
+    }?;
+    // as a start does: one at a time for a ticket, and none once the daemon stops
+    let ticket = resuming.ticket.clone();
+    if !board.starting.lock().unwrap().insert(ticket.clone()) {
+        return Err(format!("A run for ticket {ticket} is already being started"));
+    }
+    let resumed = go_on(&board, &id, resuming);
+    board.starting.lock().unwrap().remove(&ticket);
+    resumed.map(|()| Value::Null)
+}
+
+fn go_on(board: &Arc<Board>, id: &str, resuming: Resuming) -> Result<(), String> {
+    if board.shutting_down.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("The daemon is stopping".into());
+    }
+    let Resuming { plan, shape, before, worktree, ticket } = resuming;
+    let (title, base, resumes) = {
+        let mut runs = board.runs.lock().unwrap();
+        // it may have changed meanwhile
+        if let Some(why) = resume_blocker(runs.get(id)) {
+            return Err(why);
+        }
+        let state = runs.get_mut(id).ok_or("Run not found")?;
+        live::resumed(state, plan.budget_ms(), now_ms());
+        let text = |key: &str| node::js_string(state.get(key));
+        (text("title"), text("baseBranch"), text("resumes"))
+    };
+    board.save(id);
+    board.touched(id);
+    let sessions = board.board_dir.join("sessions").join(id);
+    let given = Given {
+        id: id.to_string(),
+        title,
+        ticket,
+        base,
+        worktree,
+        // Petri's history of the run as it goes on: one of its own, as the one before ended
+        dir: sessions.join(format!("resume-{resumes}")),
+        sessions,
+        pi: board.pi.clone(),
+        before: Some(before),
+    };
+    drop(launch(board, id, plan, shape, given));
+    Ok(())
+}
+
+fn prepare_resume(board: &Board, id: &str) -> Result<Resuming, String> {
+    let state = board.runs.lock().unwrap().get(id).cloned();
+    if let Some(why) = resume_blocker(state.as_ref()) {
+        return Err(why);
+    }
+    let state = state.unwrap_or_default();
+    let text = |key: &str| node::js_string(state.get(key));
+    only_pi(board)?;
+    let found = run_workflow::at(&text("workflowPath")).ok_or("The workflow file no longer exists")?;
+    // as agent-fab loads it again: the run goes on with the workflow as it is now
+    let (workflow, errors) = checked(&found)?;
+    let workflow = workflow.filter(|_| errors.is_empty());
+    let workflow = workflow.ok_or_else(|| format!("Invalid workflow: {}", errors.join("; ")))?;
+    let shape = Shape::of(workflow);
+    let before = live::before(&state, &shape);
+    if !shape.workflow.nodes.contains_key(&before.at) {
+        return Err(format!("Cannot resume: node \"{}\" no longer exists in the workflow", before.at));
+    }
+    let start = shape.workflow.nodes.values().find(|n| n.kind == "start").ok_or("Workflow has no start node")?;
+    // the session the node goes on with, as the edge that led there says it
+    let history = state.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
+    let came = history.iter().rev().find(|s| s.get("next").and_then(Value::as_str) == Some(&before.at));
+    let from = came.and_then(|s| s.get("nodeId")).and_then(Value::as_str);
+    let edge = shape.workflow.edges.iter().find(|e| Some(e.from.as_str()) == from && e.to == before.at);
+    let attrs = ["fidelity", "thread_id"]
+        .into_iter()
+        .filter_map(|key| Some((key.to_string(), crate::workflow::text(&edge?.attrs, key)?)))
+        .collect();
+    // at the start, the start runs again
+    let at = (before.at != start.id).then(|| before.at.clone());
+    let inputs = state.get("inputs").and_then(Value::as_object).cloned().unwrap_or_default();
+    let ticket = inputs.get("ticket").and_then(Value::as_str).unwrap_or_default();
+    let resume = Resume {
+        start: start.id.clone(),
+        at,
+        attrs,
+        goal: text("goal"),
+        inputs: inputs.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
+    };
+    let plan = Plan::new(found, ticket, Some(&resume))?;
+    let worktree = Worktree::open(Path::new(&text("worktree")))?;
+    board_dirs(board)?;
+    Ok(Resuming { plan, shape, before, worktree, ticket: ticket.to_string() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn does_not_go_on_in_a_delivery_or_an_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("w.dot");
+        std::fs::write(&file, "digraph W {}").unwrap();
+        let state = |node: &str, key: &str| {
+            let state = json!({
+                "status": "interrupted",
+                "currentNode": node,
+                "worktree": dir.path(),
+                "workflowPath": file,
+                "baseBranch": "main",
+                "context": { key: "deliver" },
+            });
+            state.as_object().unwrap().clone()
+        };
+        let why = |node: &str, key: &str| resume_blocker(Some(&state(node, key)));
+        assert_eq!(why("implement", "internal.delivery_node"), None);
+        assert_eq!(why("deliverer", "internal.delivery_node"), None);
+        assert!(why("deliver/push", "internal.delivery_node").unwrap().starts_with("The run stopped in its delivery"));
+        assert!(why("deliver", "internal.update_node").unwrap().starts_with("The run stopped in its update with main"));
     }
 }

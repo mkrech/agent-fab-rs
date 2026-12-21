@@ -108,15 +108,44 @@ const listening = (socket) =>
     probe.once("error", () => done(false));
   });
 
-const results = [];
-for (const setup of setups) {
-  const { root, env, app, socket } = place(setup);
+/** agent-fab serve in the place, once it listens */
+async function serve({ env, app, socket }) {
   const [command, ...args] = program(["serve"]);
   const child = spawn(command, args, { cwd: app, env, stdio: ["ignore", "pipe", "pipe"] });
-  let stderr = "";
-  child.stderr.on("data", (d) => (stderr += d));
-  const exited = new Promise((done) => child.on("exit", (code, signal) => done(code ?? signal)));
+  const daemon = { child, stderr: "" };
+  child.stderr.on("data", (d) => (daemon.stderr += d));
+  daemon.exited = new Promise((done) => child.on("exit", (code, signal) => done(code ?? signal)));
   while (!(await listening(socket))) await delay(50);
+  return daemon;
+}
+
+/** agent-fab stop, and how the daemon ended */
+async function stop({ env, app }, daemon) {
+  const [c, ...a] = program(["stop"]);
+  spawnSync(c, a, { cwd: app, env, encoding: "utf8" });
+  const code = await Promise.race([daemon.exited, delay(30_000).then(() => "hung")]);
+  if (code === "hung") daemon.child.kill("SIGKILL");
+  return code;
+}
+
+/** Until the run is at this node, or has this status; for a minute at most */
+async function until(socket, id, { node, status }) {
+  for (let i = 0; ; i++) {
+    const [line] = await ask(socket, `${JSON.stringify({ id: 2, method: "list" })}\n`, 1);
+    const run = JSON.parse(line).result.find((r) => r.id === id);
+    if (run && (node ? run.node === node && run.status === "running" : status ? run.status === status : run.status !== "running")) break;
+    if (i === 600) throw new Error(`run ${id} did not get to ${node ?? status ?? "its end"}: ${JSON.stringify(run)}`);
+    await delay(100);
+  }
+  // until pi has been asked, or what the board notes of an ended run, its diff and base, is there
+  await delay(1000);
+}
+
+const results = [];
+for (const setup of setups) {
+  const where = place(setup);
+  const { root, env, app, socket } = where;
+  let daemon = await serve(where);
   const answers = [];
   const ids = [];
   for (const ticket of setup.start) {
@@ -125,41 +154,41 @@ for (const setup of setups) {
     const id = JSON.parse(line).result?.run?.id;
     if (id) ids.push(id);
   }
-  const details = [];
-  // stop is the node at which the daemon stops, while the run is there
-  for (const id of setup.stop ? ids : []) {
-    for (let i = 0; i < 1200; i++) {
-      const [line] = await ask(socket, `${JSON.stringify({ id: 2, method: "list" })}\n`, 1);
-      if (JSON.parse(line).result.find((r) => r.id === id)?.node === setup.stop) break;
-      await delay(100);
+  // what is done to the first run after its start: wait for a node or status, a board call, a restart
+  const calls = [];
+  let stderr = "";
+  for (const step of setup.steps ?? []) {
+    if (step.node || step.status) await until(socket, ids[0], step);
+    if (step.call) {
+      const args = (step.args ?? ["<run>"]).map((a) => (a === "<run>" ? ids[0] : a));
+      const [line] = await ask(socket, `${JSON.stringify({ id: 4, method: "call", params: { name: step.call, args } })}\n`, 1);
+      calls.push(JSON.parse(line));
     }
-    // until pi has been asked
-    await delay(1000);
+    if (step.restart) {
+      await stop(where, daemon);
+      stderr += daemon.stderr;
+      daemon = await serve(where);
+    }
   }
-  for (const id of setup.stop ? [] : ids) {
+  const details = [];
+  for (const id of setup.stopped ? [] : ids) {
     // until it ends, as a client that watches it
-    for (let i = 0; i < 1200; i++) {
-      const [line] = await ask(socket, `${JSON.stringify({ id: 2, method: "list" })}\n`, 1);
-      const run = JSON.parse(line).result.find((r) => r.id === id);
-      if (run && run.status !== "running") break;
-      await delay(100);
-    }
-    // what the board notes of an ended run, its diff and base, comes a moment later
-    await delay(1000);
+    await until(socket, id, {});
     const [line] = await ask(socket, `${JSON.stringify({ id: 3, method: "run", params: { run: id } })}\n`, 1);
     details.push(JSON.parse(line));
   }
-  const [c, ...a] = program(["stop"]);
-  spawnSync(c, a, { cwd: app, env, encoding: "utf8" });
-  const code = await Promise.race([exited, delay(30_000).then(() => "hung")]);
-  if (code === "hung") child.kill("SIGKILL");
+  const code = await stop(where, daemon);
+  stderr += daemon.stderr;
   const saved = {};
   const dir = join(app, ".board", "runs");
   for (const name of existsSync(dir) ? readdirSync(dir).sort() : []) saved[name] = JSON.parse(readFileSync(join(dir, name), "utf8"));
   const commits = ids.map((id) =>
     execFileSync(git, ["log", "--reverse", "--format=%an: %s", `main..run/${id}`], { cwd: app, env, encoding: "utf8" }).trim().split("\n").filter(Boolean),
   );
-  results.push({ name: setup.name, code, answers, details, saved, commits, ids, root, stderr });
+  // what pi was told, and told while it worked
+  const lines = (name) => (existsSync(join(root, "pi", name)) ? readFileSync(join(root, "pi", name), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+  const pi = setup.steps ? { pi: { told: lines("told.jsonl"), steered: lines("steered.jsonl") } } : {};
+  results.push({ name: setup.name, code, answers, ...(setup.steps ? { calls } : {}), details, saved, commits, ...pi, ids, root, stderr });
   console.log(`${setup.name}: ${answers.map((a) => a.error?.message ?? a.result.run.status).join(", ")} ${details.map((d) => d.result?.run?.status ?? d.error?.message).join(", ")}`);
   for (let i = 0; ; i++) {
     try {
