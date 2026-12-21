@@ -8,8 +8,10 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
+use regex::Regex;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -175,7 +177,8 @@ fn serve(place: &Place) -> Child {
 }
 
 /// Until the run is at this node, or has this status, or else has ended; for a minute at most
-fn until(place: &Place, id: &str, node: Option<&str>, status: Option<&str>) {
+/// calls: the board's answers so far, which say why when it does not get there
+fn until(place: &Place, id: &str, node: Option<&str>, status: Option<&str>, calls: &[Value]) {
     for tries in 0.. {
         let list = ask(&place.socket, &json!({ "id": 2, "method": "list" }));
         let run = list["result"].as_array().unwrap().iter().find(|r| r["id"] == id).cloned();
@@ -190,7 +193,7 @@ fn until(place: &Place, id: &str, node: Option<&str>, status: Option<&str>) {
         }
         if tries >= 600 {
             let run = ask(&place.socket, &json!({ "id": 3, "method": "run", "params": { "run": id } }));
-            panic!("run {id} did not get to {node:?} / {status:?}: {list}\n{run}");
+            panic!("run {id} did not get to {node:?} / {status:?}: {list}\n{run}\nanswers: {calls:?}");
         }
         std::thread::sleep(Duration::from_millis(100));
     }
@@ -211,12 +214,15 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
         }
         answers.push(answer);
     }
-    // what is done to the first run after its start: wait for a node or status, a board call, a restart
+    // what is done to the first run after its start: wait for a node or status, a board call, a commit on the
+    // base, a restart
     let mut calls = vec![];
+    // the commits on the base, whose hashes differ from time to time
+    let mut bases: Vec<String> = vec![];
     for step in setup["steps"].as_array().into_iter().flatten() {
         let (node, status) = (step["node"].as_str(), step["status"].as_str());
         if node.is_some() || status.is_some() {
-            until(&place, &ids[0], node, status);
+            until(&place, &ids[0], node, status, &calls);
         }
         // the question the run asks now
         let asked = || {
@@ -254,6 +260,17 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
             let params = json!({ "name": name, "args": args });
             calls.push(ask(&place.socket, &json!({ "id": 4, "method": "call", "params": params })));
         }
+        if let Some(base) = step["base"].as_object() {
+            // a commit on the base branch, in the repo itself
+            for (path, text) in base["files"].as_object().unwrap() {
+                let file = place.app.join(path);
+                std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+                std::fs::write(file, text.as_str().unwrap()).unwrap();
+            }
+            place.git(&["add", "-A"]);
+            place.git(&["commit", "-q", "-m", base["message"].as_str().unwrap()]);
+            bases.push(place.git(&["rev-parse", "HEAD"]).trim().to_string());
+        }
         if step["restart"] == true {
             place.command(&["stop"]).output().unwrap();
             ended(&mut child);
@@ -262,7 +279,7 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
     }
     let mut details = vec![];
     for id in ids.iter().filter(|_| setup["stopped"] != true) {
-        until(&place, id, None, None);
+        until(&place, id, None, None, &calls);
         details.push(ask(&place.socket, &json!({ "id": 3, "method": "run", "params": { "run": id } })));
     }
     place.command(&["stop"]).output().unwrap();
@@ -303,7 +320,7 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
         let (told, steered, dialogs) = (lines("told.jsonl"), lines("steered.jsonl"), lines("dialogs.jsonl"));
         result["pi"] = json!({ "told": told, "steered": steered, "dialogs": dialogs });
     }
-    let mut result = normal(&result, &place.root.to_string_lossy(), &ids, None);
+    let mut result = normal(&result, &Taken { root: &place.root.to_string_lossy(), ids: &ids, bases: &bases }, None);
     // by their ids, which are random
     if let Some(Value::Object(saved)) = result.get_mut("saved") {
         saved.sort_keys();
@@ -311,8 +328,16 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
     result
 }
 
+/// What normal takes out: the place, the ids of the runs, the commits on the base
+struct Taken<'a> {
+    root: &'a str,
+    ids: &'a [String],
+    bases: &'a [String],
+}
+
 /// What differs from place to place and time to time, as the recorder takes it out
-fn normal(value: &Value, root: &str, ids: &[String], key: Option<&str>) -> Value {
+fn normal(value: &Value, taken: &Taken, key: Option<&str>) -> Value {
+    let Taken { root, ids, bases } = *taken;
     const TIMES: [&str; 8] =
         ["createdAt", "updatedAt", "startedAt", "endedAt", "finishedAt", "activeSince", "at", "checkedAt"];
     const DURATIONS: [&str; 4] = ["activeMs", "elapsedMs", "internal.elapsed_min", "internal.remaining_min"];
@@ -322,12 +347,19 @@ fn normal(value: &Value, root: &str, ids: &[String], key: Option<&str>) -> Value
             .enumerate()
             .fold(t.replace(root, "<root>"), |t, (n, id)| t.replace(id.as_str(), &format!("<id{n}>")));
         // pi's session, named by the fake pi's process
-        match t.strip_suffix(".jsonl").and_then(|s| s.rsplit_once('/')) {
+        let t = match t.strip_suffix(".jsonl").and_then(|s| s.rsplit_once('/')) {
             Some((dir, pid)) if !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()) => {
                 format!("{dir}/<pid>.jsonl")
             }
             _ => t,
-        }
+        };
+        // a base commit by its hash, short or long
+        static HASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b[0-9a-f]{7,40}\b").unwrap());
+        HASH.replace_all(&t, |found: &regex::Captures| match bases.iter().position(|b| b.starts_with(&found[0])) {
+            Some(n) => format!("<base{n}>"),
+            None => found[0].to_string(),
+        })
+        .into_owned()
     };
     match (value, key) {
         (Value::Number(_), Some(key)) if TIMES.contains(&key) => json!("<time>"),
@@ -335,9 +367,9 @@ fn normal(value: &Value, root: &str, ids: &[String], key: Option<&str>) -> Value
         (Value::String(_), Some("commit")) => json!("<commit>"),
         (Value::String(t), _) if uuid(t) => json!("<uuid>"),
         (Value::String(t), _) => json!(text(t)),
-        (Value::Array(items), _) => Value::Array(items.iter().map(|v| normal(v, root, ids, None)).collect()),
+        (Value::Array(items), _) => Value::Array(items.iter().map(|v| normal(v, taken, None)).collect()),
         (Value::Object(fields), _) => {
-            Value::Object(fields.iter().map(|(k, v)| (text(k), normal(v, root, ids, Some(k)))).collect())
+            Value::Object(fields.iter().map(|(k, v)| (text(k), normal(v, taken, Some(k)))).collect())
         }
         (other, _) => other.clone(),
     }

@@ -155,8 +155,11 @@ for (const setup of setups) {
     const id = JSON.parse(line).result?.run?.id;
     if (id) ids.push(id);
   }
-  // what is done to the first run after its start: wait for a node or status, a board call, a restart
+  // what is done to the first run after its start: wait for a node or status, a board call, a commit on the
+  // base, a restart
   const calls = [];
+  // the commits on the base, whose hashes differ from time to time
+  const bases = [];
   let stderr = "";
   for (const step of setup.steps ?? []) {
     if (step.node || step.status) await until(socket, ids[0], step);
@@ -183,6 +186,16 @@ for (const setup of setups) {
       const [line] = await ask(socket, `${JSON.stringify({ id: 4, method: "call", params: { name: step.call, args } })}\n`, 1);
       calls.push(JSON.parse(line));
     }
+    if (step.base) {
+      // a commit on the base branch, in the repo itself
+      for (const [path, text] of Object.entries(step.base.files)) {
+        mkdirSync(dirname(join(app, path)), { recursive: true });
+        writeFileSync(join(app, path), text);
+      }
+      execFileSync(git, ["add", "-A"], { cwd: app, env });
+      execFileSync(git, ["commit", "-q", "-m", step.base.message], { cwd: app, env });
+      bases.push(execFileSync(git, ["rev-parse", "HEAD"], { cwd: app, env, encoding: "utf8" }).trim());
+    }
     if (step.restart) {
       await stop(where, daemon);
       stderr += daemon.stderr;
@@ -207,7 +220,7 @@ for (const setup of setups) {
   // what pi was told, and told while it worked
   const lines = (name) => (existsSync(join(root, "pi", name)) ? readFileSync(join(root, "pi", name), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
   const pi = setup.steps ? { pi: { told: lines("told.jsonl"), steered: lines("steered.jsonl"), dialogs: lines("dialogs.jsonl") } } : {};
-  results.push({ name: setup.name, code, answers, ...(setup.steps ? { calls } : {}), details, saved, commits, ...pi, ids, root, stderr });
+  results.push({ name: setup.name, code, answers, ...(setup.steps ? { calls } : {}), details, saved, commits, ...pi, ids, bases, root, stderr });
   console.log(`${setup.name}: ${answers.map((a) => a.error?.message ?? a.result.run.status).join(", ")} ${details.map((d) => d.result?.run?.status ?? d.error?.message).join(", ")}`);
   for (let i = 0; ; i++) {
     try {
@@ -221,7 +234,7 @@ for (const setup of setups) {
 }
 
 /** What differs from place to place and time to time, as tests/start.rs takes it out, too */
-export function normal({ root, ids, stderr, ...result }) {
+export function normal({ root, ids, bases, stderr, ...result }) {
   const TIMES = new Set(["createdAt", "updatedAt", "startedAt", "endedAt", "finishedAt", "activeSince", "at", "checkedAt"]);
   const DURATIONS = new Set(["activeMs", "elapsedMs", "internal.elapsed_min", "internal.remaining_min"]);
   // agent-fab's own workflows are where it is installed; agent-fab-rs has them in the program, as bundled:
@@ -229,7 +242,12 @@ export function normal({ root, ids, stderr, ...result }) {
   const text = (t) =>
     ids
       .reduce((t, id, n) => t.replaceAll(id, `<id${n}>`), t.replaceAll(root, "<root>").replaceAll(bundled, "bundled:"))
-      .replace(/\/\d+\.jsonl$/, "/<pid>.jsonl");
+      .replace(/\/\d+\.jsonl$/, "/<pid>.jsonl")
+      // a base commit by its hash, short or long
+      .replace(/\b[0-9a-f]{7,40}\b/g, (hash) => {
+        const n = bases.findIndex((base) => base.startsWith(hash));
+        return n < 0 ? hash : `<base${n}>`;
+      });
   const value = (v, key) => {
     if (TIMES.has(key) && typeof v === "number") return "<time>";
     if (DURATIONS.has(key) && typeof v === "number") return "<ms>";

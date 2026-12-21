@@ -13,7 +13,7 @@ mod steps;
 pub mod workflow;
 pub mod worktree;
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
@@ -71,7 +71,7 @@ pub fn run(
         Isolation::Srt => Some(Srt::find(top)?),
     };
     let base = current_branch(top)?;
-    let (graph, extras) = graph(&workflow, &ticket.path, None)?;
+    let (graph, extras) = graph(&workflow, &ticket.path, None, &BTreeSet::new())?;
 
     let name = top.file_name().unwrap_or_default().to_string_lossy();
     let parent = worktrees(repo)?;
@@ -144,6 +144,7 @@ pub fn run(
         steering: Default::default(),
         question: Default::default(),
         watcher: None,
+        houses: HashMap::new(),
     };
     let ended = follow(graph, run, place, login, &dir);
     let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
@@ -346,9 +347,15 @@ fn engine() -> Runtime {
 }
 
 /// A workflow as Petri runs it, and what this program does beyond that
-fn graph(workflow: &Workflow, ticket: &str, resume: Option<&Resume>) -> Result<(Graph, Extras), String> {
+/// housed: the nodes of a workflow hung on, which take nothing from the run's graph
+fn graph(
+    workflow: &Workflow,
+    ticket: &str,
+    resume: Option<&Resume>,
+    housed: &BTreeSet<String>,
+) -> Result<(Graph, Extras), String> {
     let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
-    let (mut text, extras) = workflow::adapted(workflow).map_err(invalid)?;
+    let (mut text, extras) = workflow::adapted_housed(workflow, housed).map_err(invalid)?;
     let mut inputs = CompileInputs::new().with_input("ticket", ticket);
     if let Some(resume) = resume {
         text = workflow::resumed(&text, resume).map_err(invalid)?;
@@ -500,7 +507,21 @@ async fn drive(
         (Some(why), _) => ("failed", Some(why)),
         (None, RunStatus::Success) => ("succeeded", None),
         (None, RunStatus::Cancelled) => ("cancelled", None),
-        (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal, &run.extras, dead_end))),
+        (None, RunStatus::Failed) => {
+            let why = why_failed(&report.state, &journal, &run.extras, dead_end);
+            // in the update, as agent-fab says which one failed
+            let at = journal.stages.last().map(|stage| stage.node.as_str());
+            let at = match report.state.errors().first() {
+                Some(RunError::BudgetExceeded { node, .. }) => {
+                    report.state.graph().node(*node).map(|n| n.name.as_str())
+                }
+                _ => at,
+            };
+            match at.and_then(|at| run.house_of(at)) {
+                Some((_, house)) => ("failed", Some(format!("{}: {why}", house.failed))),
+                None => ("failed", Some(why)),
+            }
+        }
     };
     Ok(Ended { status, error, journal, uncommitted })
 }
@@ -515,6 +536,8 @@ pub struct Plan {
     pub goal: String,
     /// Where a run that stopped goes on, past its start
     resumed_at: Option<String>,
+    /// The workflows hung on that it can go into, by their house nodes
+    houses: HashMap<String, workflow::House>,
 }
 
 impl Plan {
@@ -527,11 +550,45 @@ impl Plan {
 impl Plan {
     /// A workflow that workflow::find found, for this ticket; the error says why it cannot run it
     pub fn new(workflow: Workflow, ticket: &str, resume: Option<&Resume>) -> Result<Plan, String> {
-        let (graph, extras) = graph(&workflow, ticket, resume)?;
+        Plan::made(workflow, ticket, resume, None)
+    }
+
+    /// The same with a workflow hung on that the run goes into, the update: without the run's budget, as
+    /// restartAttached in agent-fab's runner.ts has it
+    pub fn housing(
+        workflow: Workflow,
+        ticket: &str,
+        resume: &Resume,
+        attach: &workflow::Attach,
+    ) -> Result<Plan, String> {
+        Plan::made(workflow, ticket, Some(resume), Some(attach))
+    }
+
+    fn made(
+        mut workflow: Workflow,
+        ticket: &str,
+        resume: Option<&Resume>,
+        attach: Option<&workflow::Attach>,
+    ) -> Result<Plan, String> {
+        let mut houses = HashMap::new();
+        let mut housed = BTreeSet::new();
+        if let Some(attach) = attach {
+            let inside = attach.workflow.nodes.values().filter(|node| node.scope.as_deref() == Some(attach.house));
+            housed.extend(inside.map(|node| node.id.clone()));
+            let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
+            let at = resume.and_then(|resume| resume.at.as_deref());
+            let (text, house) = workflow::with_house(&workflow.text, attach, at).map_err(invalid)?;
+            workflow.text = text;
+            houses.insert(attach.house.to_string(), house);
+        }
+        let (graph, mut extras) = graph(&workflow, ticket, resume, &housed)?;
+        if attach.is_some() {
+            extras.budget_ms = None;
+        }
         let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
         let (name, goal) = (param("attractor.workflow"), param("goal"));
         let resumed_at = resume.and_then(|resume| resume.at.clone());
-        Ok(Plan { graph, extras, workflow, name, goal, resumed_at })
+        Ok(Plan { graph, extras, workflow, name, goal, resumed_at, houses })
     }
 
     /// The file of the workflow
@@ -622,6 +679,7 @@ pub fn in_daemon(
         steering: Default::default(),
         question: Default::default(),
         watcher: Some(watcher),
+        houses: plan.houses,
     });
     let driving = run.clone();
     let graph = plan.graph;
@@ -747,7 +805,7 @@ mod tests {
                  start -> a -> exit\n}}\n"
             );
             let workflow = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
-            let why = graph(&workflow, "a.md", None).map(|_| ()).unwrap_err();
+            let why = graph(&workflow, "a.md", None, &BTreeSet::new()).map(|_| ()).unwrap_err();
             assert!(why.starts_with("workflow w is invalid: "), "{node}: {why}");
         }
     }
@@ -764,14 +822,15 @@ mod tests {
             "versions-ticket",
         ] {
             let workflow = workflow::find(none, name).unwrap();
-            let (graph, _) = graph(&workflow, "a b.md", None).unwrap();
+            let (graph, _) = graph(&workflow, "a b.md", None, &BTreeSet::new()).unwrap();
             for node in &graph.nodes {
                 let script = node.step.config["script"].as_str().and_then(|s| s.strip_prefix('@'));
                 let found = |name: &str| name == workflow::DEAD_END || workflow.source.read(name).is_some();
                 assert!(script.is_none_or(found), "{name}: {script:?}");
             }
         }
-        let (graph, _) = graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md", None).unwrap();
+        let (graph, _) =
+            graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md", None, &BTreeSet::new()).unwrap();
         let (labels, nodes) = &ways(&graph)["review"];
         assert_eq!(*labels, ["Approve", "Changes"]);
         assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);

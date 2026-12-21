@@ -121,6 +121,25 @@ pub fn resumed(state: &mut Map<String, Value>, budget: Option<u64>, now: f64) {
     prepare(state, budget, now, true);
 }
 
+/// A run that goes into the workflow hung on at this house node, the update, afresh: its visits and threads
+/// in there start over, and so does the exit's, the budget and a stop asked for go (prepareUpdate and
+/// restartAttached in agent-fab's runner.ts)
+pub fn housed(state: &mut Map<String, Value>, house: &str, exit: &str, now: f64) {
+    prepare(state, None, now, false);
+    let base = state_text(state, "baseBranch");
+    let context = object(state, "context");
+    context.insert("internal.update_node".into(), house.into());
+    context.insert("update_base".into(), base.into());
+    let inside = |id: &str| id == house || id.strip_prefix(house).is_some_and(|rest| rest.starts_with('/'));
+    object(state, "visits").retain(|id, _| !inside(id) && id != exit);
+    object(state, "threads").retain(|key, _| !key.strip_prefix(house).is_some_and(|rest| rest.starts_with('/')));
+    for key in ["stopRequested", "budgetMs", "error", "finishedAt", "pending", "baseStatus"] {
+        state.shift_remove(key);
+    }
+    let versions = state.get("versions").and_then(Value::as_array).map_or(0, Vec::len);
+    times(state, versions, now);
+}
+
 fn prepare(state: &mut Map<String, Value>, budget: Option<u64>, now: f64, resuming: bool) {
     for (key, value) in [("graph.goal", "goal"), ("internal.run_id", "id"), ("internal.work_dir", "worktree")] {
         let value = state_text(state, value);
@@ -197,17 +216,20 @@ pub fn follow(
     asking: Option<(&Value, usize)>,
     now: f64,
 ) {
-    let mut visits: IndexMap<String, u32> = IndexMap::new();
+    // the visits the run had, as agent-fab keeps them: an update counts those in it afresh, after the others
+    let had = state.get("visits").and_then(Value::as_object).into_iter().flatten();
+    let mut visits: IndexMap<String, u32> =
+        had.map(|(node, n)| (node.clone(), n.as_f64().map_or(0, |n| n as u32))).collect();
     let mut verify = state.get("verifyStarted").and_then(Value::as_bool).unwrap_or(false);
     let before = state.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
     let mut history = vec![];
     for (at, stage) in journal.stages.iter().enumerate() {
-        // a stage counts as a visit, but the one a run stopped in, which it does again
-        *visits.entry(stage.node.clone()).or_default() = stage.visit;
         if let Some(record) = before.get(at).filter(|_| at < kept) {
             history.push(record.clone());
             continue;
         }
+        // a stage counts as a visit, but the one a run stopped in, which it does again
+        *visits.entry(stage.node.clone()).or_default() = stage.visit;
         let kind = shape.kind(&stage.node, stage.kind);
         verify |= match shape.phase(&stage.node) {
             Some(phase) => phase == "verify",
@@ -446,7 +468,9 @@ pub fn before(state: &Map<String, Value>, shape: &Shape) -> Before {
 /// The thread of a node, by its own attributes, as threadKeyOf in agent-fab's runner.ts
 fn thread_of(shape: &Shape, node: &str) -> Option<String> {
     let node = shape.workflow.nodes.get(node).filter(|n| n.kind == "agent")?;
-    let graph = &shape.workflow.attrs;
+    // the nodes of the update take nothing from the run's graph (graphAttrs in agent-fab's model.ts)
+    let none = workflow::Attrs::new();
+    let graph = if node.scope.is_some() { &none } else { &shape.workflow.attrs };
     let fidelity = workflow::text(&node.attrs, "fidelity").or_else(|| workflow::text(graph, "default_fidelity"));
     if fidelity.as_deref() != Some("full") {
         return None;

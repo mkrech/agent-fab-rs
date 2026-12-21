@@ -14,7 +14,7 @@ use runtime::frontend::FileSource;
 pub const DEFAULT: &str = "implement-ticket";
 
 /// agent-fab's own attributes, which Petri is to carry without reading: this program reads them
-const OWN: [&str; 3] = ["budget", "budget_steer", "version"];
+const OWN: [&str; 4] = ["budget", "budget_steer", "version", "phase"];
 
 /// The script of the node that ends a run where no edge leads on
 pub const DEAD_END: &str = "agent-fab:no-edge";
@@ -217,7 +217,16 @@ pub struct Extras {
 }
 
 /// The workflow as Petri takes it, and what this program reads of it itself
+#[cfg(test)]
 pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
+    adapted_housed(workflow, &BTreeSet::new())
+}
+
+/// The same with the nodes of a workflow hung on (housed), the update's, which take nothing from the run's
+/// graph, as graphAttrs in agent-fab's src/workflow/model.ts gives them none: no retry target, and no limit of
+/// visits but their own. As Petri takes the smaller of a node's limit and the graph's, the graph's goes on each
+/// of the other nodes then
+pub fn adapted_housed(workflow: &Workflow, housed: &BTreeSet<String>) -> Result<(String, Extras), String> {
     let text = &workflow.text;
     let dot = parse(&workflow.file, text).map_err(|why| why.to_string())?;
     let mut edits: Vec<(usize, usize, String)> = vec![];
@@ -226,6 +235,8 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
     let mut wrong: Vec<String> = vec![];
     // by node and for the graph (""): the retry targets in their order
     let mut retries: BTreeMap<String, [Option<String>; 2]> = BTreeMap::new();
+    // the graph's limit of visits, where the nodes of a workflow hung on are not to have it
+    let mut graph_limit: Option<String> = None;
     let offsets = Offsets::new(text);
     scan(&dot.statements, &Scope::default(), true, &mut BTreeSet::new(), &mut |found| match found {
         Seen::Own(attr) => {
@@ -236,6 +247,12 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
         }
         Seen::Setting(attr, on) => {
             let yes = boolean(&attr.value);
+            if attr.key == "max_node_visits" && matches!(on, On::Top) && !housed.is_empty() {
+                let start = offsets.of(attr.span.line, attr.span.column);
+                let written = if text[start..].starts_with('"') { attr.key.len() + 2 } else { attr.key.len() };
+                edits.push((start, start + written, format!("\"x.{}\"", attr.key)));
+                graph_limit = Some(attr.value.as_text());
+            }
             let text = attr.value.as_text();
             // as agent-fab checks them; Petri does not see them
             match (attr.key.as_str(), on) {
@@ -317,7 +334,8 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
         let graph = retries.get("").cloned().unwrap_or_default();
         for (node, dead) in dead_ends.into_iter().zip(names) {
             let own = retries.get(node).cloned().unwrap_or_default();
-            let retry = own.into_iter().chain(graph.clone()).flatten().next();
+            let graph = if housed.contains(node) { Default::default() } else { graph.clone() };
+            let retry = own.into_iter().chain(graph).flatten().next();
             let (node, exit) = (quoted_id(node), quoted_id(exit));
             // passed as often as its node is, which has its own limit
             more += &format!(
@@ -327,6 +345,16 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
             if let Some(retry) = retry {
                 more += &format!("    {dead} -> {} [label=\"{RETRY}\"]\n", quoted_id(&retry));
             }
+        }
+        adapted.insert_str(end, &more);
+    }
+    if let Some(limit) = graph_limit {
+        let end = closing_brace(&adapted).ok_or("The workflow has no end")?;
+        let mut more =
+            String::from("\n    // by agent-fab-rs: the graph's limit of visits, but not in what is hung on\n");
+        let others = ways.nodes.keys().filter(|node| !housed.contains(*node) && !extras.limits.contains(*node));
+        for node in others {
+            more += &format!("    {} [max_visits={}]\n", quoted_id(node), quoted_id(&limit));
         }
         adapted.insert_str(end, &more);
     }
@@ -365,6 +393,163 @@ pub fn resumed(text: &str, resume: &super::Resume) -> Result<String, String> {
     let mut text = text.to_string();
     text.insert_str(end, &format!("\n    // by agent-fab-rs: the run goes on\n{added}"));
     Ok(text)
+}
+
+/// The script of the node where a run enters a workflow that agent-fab hangs on, such as the update
+pub const ENTER: &str = "agent-fab:enter";
+/// The script of the house node of such a workflow, where it ends
+pub const HOUSE: &str = "agent-fab:house";
+
+/// A workflow that a run goes through after its own, as the board has it hung on (the update)
+pub struct Attach<'a> {
+    /// The run's workflow as the board has it, with the update hung on
+    pub workflow: &'a crate::workflow::Workflow,
+    pub house: &'a str,
+    /// The run's inputs and context, for the inputs of the workflow hung on
+    pub inputs: &'a serde_json::Map<String, serde_json::Value>,
+    pub context: &'a serde_json::Map<String, serde_json::Value>,
+}
+
+/// What a node of a workflow hung on has where it says nothing: agent-fab's defaults, not the run's graph's,
+/// which Petri would take (graphAttrs in agent-fab's src/workflow/model.ts)
+const NEUTRAL: [(&str, &str); 2] = [("on_failure", "route"), ("max_retries", "0")];
+
+/// What the steps know of a workflow hung on at a house node
+#[derive(Clone, Debug, PartialEq)]
+pub struct House {
+    pub name: String,
+    /// Its goal, as its nodes see it
+    pub goal: String,
+    /// How the run's error begins when it fails in there, as attachedFailure in agent-fab's runner.ts says it
+    pub failed: String,
+}
+
+/// {{ inputs.x }} and {{ context.x }} of a run, as agent-fab renders the templates of a house node's inputs
+fn render(
+    template: &str,
+    inputs: &serde_json::Map<String, serde_json::Value>,
+    context: &serde_json::Map<String, serde_json::Value>,
+) -> String {
+    static PLACE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*(inputs|context)\.([\w.-]+)\s*\}\}").unwrap());
+    PLACE
+        .replace_all(template, |found: &regex::Captures| {
+            let from = if &found[1] == "inputs" { inputs } else { context };
+            crate::node::js_string(from.get(&found[2]).filter(|v| !v.is_null()))
+        })
+        .into_owned()
+}
+
+/// The text of a workflow with one that agent-fab hangs on, for Petri: its nodes as the board has them, the
+/// node where a run enters it and its house node as steps of this program, and the inputs that its nodes see
+/// put in, as their values are when the run goes into it. at: where the run goes on; where that is not the
+/// entry, an edge to the entry that the run does not take keeps Petri from finding the nodes before unreachable
+pub fn with_house(text: &str, attach: &Attach, at: Option<&str>) -> Result<(String, House), String> {
+    let model = attach.workflow;
+    let house = attach.house;
+    let sub = model.subflows.get(house).ok_or_else(|| format!("No workflow is hung on at {house}"))?;
+    let values: Vec<(String, String)> = sub
+        .inputs
+        .iter()
+        .map(|(key, template)| (key.clone(), render(template, attach.inputs, attach.context)))
+        .collect();
+    let mut seen = attach.inputs.clone();
+    seen.extend(values.iter().map(|(key, value)| (key.clone(), value.as_str().into())));
+    let goal = sub.goal.as_deref().map_or_else(
+        || crate::node::js_string(attach.context.get("graph.goal")),
+        |goal| render(goal, &seen, &serde_json::Map::new()),
+    );
+    // the inputs of the house and its goal in the texts of its nodes; those of the run are Petri's
+    static INPUT: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\{\{\s*(?:inputs\.([\w.-]+)|(goal))\s*\}\}").unwrap());
+    let put_in = |text: &str, shell: bool| {
+        INPUT
+            .replace_all(text, |found: &regex::Captures| {
+                let value = match found.get(1) {
+                    Some(key) => values.iter().find(|(k, _)| k == key.as_str()).map(|(_, value)| value),
+                    None => Some(&goal),
+                };
+                match value {
+                    Some(value) if shell => super::quoted(value),
+                    // a value is no template
+                    Some(value) if value.contains('{') => format!("{{% raw %}}{value}{{% endraw %}}"),
+                    Some(value) => value.clone(),
+                    None => found[0].to_string(),
+                }
+            })
+            .into_owned()
+    };
+    let attrs_of = |pairs: Vec<(String, String)>| {
+        pairs
+            .iter()
+            .map(|(key, value)| format!("{}={}", quoted_id(key), quoted_id(value)))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut added =
+        format!("\n    // by agent-fab-rs: the {} at {}, as agent-fab hangs it on\n", sub.name, quoted_id(house));
+    let label =
+        |node: &crate::workflow::Node| crate::workflow::text(&node.attrs, "label").unwrap_or_else(|| node.id.clone());
+    let house_node = model.nodes.get(house).ok_or_else(|| format!("No node {house}"))?;
+    let own = vec![
+        ("shape".into(), "parallelogram".into()),
+        ("label".into(), label(house_node)),
+        ("script".into(), format!("@{HOUSE}")),
+    ];
+    added += &format!("    {} [{}]\n", quoted_id(house), attrs_of(own));
+    for node in model.nodes.values().filter(|node| node.scope.as_deref() == Some(house)) {
+        let pairs: Vec<(String, String)> = if node.kind == "start" {
+            vec![
+                ("shape".into(), "parallelogram".into()),
+                ("label".into(), label(node)),
+                ("script".into(), format!("@{ENTER}")),
+            ]
+        } else {
+            let mut pairs: Vec<(String, String)> = node
+                .attrs
+                .iter()
+                .map(|(key, value)| {
+                    let text = match key.as_str() {
+                        "prompt" | "label" | "goal" => put_in(&value.text, false),
+                        "script" => put_in(&value.text, true),
+                        _ => value.text.clone(),
+                    };
+                    (key.clone(), text)
+                })
+                .collect();
+            // what it does not say itself is not the run's graph's either, but agent-fab's default
+            for (key, neutral) in NEUTRAL {
+                if !node.attrs.contains_key(key) {
+                    pairs.push((key.into(), neutral.into()));
+                }
+            }
+            pairs
+        };
+        added += &format!("    {} [{}]\n", quoted_id(&node.id), attrs_of(pairs));
+    }
+    let inside = |id: &str| id == house || model.nodes.get(id).is_some_and(|n| n.scope.as_deref() == Some(house));
+    for edge in model.edges.iter().filter(|edge| inside(&edge.from)) {
+        let mut pairs: Vec<(String, String)> = edge.attrs.iter().map(|(k, v)| (k.clone(), v.text.clone())).collect();
+        for (key, value) in [("condition", &edge.condition_text), ("thread_id", &edge.thread_id)] {
+            if let (Some(value), Some(pair)) = (value, pairs.iter_mut().find(|(k, _)| k == key)) {
+                pair.1 = value.clone();
+            }
+        }
+        let attrs = if pairs.is_empty() { String::new() } else { format!(" [{}]", attrs_of(pairs)) };
+        added += &format!("    {} -> {}{attrs}\n", quoted_id(&edge.from), quoted_id(&edge.to));
+    }
+    if at != Some(sub.entry.as_str()) {
+        let start = model.nodes.values().find(|node| node.kind == "start" && node.scope.is_none());
+        let start = start.ok_or("The workflow has no start node")?;
+        let condition =
+            quoted_id(&format!("{RESUMED_AT}=\"{}\"", sub.entry.replace('\\', "\\\\").replace('"', "\\\"")));
+        added += &format!("    {} -> {} [condition={condition}]\n", quoted_id(&start.id), quoted_id(&sub.entry));
+    }
+    let end = closing_brace(text).ok_or("The workflow has no end")?;
+    let mut text = text.to_string();
+    text.insert_str(end, &added);
+    let base = crate::node::js_string(attach.context.get("update_base"));
+    let failed = format!("Update with {base} failed");
+    Ok((text, House { name: sub.name.clone(), goal, failed }))
 }
 
 /// true or false, as agent-fab reads them: whatever the case
@@ -503,7 +688,9 @@ fn scan<'a>(
         attrs.iter().copied().filter(is_own).for_each(|attr| each(Seen::Own(attr)));
         match statement {
             Statement::GraphAttrs(_) | Statement::GraphAttr(_) => {
-                let read = |attr: &&Attr| is_own(attr) || RETRY_TARGETS.contains(&attr.key.as_str());
+                let read = |attr: &&Attr| {
+                    is_own(attr) || RETRY_TARGETS.contains(&attr.key.as_str()) || attr.key == "max_node_visits"
+                };
                 for attr in attrs.iter().copied().filter(read) {
                     each(Seen::Setting(attr, if top { On::Top } else { On::Other }));
                 }
@@ -639,6 +826,30 @@ mod tests {
             assert!(adapted.contains(&format!("\"{node}\" -> {dead}\n    {dead} -> \"exit\"\n")), "{adapted}");
         }
         assert!(!adapted.contains(&format!("{DEAD_END_PREFIX}3")));
+    }
+
+    #[test]
+    fn keeps_the_run_s_graph_off_what_is_hung_on() {
+        let text = "digraph W {\n  graph [max_node_visits=2, retry_target=a]\n  start [shape=Mdiamond]\n  \
+                    exit [shape=Msquare]\n  a [script=x]\n  b [script=y, max_visits=5]\n  \"u/c\" [script=z]\n  \
+                    start -> a -> b\n  b -> exit [condition=\"outcome=succeeded\"]\n  \
+                    \"u/c\" -> exit [condition=\"outcome=succeeded\"]\n}\n";
+        let housed = BTreeSet::from(["u/c".to_string()]);
+        let (adapted, extras) = adapted_housed(&own(text), &housed).unwrap();
+        // the graph's limit on the others, the own one stays, and nothing on what is hung on
+        assert!(adapted.contains("graph [\"x.max_node_visits\"=2, retry_target=a]"), "{adapted}");
+        for node in ["start", "exit", "a"] {
+            assert!(adapted.contains(&format!("    \"{node}\" [max_visits=\"2\"]")), "{adapted}");
+        }
+        assert!(!adapted.contains("\"b\" [max_visits") && !adapted.contains("\"u/c\" [max_visits"));
+        assert_eq!(extras.limits, BTreeSet::from(["b".to_string()]));
+        // where no edge leads on: the graph's retry target for its own, not for what is hung on
+        let retry = format!("[label=\"{RETRY}\"]");
+        assert!(adapted.contains(&format!("    agent_fab_no_edge_1 -> \"a\" {retry}")), "{adapted}");
+        assert!(!adapted.contains(&format!("agent_fab_no_edge_2 -> \"a\" {retry}")), "{adapted}");
+        // without a workflow hung on, all is as before
+        let (plain, _) = super::adapted(&own(text)).unwrap();
+        assert!(plain.contains("graph [max_node_visits=2, retry_target=a]") && !plain.contains("max_visits=\"2\""));
     }
 
     #[test]

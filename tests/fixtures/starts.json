@@ -162,6 +162,12 @@
           "status": "failed"
         },
         {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "update"
+        },
+        {
           "call": "resumeBlocker"
         },
         {
@@ -722,6 +728,346 @@
         ".board/workflows/only.dot": "digraph Only {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    ask  [shape=hexagon, label=\"Which way?\"]\n    done [shape=parallelogram, label=\"Done\", script=\"echo done\"]\n\n    start -> ask\n    ask -> done [label=\"Fine\", condition=\"context.fine=yes\"]\n    ask -> exit [condition=\"outcome=failed\"]\n    done -> exit\n}\n"
       },
       "answers": [],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "updates a finished run twice: when it is up to date, and after its base moved on",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        },
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        },
+        {
+          "base": {
+            "files": {
+              "other.txt": "from main\n"
+            },
+            "message": "main moves on"
+          }
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "updateBlocker"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "resolves the conflicts of an update with an agent",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "do": "printf 'start\\nfrom main\\nbuilt\\n' > calc.txt && git add -A && git commit -q --no-edit",
+          "say": "resolved it"
+        },
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "base": {
+            "files": {
+              "calc.txt": "start\nfrom main\n"
+            },
+            "message": "main changes calc.txt"
+          }
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "fails an update whose conflicts stay, and tries it again",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "say": "no idea"
+        },
+        {
+          "say": "no idea"
+        },
+        {
+          "say": "no idea"
+        },
+        {
+          "do": "printf 'start\\nfrom main\\nbuilt\\n' > calc.txt && git add -A && git commit -q --no-edit",
+          "say": "resolved it"
+        },
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "base": {
+            "files": {
+              "calc.txt": "start\nfrom main\n"
+            },
+            "message": "main changes calc.txt"
+          }
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "failed"
+        },
+        {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "goes on with an update that the daemon's stop interrupted",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "hang": true
+        },
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "node": "update/review"
+        },
+        {
+          "restart": true
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "resume"
+        },
+        {
+          "status": "succeeded"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses updates that it cannot make",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"sleep 2; echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "node": "build"
+        },
+        {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "updateBlocker",
+          "args": [
+            "nope"
+          ]
+        },
+        {
+          "call": "update",
+          "args": [
+            "nope"
+          ]
+        },
+        {
+          "base": {
+            "files": {
+              ".board/workflows/lib/update.dot": "digraph Update {\n    start [shape=Mdiamond]\n    start -> nowhere\n}\n"
+            },
+            "message": "main breaks the update"
+          }
+        },
+        {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "update"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "updates with the update of this program where the repo has none",
+      "workflows": false,
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "say": "{\"preferred_next_label\": \"Approve\"}"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "base": {
+            "files": {
+              "other.txt": "from main\n"
+            },
+            "message": "main moves on"
+          }
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "keeps the run's graph out of its update, and ends the run at a failed update",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\", retry_target=\"build\", max_node_visits=1, default_max_retries=2]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", script=\"echo built >> calc.txt\"]\n\n    start -> build -> exit\n}\n",
+        ".board/workflows/lib/update.dot": "digraph Update {\n    graph [goal=\"Up to date with {{ inputs.base }}\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    again [shape=parallelogram, label=\"Again\", script=\"n=$(cat \\\"$(git rev-parse --git-dir)/n\\\" 2>/dev/null || echo 0); n=$((n+1)); echo $n > \\\"$(git rev-parse --git-dir)/n\\\"; test $n -ge 2\"]\n    fail  [shape=parallelogram, label=\"Fail\", script=\"echo FAIL: {{ goal }}; exit 1\"]\n\n    start -> again\n    again -> again [condition=\"outcome=failed\"]\n    again -> fail  [condition=\"outcome=succeeded\"]\n    fail -> exit [condition=\"outcome=succeeded\"]\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "failed"
+        },
+        {
+          "base": {
+            "files": {
+              ".board/workflows/lib/update.dot": "digraph Update {\n    graph [goal=\"Up to date with {{ inputs.base }}\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    again [shape=parallelogram, label=\"Again\", script=\"n=$(cat \\\"$(git rev-parse --git-dir)/n\\\" 2>/dev/null || echo 0); n=$((n+1)); echo $n > \\\"$(git rev-parse --git-dir)/n\\\"; test $n -ge 2\"]\n    fail  [shape=parallelogram, label=\"Fail\", script=\"echo FAIL: {{ goal }}; exit 1\"]\n\n    start -> again\n    again -> again [condition=\"outcome=failed\"]\n    again -> fail  [condition=\"outcome=succeeded\"]\n    fail -> exit\n}\n"
+            },
+            "message": "the update goes on after a failure"
+          }
+        },
+        {
+          "call": "updateBlocker"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "failed"
+        },
+        {
+          "base": {
+            "files": {
+              ".board/workflows/lib/update.dot": "digraph Update {\n    graph [goal=\"Up to date with {{ inputs.base }}\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    again [shape=parallelogram, label=\"Again\", script=\"n=$(cat \\\"$(git rev-parse --git-dir)/n\\\" 2>/dev/null || echo 0); n=$((n+1)); echo $n > \\\"$(git rev-parse --git-dir)/n\\\"; test $n -ge 2\"]\n    fail  [shape=parallelogram, label=\"Fail\", script=\"true\"]\n\n    start -> again\n    again -> again [condition=\"outcome=failed\"]\n    again -> fail  [condition=\"outcome=succeeded\"]\n    fail -> exit\n}\n"
+            },
+            "message": "the update succeeds"
+          }
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        }
+      ],
       "start": [
         "calc/01"
       ]

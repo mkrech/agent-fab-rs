@@ -73,7 +73,7 @@ fn prepare(board: &Board, query: &str) -> Result<(Ticket, Plan, Shape), String> 
     let name = ticket.workflow.clone().unwrap_or(TICKET_WORKFLOW.into());
     let about = |why: String| format!("Ticket {}: {why}", ticket.number);
     let found = run_workflow::find(top, &name).map_err(about)?;
-    let (workflow, errors) = checked(&found).map_err(about)?;
+    let (workflow, errors, _) = checked(&found, top).map_err(about)?;
     // as agent-fab refuses it: with the first error that check finds
     if let Some(error) = errors.first() {
         return Err(about(format!("workflow {} is invalid: {error}", found.name)));
@@ -93,13 +93,22 @@ fn only_pi(board: &Board) -> Result<(), String> {
     Ok(())
 }
 
-/// A workflow as the daemon loads it for a run, and the errors that check finds in it. Those of this program are
-/// checked by its tests, and the files they name are in it, where check would look for them beside them
-fn checked(found: &run_workflow::Workflow) -> Result<(Option<crate::workflow::Workflow>, Vec<String>), String> {
-    let loaded = crate::workflow::load(&found.text, &found.path(), &[])?;
+/// A workflow as the daemon loads it for a run, with the update hung on, and the errors that check finds in it,
+/// then the warnings (loadRunWorkflow in agent-fab's src/workflow/load.ts). Those of this program are checked by
+/// its tests, and the files they name are in it, where check would look for them beside them
+type Checked = (Option<crate::workflow::Workflow>, Vec<String>, Vec<String>);
+
+fn checked(found: &run_workflow::Workflow, repo: &Path) -> Result<Checked, String> {
+    let mut loaded = crate::workflow::load(&found.text, &found.path(), &[])?;
     let bundled = found.source == run_workflow::Source::Bundled;
-    let errors = loaded.diagnostics.into_iter().filter(|d| d.error && !bundled).map(|d| d.message).collect();
-    Ok((loaded.workflow, errors))
+    let errors: Vec<String> =
+        loaded.diagnostics.iter().filter(|d| d.error && !bundled).map(|d| d.message.clone()).collect();
+    let mut warnings: Vec<String> = loaded.diagnostics.iter().filter(|d| !d.error).map(|d| d.message.clone()).collect();
+    if let (Some(workflow), true) = (&mut loaded.workflow, errors.is_empty()) {
+        let (file, update) = crate::workflow::update_of(repo);
+        warnings.extend(crate::workflow::attach_update(workflow, &file, update).into_iter().map(|d| d.message));
+    }
+    Ok((loaded.workflow, errors, warnings))
 }
 
 /// The board's directories, and git's exclude of them, as ensureBoardDirs in agent-fab's manager.ts
@@ -357,7 +366,7 @@ impl Watcher for Follower {
 }
 
 /// Why a run cannot go on where it stopped, as resumeBlocker in agent-fab's manager.ts says it
-pub fn resume_blocker(state: Option<&Map<String, Value>>) -> Option<String> {
+pub fn resume_blocker(repo: &Path, state: Option<&Map<String, Value>>) -> Option<String> {
     let Some(state) = state else { return Some("Run not found".into()) };
     let text = |key: &str| node::js_string(state.get(key));
     if !matches!(state.get("status").and_then(Value::as_str), Some("interrupted" | "cancelled")) {
@@ -378,12 +387,18 @@ pub fn resume_blocker(state: Option<&Map<String, Value>>) -> Option<String> {
         let why = "the delivery is not in agent-fab-rs yet";
         return Some(format!("The run stopped in its delivery as PR/MR, which cannot continue: {why}"));
     }
+    // in the update, it needs the update's file to go on
     if within(state, "internal.update_node") {
-        let why = "the update is not in agent-fab-rs yet";
-        return Some(format!(
-            "The run stopped in its update with {}, which cannot continue: {why}",
-            text("baseBranch")
-        ));
+        let house = state.get("context").and_then(|c| c.get("internal.update_node")).and_then(Value::as_str);
+        let loaded = run_workflow::at(&text("workflowPath")).and_then(|found| checked(&found, repo).ok());
+        let now = loaded.and_then(|(workflow, _, _)| workflow?.update);
+        if now.as_deref() != house {
+            return Some(format!(
+                "The run stopped in its update with {}, which cannot continue: lib/update.dot is missing or changed; \
+                 use u to start the update again",
+                text("baseBranch")
+            ));
+        }
     }
     None
 }
@@ -433,7 +448,7 @@ fn go_on(board: &Arc<Board>, id: &str, resuming: Resuming) -> Result<(), String>
     let (title, base, resumes) = {
         let mut runs = board.runs.lock().unwrap();
         // it may have changed meanwhile
-        if let Some(why) = resume_blocker(runs.get(id)) {
+        if let Some(why) = resume_blocker(Path::new(&board.repo), runs.get(id)) {
             return Err(why);
         }
         let state = runs.get_mut(id).ok_or("Run not found")?;
@@ -462,7 +477,8 @@ fn go_on(board: &Arc<Board>, id: &str, resuming: Resuming) -> Result<(), String>
 
 fn prepare_resume(board: &Board, id: &str) -> Result<Resuming, String> {
     let state = board.runs.lock().unwrap().get(id).cloned();
-    if let Some(why) = resume_blocker(state.as_ref()) {
+    let repo = Path::new(&board.repo);
+    if let Some(why) = resume_blocker(repo, state.as_ref()) {
         return Err(why);
     }
     let state = state.unwrap_or_default();
@@ -470,7 +486,7 @@ fn prepare_resume(board: &Board, id: &str) -> Result<Resuming, String> {
     only_pi(board)?;
     let found = run_workflow::at(&text("workflowPath")).ok_or("The workflow file no longer exists")?;
     // as agent-fab loads it again: the run goes on with the workflow as it is now
-    let (workflow, errors) = checked(&found)?;
+    let (workflow, errors, _) = checked(&found, repo)?;
     let workflow = workflow.filter(|_| errors.is_empty());
     let workflow = workflow.ok_or_else(|| format!("Invalid workflow: {}", errors.join("; ")))?;
     let shape = Shape::of(workflow);
@@ -499,10 +515,166 @@ fn prepare_resume(board: &Board, id: &str) -> Result<Resuming, String> {
         goal: text("goal"),
         inputs: inputs.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
     };
-    let plan = Plan::new(found, ticket, Some(&resume))?;
+    // in the update: with it hung on, as the run had it
+    let plan = match shape.workflow.update.clone().filter(|_| within(&state, "internal.update_node")) {
+        Some(house) => {
+            let context = state.get("context").and_then(Value::as_object).cloned().unwrap_or_default();
+            let attach =
+                run_workflow::Attach { workflow: &shape.workflow, house: &house, inputs: &inputs, context: &context };
+            Plan::housing(found, ticket, &resume, &attach)?
+        }
+        None => Plan::new(found, ticket, Some(&resume))?,
+    };
     let worktree = Worktree::open(Path::new(&text("worktree")))?;
     board_dirs(board)?;
     Ok(Resuming { plan, shape, before, worktree, ticket: ticket.to_string() })
+}
+
+/// The run's workflow with the update hung on, when it can be brought up to date with its base; else why not, as
+/// checkUpdate in agent-fab's manager.ts says it
+fn check_update(board: &Board, id: &str) -> Result<(Map<String, Value>, run_workflow::Workflow, Shape), String> {
+    let state = board.runs.lock().unwrap().get(id).cloned().ok_or("Run not found")?;
+    let text = |key: &str| node::js_string(state.get(key));
+    let status = text("status");
+    if status == "running" || status == "waiting" {
+        return Err("The run is still active".into());
+    }
+    let pr = state.get("context").and_then(|c| c.get("pr_url")).and_then(Value::as_str);
+    if pr.is_some_and(|url| !crate::workflow::trim(url).is_empty()) {
+        return Err("The run was delivered as a pull/merge request; update it there".into());
+    }
+    if state.get("versions").and_then(Value::as_array).is_some_and(|versions| !versions.is_empty()) {
+        return Err("Runs with versions merge their last version; updating would mix later work into it".into());
+    }
+    let retry =
+        status == "failed" && (within(&state, "internal.update_node") || within(&state, "internal.delivery_node"));
+    if status != "succeeded" && !retry {
+        return Err("Only successfully finished runs can be updated (or a failed update tried again)".into());
+    }
+    if !Path::new(&text("worktree")).exists() {
+        return Err(format!("The worktree {} no longer exists", text("worktree")));
+    }
+    let found = run_workflow::at(&text("workflowPath"))
+        .ok_or_else(|| format!("The workflow file {} no longer exists", text("workflowPath")))?;
+    let (workflow, errors, warnings) = checked(&found, Path::new(&board.repo))?;
+    let workflow =
+        workflow.filter(|_| errors.is_empty()).ok_or_else(|| format!("Invalid workflow: {}", errors.join("; ")))?;
+    if workflow.update.is_none() {
+        let unavailable = crate::workflow::UPDATE_UNAVAILABLE;
+        let note = warnings.into_iter().find(|w| w.starts_with(unavailable));
+        return Err(note.unwrap_or_else(|| format!("{unavailable}: lib/update.dot not found")));
+    }
+    Ok((state, found, Shape::of(workflow)))
+}
+
+/// Why a run cannot be brought up to date with its base: updateBlocker in agent-fab's manager.ts
+pub fn update_blocker(board: &Board, id: &str) -> Option<String> {
+    check_update(board, id).err()
+}
+
+/// Brings a finished run up to date with its base: the update that is hung on its workflow runs in its worktree,
+/// as update in agent-fab's manager.ts. The answer is null, as the run goes on in the daemon
+pub async fn update(board: Arc<Board>, id: String) -> Result<Value, String> {
+    // one update of a run at a time, from its check on: a second must not abort the merge of the first, as
+    // agent-fab, which does it all at once, answers it
+    let ticket = {
+        let runs = board.runs.lock().unwrap();
+        let inputs = runs.get(&id).and_then(|state| state.get("inputs"));
+        inputs.and_then(|inputs| inputs.get("ticket")).and_then(Value::as_str).map(String::from)
+    };
+    if let Some(ticket) = &ticket
+        && !board.starting.lock().unwrap().insert(ticket.clone())
+    {
+        return Err("The run is still active".into());
+    }
+    let prepared = {
+        let (board, id) = (board.clone(), id.clone());
+        tokio::task::spawn_blocking(move || prepare_update(&board, &id)).await.map_err(|e| e.to_string())
+    };
+    let updated = prepared.and_then(|prepared| prepared.and_then(|prepared| go_into(&board, &id, prepared)));
+    if let Some(ticket) = &ticket {
+        board.starting.lock().unwrap().remove(ticket);
+    }
+    updated.map(|()| Value::Null)
+}
+
+/// The update as the run goes into it, once it is known that it can
+struct Updating {
+    plan: Plan,
+    shape: Shape,
+    before: Before,
+    worktree: Worktree,
+    ticket: String,
+    state: Map<String, Value>,
+}
+
+fn prepare_update(board: &Board, id: &str) -> Result<Updating, String> {
+    let (mut state, found, shape) = check_update(board, id)?;
+    only_pi(board)?;
+    let text = |state: &Map<String, Value>, key: &str| node::js_string(state.get(key));
+    let worktree = Worktree::open(Path::new(&text(&state, "worktree")))?;
+    // a failed update left its merge going: the next one starts from the run's last commit
+    if worktree.is_merging() {
+        git(&worktree.path, &["merge", "--abort"])?;
+    }
+    let house = shape.workflow.update.clone().unwrap_or_default();
+    let sub = shape.workflow.subflows.get(&house).cloned().ok_or("The update is not hung on")?;
+    let start = shape.workflow.nodes.values().find(|n| n.kind == "start" && n.scope.is_none());
+    let start = start.ok_or("Workflow has no start node")?.id.clone();
+    let exit = shape.workflow.nodes.values().find(|n| n.kind == "exit" && n.scope.is_none());
+    let exit = exit.map(|n| n.id.clone()).unwrap_or_default();
+    live::housed(&mut state, &house, &exit, now_ms());
+    let mut before = live::before(&state, &shape);
+    before.at = sub.entry.clone();
+    let inputs = state.get("inputs").and_then(Value::as_object).cloned().unwrap_or_default();
+    let context = state.get("context").and_then(Value::as_object).cloned().unwrap_or_default();
+    let ticket = inputs.get("ticket").and_then(Value::as_str).unwrap_or_default().to_string();
+    let resume = Resume {
+        start,
+        at: Some(sub.entry.clone()),
+        attrs: vec![],
+        goal: text(&state, "goal"),
+        inputs: inputs.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
+    };
+    let attach = run_workflow::Attach { workflow: &shape.workflow, house: &house, inputs: &inputs, context: &context };
+    let plan = Plan::housing(found, &ticket, &resume, &attach)?;
+    board_dirs(board)?;
+    Ok(Updating { plan, shape, before, worktree, ticket, state })
+}
+
+fn go_into(board: &Arc<Board>, id: &str, updating: Updating) -> Result<(), String> {
+    if board.shutting_down.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("The daemon is stopping".into());
+    }
+    let Updating { plan, shape, before, worktree, ticket, state } = updating;
+    let (title, base) = (node::js_string(state.get("title")), node::js_string(state.get("baseBranch")));
+    {
+        let mut runs = board.runs.lock().unwrap();
+        // it may have changed meanwhile
+        let now = runs.get(id).map(|s| node::js_string(s.get("status")));
+        if matches!(now.as_deref(), Some("running" | "waiting")) {
+            return Err("The run is still active".into());
+        }
+        runs.put(state);
+    }
+    board.save(id);
+    board.touched(id);
+    let sessions = board.board_dir.join("sessions").join(id);
+    let n = std::fs::read_dir(&sessions).map_or(0, |entries| entries.count());
+    let given = Given {
+        id: id.to_string(),
+        title,
+        ticket,
+        base,
+        worktree,
+        // Petri's history of the update: one of its own
+        dir: sessions.join(format!("update-{n}")),
+        sessions,
+        pi: board.pi.clone(),
+        before: Some(before),
+    };
+    drop(launch(board, id, plan, shape, given));
+    Ok(())
 }
 
 #[cfg(test)]
@@ -510,7 +682,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn does_not_go_on_in_a_delivery_or_an_update() {
+    fn does_not_go_on_in_a_delivery_or_a_changed_update() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("w.dot");
         std::fs::write(&file, "digraph W {}").unwrap();
@@ -525,10 +697,11 @@ mod tests {
             });
             state.as_object().unwrap().clone()
         };
-        let why = |node: &str, key: &str| resume_blocker(Some(&state(node, key)));
+        let why = |node: &str, key: &str| resume_blocker(dir.path(), Some(&state(node, key)));
         assert_eq!(why("implement", "internal.delivery_node"), None);
         assert_eq!(why("deliverer", "internal.delivery_node"), None);
         assert!(why("deliver/push", "internal.delivery_node").unwrap().starts_with("The run stopped in its delivery"));
+        // the workflow cannot be read: no update is hung on, not the one the run went into
         assert!(why("deliver", "internal.update_node").unwrap().starts_with("The run stopped in its update with main"));
     }
 }
