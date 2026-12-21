@@ -3,6 +3,7 @@
 
 pub mod condition;
 pub mod dot;
+pub mod select;
 pub mod text;
 pub mod validate;
 

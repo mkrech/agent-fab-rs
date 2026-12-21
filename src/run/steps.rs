@@ -16,7 +16,9 @@ use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
 use tokio::sync::{Mutex, Notify};
 
-use super::journal::{About, Journal, Version, first, last, routing_contract};
+use crate::workflow::select::same_label;
+
+use super::journal::{About, Journal, ThreadInfo, Version, first, last, now_ms, routing_contract};
 use super::pi::{Failure, Pi};
 use super::process::end;
 use super::quoted;
@@ -54,6 +56,27 @@ pub struct Run {
     pub state: Mutex<State>,
     /// Called when the run is to end at once
     pub stop: Notify,
+    /// Who follows the run as it goes: the daemon, which shows it on the board. The run says nothing itself then
+    pub watcher: Option<Arc<dyn Watcher>>,
+}
+
+/// Follows a run as it goes
+pub trait Watcher: Send + Sync {
+    /// After each change of its journal
+    fn changed(&self, journal: &Journal);
+
+    /// Why a stage that ended goes where it goes, as agent-fab says it
+    /// and where to
+    fn route(
+        &self,
+        _node: &str,
+        _status: &str,
+        _label: Option<&str>,
+        _next: &[String],
+        _context: &Map<String, Value>,
+    ) -> Option<(String, Option<String>)> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -78,6 +101,8 @@ struct Thread {
     file: Option<String>,
     /// Its last stage, by its place in the history
     last: Option<usize>,
+    /// Whether this stage opened its pi, and then whether it went on with the session of an earlier one
+    opened: Option<bool>,
 }
 
 impl State {
@@ -141,9 +166,29 @@ fn time_limit(config: &AgentConfig) -> Option<u64> {
 }
 
 impl Run {
+    /// What the run says of itself, when nobody follows it
+    fn say(&self, text: &str) {
+        if self.watcher.is_none() {
+            note(text);
+        }
+    }
+
+    /// Tells who follows it
+    pub fn changed(&self, journal: &Journal) {
+        if let Some(watcher) = &self.watcher {
+            watcher.changed(journal);
+        }
+    }
+
     fn begin(&self, state: &mut State, node: &str, kind: &'static str) -> Begun {
-        note(&format!("  {node}"));
-        Begun { at: state.journal.begin(node, kind), head: self.worktree.head(), time: Instant::now() }
+        self.say(&format!("  {node}"));
+        let at = state.journal.begin(node, kind);
+        // where the run is, as agent-fab notes it when it enters a node
+        let visit = state.journal.stages[at].visit;
+        state.journal.context.insert("current_node".into(), node.into());
+        state.journal.context.insert("internal.node_visit_count".into(), visit.into());
+        self.changed(&state.journal);
+        Begun { at, head: self.worktree.head(), time: Instant::now() }
     }
 
     /// The commit, the history, and what Petri is told
@@ -163,13 +208,16 @@ impl Run {
             Ok(end) => {
                 let message = format!("agent-fab({}): {node} #{}", self.about.id, stage.visit);
                 if let Err(why) = self.worktree.commit(&message) {
-                    note(&format!("    no commit: {why}"));
+                    self.say(&format!("    no commit: {why}"));
                 }
                 end
             }
             Err(Trouble::Failed(why)) => End::failed(why, "error"),
             Err(Trouble::Cancelled) => {
                 stage.status = if state.fatal.is_some() { "failed" } else { "cancelled" }.into();
+                stage.ended_at = Some(now_ms());
+                stage.error = state.fatal.clone();
+                self.changed(&state.journal);
                 return Outcome::new(Status::Cancelled, json!({}));
             }
         };
@@ -191,11 +239,12 @@ impl Run {
         stage.status = outcome.clone();
         stage.summary = summary;
         stage.reason = verdict.reason.clone();
+        stage.ended_at = Some(now_ms());
         let more = match (&stage.reason, &stage.summary) {
             (Some(text), _) | (None, Some(text)) => format!(": {text}"),
             _ => String::new(),
         };
-        note(&format!("    {outcome}{more}"));
+        self.say(&format!("    {outcome}{more}"));
 
         // with it the edge of a review sends the run back to the checks when the review changed files
         let changed = begun.head.is_some() && begun.head != self.worktree.head();
@@ -203,16 +252,29 @@ impl Run {
         // for an edge further on that depends on this verdict, e.g. of the first of two reviews
         let label = verdict.label.as_deref().map(|label| self.label(node, label));
         // none, as in agent-fab: for Petri a missing value is null
-        let chosen = (format!("internal.label.{node}"), label.map_or(Value::Null, Value::from));
+        let chosen = (format!("internal.label.{node}"), label.clone().map_or(Value::Null, Value::from));
         updates.extend(state.label.replace(chosen));
         updates.extend(self.times(journal.versions.len(), visit));
         updates.insert("current_node".into(), node.into());
+        let label_key = format!("internal.label.{node}");
+        let earlier_label = journal.context.get(&label_key).cloned();
         for (key, value) in &updates {
             if value.is_null() {
                 journal.context.shift_remove(key);
             } else {
                 journal.context.insert(key.clone(), value.clone());
             }
+        }
+        if let Some(watcher) = &self.watcher {
+            // agent-fab chooses before it notes the label of this stage
+            let mut context = journal.context.clone();
+            match earlier_label {
+                Some(label) => drop(context.insert(label_key.clone(), label)),
+                None => drop(context.shift_remove(&label_key)),
+            }
+            let label = verdict.label.as_deref();
+            let route = watcher.route(node, &outcome, label, &verdict.next, &context);
+            (journal.stages[begun.at].route, journal.stages[begun.at].next) = route.unzip();
         }
         journal.context.insert("outcome".into(), outcome.as_str().into());
         journal.context.shift_remove("preferred_label");
@@ -221,6 +283,11 @@ impl Run {
         if let Some(label) = verdict.label {
             journal.context.insert("preferred_label".into(), label.as_str().into());
             output["preferred_label"] = label.into();
+        }
+        // where agent-fab notes it, once the edge is chosen; Petri's context gets it with the next stage
+        match label {
+            Some(label) => drop(journal.context.insert(label_key, label.into())),
+            None => drop(journal.context.shift_remove(&label_key)),
         }
         if !verdict.next.is_empty() {
             output["suggested_next_ids"] = verdict.next.into();
@@ -231,6 +298,7 @@ impl Run {
             "skipped" => Status::Skipped,
             _ => Status::Success,
         };
+        self.changed(journal);
         let mut told = Outcome::new(status, output);
         told.context_updates = updates.into_iter().map(|(key, value)| (key.into(), value)).collect();
         told
@@ -241,7 +309,7 @@ impl Run {
         let n = versions.len() + 1;
         let head = self.worktree.head()?;
         if let Some(last) = versions.last().filter(|last| last.commit == head.trim()) {
-            note(&format!("    no change since v{}, no new version", last.n));
+            self.say(&format!("    no change since v{}, no new version", last.n));
             return None;
         }
         let tag = format!("run/{}/v{n}", self.about.id);
@@ -249,10 +317,10 @@ impl Run {
         match self.worktree.tag(&tag, &message) {
             Ok(commit) => {
                 let seconds = self.started.elapsed().as_secs_f64();
-                Some(Version { n, tag, commit, node: node.into(), seconds })
+                Some(Version { n, tag, commit, node: node.into(), seconds, at: now_ms() })
             }
             Err(why) => {
-                note(&format!("    version v{n} could not be tagged: {why}"));
+                self.say(&format!("    version v{n} could not be tagged: {why}"));
                 None
             }
         }
@@ -386,12 +454,25 @@ impl Run {
     ) -> Result<End, Trouble> {
         let key = thread_of(config);
         let mut thread = key.as_ref().and_then(|key| state.threads.remove(key)).unwrap_or_default();
+        thread.opened = None;
         let env = ctx.env.clone();
         let steer = self.time_up().filter(|_| !state.steered);
-        let answer = tokio::select! {
-            answer = self.ask(config, &*env, &state.journal, at, &mut thread, steer) => Some(answer),
-            () = wait(time_limit(config)) => None,
-            () = cancelled(ctx) => Some(Err(Trouble::Cancelled.into())),
+        // the session first, which the board shows before the agent answers, as agent-fab does
+        let opened = tokio::select! {
+            opened = self.open(config, &*env, &mut thread) => opened,
+            () = cancelled(ctx) => Err(Trouble::Cancelled),
+        };
+        if opened.is_ok() {
+            self.noted(state, key.as_deref(), at, &thread);
+            self.changed(&state.journal);
+        }
+        let answer = match opened {
+            Err(trouble) => Some(Err(trouble.into())),
+            Ok(()) => tokio::select! {
+                answer = self.ask(config, &state.journal, at, &mut thread, steer) => Some(answer),
+                () = wait(time_limit(config)) => None,
+                () = cancelled(ctx) => Some(Err(Trouble::Cancelled.into())),
+            },
         };
         let ended = match answer {
             Some(Ok(end)) => Ok(end),
@@ -421,7 +502,7 @@ impl Run {
                 Err(Trouble::Cancelled)
             }
             Some(Err(Asking::Stopped)) => {
-                note("    pi stopped it, so the run ends");
+                self.say("    pi stopped it, so the run ends");
                 self.stop.notify_one();
                 cancelled(ctx).await;
                 Err(Trouble::Cancelled)
@@ -434,10 +515,11 @@ impl Run {
                 Err(trouble)
             }
         };
+        self.count(state, key.as_deref(), at, &thread);
         if let Some(pi) = thread.pi.as_mut() {
             pi.steer = None;
             if std::mem::take(&mut pi.steered) {
-                note("    the time is up, and the agent was told");
+                self.say("    the time is up, and the agent was told");
                 state.steered = true;
             }
         }
@@ -454,32 +536,72 @@ impl Run {
         ended
     }
 
-    async fn ask(
+    /// The key of what a stage's session used
+    fn stats_key(journal: &Journal, key: Option<&str>, at: usize) -> String {
+        match key {
+            Some(key) => key.to_string(),
+            None => format!("{}#{}", journal.stages[at].node, journal.stages[at].visit),
+        }
+    }
+
+    /// The thread a stage's session is of, as agent-fab keeps it before it asks the agent
+    fn noted(&self, state: &mut State, key: Option<&str>, at: usize, thread: &Thread) {
+        let journal = &mut state.journal;
+        if thread.opened == Some(false) {
+            journal.opened(&Run::stats_key(journal, key, at));
+        }
+        if let (Some(key), Some(goes_on)) = (key, thread.opened) {
+            let earlier = journal.threads.get(key).and_then(|info| info.stats);
+            let stats = if goes_on { earlier } else { None };
+            journal.threads.insert(key.into(), ThreadInfo { resume: thread.file.clone(), last_index: at, stats });
+        } else if let Some(info) = key.and_then(|key| journal.threads.get_mut(key)) {
+            info.last_index = at;
+        }
+    }
+
+    /// What the stage's session used, as agent-fab keeps it
+    fn count(&self, state: &mut State, key: Option<&str>, at: usize, thread: &Thread) {
+        let journal = &mut state.journal;
+        if let Some(stats) = thread.pi.as_ref().and_then(|pi| pi.stats) {
+            journal.used(&Run::stats_key(journal, key, at), stats);
+        }
+    }
+
+    /// pi for the stage, unless its thread has one
+    async fn open(
         &self,
         config: &AgentConfig,
         env: &dyn runtime::executor::ExecEnv,
+        thread: &mut Thread,
+    ) -> Result<(), Trouble> {
+        if thread.pi.is_some() {
+            return Ok(());
+        }
+        let session = thread.file.as_deref().filter(|file| Path::new(file).exists());
+        let of = thread_of(config);
+        let name = format!("agent-fab · {} · {}", self.title, of.as_deref().unwrap_or(&config.node));
+        let model =
+            [("--provider", &config.provider), ("--model", &config.model), ("--thinking", &config.reasoning_effort)];
+        let more: Vec<String> =
+            model.into_iter().filter_map(|(flag, v)| Some([flag.into(), v.clone()?])).flatten().collect();
+        let pi = Pi::open(env, &self.pi, &self.sessions, &name, session, &more).await.map_err(Trouble::Failed)?;
+        let goes_on = session.is_some() && pi.file.is_some();
+        thread.file = pi.file.clone();
+        thread.pi = Some(pi);
+        thread.opened = Some(goes_on);
+        Ok(())
+    }
+
+    async fn ask(
+        &self,
+        config: &AgentConfig,
         journal: &Journal,
         at: usize,
         thread: &mut Thread,
         steer: Option<tokio::time::Instant>,
     ) -> Result<End, Asking> {
-        let mut goes_on = thread.pi.is_some();
-        if thread.pi.is_none() {
-            let session = thread.file.as_deref().filter(|file| Path::new(file).exists());
-            let of = thread_of(config);
-            let name = format!("agent-fab · {} · {}", self.title, of.as_deref().unwrap_or(&config.node));
-            let model = [
-                ("--provider", &config.provider),
-                ("--model", &config.model),
-                ("--thinking", &config.reasoning_effort),
-            ];
-            let more: Vec<String> =
-                model.into_iter().filter_map(|(flag, v)| Some([flag.into(), v.clone()?])).flatten().collect();
-            let pi = Pi::open(env, &self.pi, &self.sessions, &name, session, &more).await.map_err(Trouble::Failed)?;
-            goes_on = session.is_some() && pi.file.is_some();
-            thread.file = pi.file.clone();
-            thread.pi = Some(pi);
-        }
+        // an open pi of the thread goes on with its session
+        let goes_on = thread.opened.unwrap_or(true);
         let Some(pi) = &mut thread.pi else { return Err(Trouble::Failed("no pi".into()).into()) };
         pi.steer = steer.map(|at| (at, TIME_UP.into()));
         let unseen = thread.last.map(|last| last + 1);
@@ -564,19 +686,6 @@ fn with_inputs(script: &str, ticket: &str) -> String {
     INPUT.replace_all(script, |_: &Captures| quoted.clone()).into_owned()
 }
 
-/// As agent-fab compares labels: without a shortcut such as "[A] ", and whatever the case
-fn same_label(a: &str, b: &str) -> bool {
-    static SHORTCUT: LazyLock<[Regex; 3]> = LazyLock::new(|| {
-        [r"^\[(\w)\]\s*(.*)$", r"^(\w)\)\s*(.*)$", r"^(\w)\s+-\s+(.*)$"].map(|re| Regex::new(re).unwrap())
-    });
-    let plain = |label: &str| {
-        let label = label.trim();
-        let text = SHORTCUT.iter().find_map(|re| Some(re.captures(label)?.get(2)?.as_str().trim().to_string()));
-        text.unwrap_or_else(|| label.into()).to_lowercase()
-    };
-    plain(a) == plain(b)
-}
-
 /// A line "FAIL: …" in the output says more than the exit code
 fn fail_line(output: &str) -> Option<String> {
     static FAIL: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*(?:FAIL|ERROR|Fehler):\s*(\S.*)$").unwrap());
@@ -617,16 +726,29 @@ impl Step for StageStep {
                 let journal = &mut run.state.lock().await.journal;
                 let at = journal.begin(&config.node, kind);
                 journal.stages[at].status = "succeeded".into();
+                journal.stages[at].ended_at = Some(now_ms());
                 // as agent-fab has them from the start of the run
                 let mut updates = Map::new();
+                let mut times = run.times(journal.versions.len(), journal.stages[at].visit);
+                let visits = times.shift_remove("internal.node_visit_count");
                 if kind == "start" {
                     updates.insert("internal.run_id".into(), run.about.id.as_str().into());
                     updates.insert("internal.work_dir".into(), run.worktree.path.to_string_lossy().into());
-                    updates.extend(run.times(journal.versions.len(), journal.stages[at].visit));
+                    updates.extend(times);
                 }
+                // in agent-fab's order: where the run is as it enters the node, then how the stage went
                 updates.insert("current_node".into(), config.node.as_str().into());
+                updates.extend(visits.map(|visits| ("internal.node_visit_count".to_string(), visits)));
+                if kind == "start" {
+                    updates.insert("internal.stage_changed".into(), false.into());
+                }
                 journal.context.extend(updates.clone());
+                if let Some(watcher) = &run.watcher.as_ref().filter(|_| kind == "start") {
+                    let route = watcher.route(&config.node, "succeeded", None, &[], &journal.context);
+                    (journal.stages[at].route, journal.stages[at].next) = route.unzip();
+                }
                 journal.context.insert("outcome".into(), "succeeded".into());
+                run.changed(journal);
                 let mut told = Outcome::new(Status::Success, json!({ "outcome": "succeeded" }));
                 told.context_updates = updates.into_iter().map(|(key, value)| (key.into(), value)).collect();
                 told
@@ -749,7 +871,9 @@ impl Step for CommandStep {
         let begun = run.begin(&mut state, &config.node, "command");
         let ended = run.command(&config, &mut ctx).await;
         let told = run.finish(&mut state, &config.node, begun, ended, Map::new());
-        config.failure.applied(told, &mut state.journal)
+        let told = config.failure.applied(told, &mut state.journal);
+        run.changed(&state.journal);
+        told
     }
 }
 
@@ -781,13 +905,25 @@ impl Step for AgentStep {
         let Some(run) = run_of(&ctx) else { return no_run() };
         let mut state = run.state.lock().await;
         let begun = run.begin(&mut state, &config.node, "agent");
-        let ended = run.agent(&config, &mut ctx, &mut state, begun.at).await;
         let fidelity = config.fidelity.clone().unwrap_or_else(|| "compact".into());
         let mut more = Map::new();
         more.insert("internal.fidelity".into(), fidelity.into());
         more.extend(thread_of(&config).map(|key| ("internal.thread_id".into(), key.into())));
+        // as agent-fab notes them before it asks the agent
+        state.journal.context.extend(more.clone());
+        if config.model.is_some() {
+            state.journal.model = config.model.clone();
+        }
+        state.journal.asked = true;
+        let ended = run.agent(&config, &mut ctx, &mut state, begun.at).await;
+        // as agent-fab has it of a stage that came to an end of its own
+        if ended.is_ok() {
+            state.journal.stages[begun.at].model = config.model.clone();
+        }
         let told = run.finish(&mut state, &config.node, begun, ended, more);
-        config.failure.applied(told, &mut state.journal)
+        let told = config.failure.applied(told, &mut state.journal);
+        run.changed(&state.journal);
+        told
     }
 }
 

@@ -1,16 +1,16 @@
 //! agent-fab-rs run: the run of a ticket without agent-fab's daemon, in this process. Petri goes through the
 //! workflow; worktree, commits, pi and isolation are from here.
 
-mod backlog;
+pub mod backlog;
 mod isolation;
-mod journal;
+pub mod journal;
 mod login;
 mod pi;
 mod process;
 mod routing;
 mod steps;
-mod workflow;
-mod worktree;
+pub mod workflow;
+pub mod worktree;
 
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
@@ -34,7 +34,8 @@ use isolation::{Fence, GIT_SETTINGS, Srt, TEMPORARY};
 use journal::{About, Journal};
 use login::Login;
 use process::Place;
-use steps::{AgentStep, CommandStep, Run, StageStep, State};
+use steps::{AgentStep, CommandStep, StageStep, State};
+pub use steps::{Run, Watcher};
 use workflow::{Extras, Files, Workflow};
 use worktree::{Worktree, current_branch, git};
 
@@ -136,6 +137,7 @@ pub fn run(
         started: std::time::Instant::now(),
         state: Default::default(),
         stop: Default::default(),
+        watcher: None,
     };
     let ended = follow(graph, run, place, login, &dir);
     let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
@@ -379,11 +381,12 @@ fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
     graph.nodes.iter().map(|node| (node.name.to_string(), of(&node.meta))).collect()
 }
 
-struct Ended {
-    status: &'static str,
-    error: Option<String>,
-    journal: Journal,
-    uncommitted: Option<String>,
+pub struct Ended {
+    pub status: &'static str,
+    pub error: Option<String>,
+    pub journal: Journal,
+    /// Why there is more in the worktree than on the branch
+    pub uncommitted: Option<String>,
 }
 
 /// Those that are to end a run. One that is ignored stays so: nohup has the hangup ignored, and a shell the
@@ -412,9 +415,19 @@ async fn any(signals: &mut [Signal]) {
 }
 
 #[tokio::main]
-async fn follow(graph: Graph, run: Run, place: Place, mut login: Option<Login>, dir: &Path) -> Result<Ended, String> {
-    let mut signals = signals()?;
-    let run = Arc::new(run);
+async fn follow(graph: Graph, run: Run, place: Place, login: Option<Login>, dir: &Path) -> Result<Ended, String> {
+    drive(graph, Arc::new(run), place, login, dir, signals()?).await
+}
+
+/// Goes through the workflow until the run ends: by itself, by one of these signals, or when it is told to stop
+async fn drive(
+    graph: Graph,
+    run: Arc<Run>,
+    place: Place,
+    mut login: Option<Login>,
+    dir: &Path,
+    mut signals: Vec<Signal>,
+) -> Result<Ended, String> {
     let mut options = RunOptions::new(dir.join("petri"));
     options.verify_replay = false;
     let runtime = engine().options(options).executor(place).capability(run.clone());
@@ -454,6 +467,94 @@ async fn follow(graph: Graph, run: Run, place: Place, mut login: Option<Login>, 
         (None, RunStatus::Failed) => ("failed", Some(why_failed(&report.state, &journal, &run.extras, dead_end))),
     };
     Ok(Ended { status, error, journal, uncommitted })
+}
+
+/// A ticket's workflow as Petri runs it, for the daemon
+pub struct Plan {
+    graph: Graph,
+    extras: Extras,
+    workflow: Workflow,
+    /// Of the graph, which the board shows
+    pub name: String,
+    pub goal: String,
+}
+
+impl Plan {
+    /// How long a run of it may take, in ms, if the workflow says
+    pub fn budget_ms(&self) -> Option<u64> {
+        self.extras.budget_ms
+    }
+}
+
+impl Plan {
+    /// A workflow that workflow::find found, for this ticket; the error says why it cannot run it
+    pub fn new(workflow: Workflow, ticket: &str) -> Result<Plan, String> {
+        let (graph, extras) = graph(&workflow, ticket)?;
+        let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
+        let (name, goal) = (param("attractor.workflow"), param("goal"));
+        Ok(Plan { graph, extras, workflow, name, goal })
+    }
+
+    /// The file of the workflow
+    pub fn file(&self) -> PathBuf {
+        self.workflow.path()
+    }
+}
+
+/// What the daemon gives a run: it is in its worktree already, with its branch
+pub struct Given {
+    pub id: String,
+    pub title: String,
+    pub ticket: String,
+    pub base: String,
+    pub worktree: Worktree,
+    /// For pi's sessions
+    pub sessions: PathBuf,
+    /// For Petri's history of the run
+    pub dir: PathBuf,
+    pub pi: String,
+}
+
+/// The run of a ticket in the daemon, which it follows as it goes and can stop; the future goes through it
+pub fn in_daemon(
+    plan: Plan,
+    given: Given,
+    watcher: Arc<dyn Watcher>,
+) -> (Arc<Run>, impl std::future::Future<Output = Result<Ended, String>>) {
+    let Given { id, title, ticket, base, worktree, sessions, dir, pi } = given;
+    let branch = format!("run/{id}");
+    let about = About {
+        id: id.clone(),
+        workflow: plan.name.clone(),
+        goal: plan.goal.clone(),
+        branch: branch.clone(),
+        base: base.clone(),
+    };
+    let vars = [("RUN_ID", &id), ("TITLE", &title), ("BRANCH", &branch), ("BASE_BRANCH", &base)];
+    let both = |(name, value): (&str, &String)| ["AGENT_FAB", "PI_FAB"].map(|p| (format!("{p}_{name}"), value.clone()));
+    let place = Place {
+        worktree: worktree.path.to_string_lossy().into_owned(),
+        env: vars.into_iter().flat_map(both).collect(),
+        fence: vec![],
+    };
+    let run = Arc::new(Run {
+        about,
+        title,
+        ticket,
+        worktree,
+        pi,
+        sessions,
+        ways: ways(&plan.graph),
+        source: plan.workflow.source.clone(),
+        extras: plan.extras,
+        started: std::time::Instant::now(),
+        state: Default::default(),
+        stop: Default::default(),
+        watcher: Some(watcher),
+    });
+    let driving = run.clone();
+    let graph = plan.graph;
+    (run, async move { drive(graph, driving, place, None, &dir, vec![]).await })
 }
 
 /// As agent-fab says it. dead_end: no edge led on

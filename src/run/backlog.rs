@@ -1,64 +1,123 @@
-//! The tickets of a repo, read from its files as agent-fab's daemon does it, for a run without the daemon.
+//! The tickets of a repo, read from its files as agent-fab's daemon does it: for a run without the daemon, and
+//! for the daemon's own start.
 
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::LazyLock;
 
 use regex::Regex;
+use serde_json::{Value, json};
 
 use super::worktree::git;
+use crate::node::js_string;
 
 const DIR: &str = ".scratch";
 const DONE: [&str; 4] = ["resolved", "done", "closed", "wontfix"];
 /// Larger files are no tickets
 const MAX_BYTES: u64 = 256 * 1024;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Ticket {
     /// <feature>/<NN>
     pub id: String,
+    pub feature: String,
     pub number: String,
     pub title: String,
     /// From the top of the repo
     pub path: String,
     /// The one it names, if any
     pub workflow: Option<String>,
-    status: String,
-    blocked_by: Vec<String>,
+    pub status: String,
+    /// The parts of its Blocked by line, as written
+    blocked_raw: Vec<String>,
+    /// Numbers of the tickets it waits for, or a blocker as written that no ticket is
+    pub blocked_by: Vec<String>,
+    /// Those of them that are still open
+    pub open_blockers: Vec<String>,
+    /// ready, blocked or waiting
+    pub state: &'static str,
+    /// Its criteria that are done, of all
+    pub criteria: (usize, usize),
+    pub uncommitted: bool,
+    pub warnings: Vec<String>,
+}
+
+/// The run that a ticket has on the board, as its state has them
+pub struct TicketRun {
+    pub id: Value,
+    pub status: Value,
+}
+
+impl Ticket {
+    /// As the daemon gives it after a start: summarizeTicket, without the start blocker of a ticket that just
+    /// began
+    pub fn summary(&self, run: Option<&TicketRun>) -> Value {
+        let mut summary = json!({
+            "id": self.id,
+            "feature": self.feature,
+            "number": self.number,
+            "title": self.title,
+            "status": self.status,
+            "state": self.state,
+            "blockedBy": self.open_blockers,
+            "criteria": { "done": self.criteria.0, "total": self.criteria.1 },
+        });
+        if let Some(workflow) = &self.workflow {
+            summary["workflow"] = workflow.as_str().into();
+        }
+        summary["path"] = self.path.as_str().into();
+        summary["uncommitted"] = self.uncommitted.into();
+        summary["warnings"] = self.warnings.clone().into();
+        if let Some(run) = run {
+            summary["run"] = json!({ "id": run.id, "status": run.status });
+        }
+        summary
+    }
+
+    /// Why no run can start for it, as agent-fab says it. run: the one it has already, with its status
+    pub fn start_blocker(&self, run: Option<&TicketRun>) -> Option<String> {
+        let number = &self.number;
+        if is_done(&self.status) {
+            return Some(format!("Ticket {number} is {}: nothing to start", self.status));
+        }
+        if let Some(run) = run {
+            let (id, status) = (js_string(Some(&run.id)), js_string(Some(&run.status)));
+            return Some(format!("Ticket {number} already has run {id} ({status}); discard it with d to start again"));
+        }
+        if self.uncommitted {
+            return Some(format!(
+                "Ticket {number} is not committed: runs see only committed files. Commit {} first",
+                self.path
+            ));
+        }
+        if self.state == "blocked" {
+            return Some(format!("Ticket {number} is blocked by {}: merge those first", self.open_blockers.join(", ")));
+        }
+        if self.state == "waiting" {
+            let status = if self.status.is_empty() { "without a Status" } else { &self.status };
+            return Some(format!("Ticket {number} is {status}, not ready-for-agent"));
+        }
+        None
+    }
 }
 
 /// A ticket by id ("calc/03"), path, or number when only one feature has it, when a run can start for it
 pub fn startable(repo: &Path, query: &str) -> Result<Ticket, String> {
-    let mut tickets = tickets(repo);
+    let mut tickets = load(repo, true)?;
     let at = find(&tickets, query)?;
-    let ticket = &tickets[at];
-    let number = &ticket.number;
-    if is_done(&ticket.status) {
-        return Err(format!("Ticket {number} is {}: nothing to start", ticket.status));
+    match tickets[at].start_blocker(None) {
+        Some(why) => Err(why),
+        None => Ok(tickets.swap_remove(at)),
     }
-    if uncommitted(repo)?.contains(&ticket.path) {
-        return Err(format!(
-            "Ticket {number} is not committed: runs see only committed files. Commit {} first",
-            ticket.path
-        ));
-    }
-    let open = open_blockers(ticket, &tickets);
-    if !open.is_empty() {
-        return Err(format!("Ticket {number} is blocked by {}: merge those first", open.join(", ")));
-    }
-    if ticket.status != "ready-for-agent" {
-        let status = if ticket.status.is_empty() { "without a Status" } else { &ticket.status };
-        return Err(format!("Ticket {number} is {status}, not ready-for-agent"));
-    }
-    Ok(tickets.swap_remove(at))
 }
 
 fn is_done(status: &str) -> bool {
     DONE.contains(&status)
 }
 
-fn find(tickets: &[Ticket], query: &str) -> Result<usize, String> {
-    let query = query.trim().trim_start_matches('#');
+/// The ticket that a query names, as the daemon finds it
+pub fn find(tickets: &[Ticket], query: &str) -> Result<usize, String> {
+    let query = query.trim().strip_prefix('#').unwrap_or(query.trim());
     if let Some(at) = tickets.iter().position(|t| t.id == query || t.path == query) {
         return Ok(at);
     }
@@ -75,26 +134,67 @@ fn find(tickets: &[Ticket], query: &str) -> Result<usize, String> {
     }
 }
 
-/// A blocker is a number ("02", "#2", "02: Title") or a title of the same feature; one that is not there blocks
-fn open_blockers(ticket: &Ticket, tickets: &[Ticket]) -> Vec<String> {
+/// A blocker is a number ("02", "#2", "02: Title") or a title of the same feature; one that is not there blocks,
+/// with a warning
+fn resolve(tickets: &mut [Ticket]) {
     static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{1,4})\b").unwrap());
     static NUMBERED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d+[ \t]*[:.)–-]?[ \t]*").unwrap());
-    let feature = |t: &Ticket| t.id.rsplit_once('/').map(|(feature, _)| feature.to_string());
-    let same: Vec<&Ticket> = tickets.iter().filter(|t| feature(t) == feature(ticket)).collect();
-    let blocker = |raw: &str| {
-        let number = NUMBER.captures(raw).map(|n| two_digits(&n[1]));
-        let by_number = same.iter().rfind(|t| Some(&t.number) == number.as_ref());
-        by_number.copied().or_else(|| {
-            let title = NUMBERED.replace(raw, "").to_lowercase();
-            same.iter().copied().find(|t| !title.is_empty() && t.path != ticket.path && t.title.to_lowercase() == title)
+    /// What another ticket's blockers are matched against
+    struct Other {
+        feature: String,
+        number: String,
+        title: String,
+        path: String,
+    }
+    let all: Vec<Other> = tickets
+        .iter()
+        .map(|t| Other {
+            feature: t.feature.clone(),
+            number: t.number.clone(),
+            title: t.title.to_lowercase(),
+            path: t.path.clone(),
         })
-    };
-    let open = ticket.blocked_by.iter().filter_map(|raw| match blocker(raw) {
-        Some(found) if is_done(&found.status) => None,
-        Some(found) => Some(found.number.clone()),
-        None => Some(raw.clone()),
-    });
-    open.collect()
+        .collect();
+    let status: Vec<String> = tickets.iter().map(|t| t.status.clone()).collect();
+    for ticket in tickets.iter_mut() {
+        let same: Vec<usize> = (0..all.len()).filter(|at| all[*at].feature == ticket.feature).collect();
+        let mut blocked_by = vec![];
+        let mut warnings = vec![];
+        for raw in &ticket.blocked_raw {
+            let number = NUMBER.captures(raw).map(|n| two_digits(&n[1]));
+            let by_number = same.iter().copied().rfind(|at| Some(&all[*at].number) == number.as_ref());
+            let target = by_number.or_else(|| {
+                let title = NUMBERED.replace(raw, "").to_lowercase();
+                same.iter()
+                    .copied()
+                    .find(|at| !title.is_empty() && all[*at].path != ticket.path && all[*at].title == title)
+            });
+            match target {
+                Some(at) => blocked_by.push(all[at].number.clone()),
+                None => {
+                    warnings.push(format!("unknown blocker \"{raw}\""));
+                    blocked_by.push(raw.clone());
+                }
+            }
+        }
+        let open = |number: &String| {
+            let found = same.iter().copied().rfind(|at| &all[*at].number == number);
+            !found.is_some_and(|at| is_done(&status[at]))
+        };
+        ticket.open_blockers = blocked_by.iter().filter(|n| open(n)).cloned().collect();
+        ticket.blocked_by = blocked_by;
+        ticket.state = if !ticket.open_blockers.is_empty() {
+            "blocked"
+        } else if ticket.status == "ready-for-agent" {
+            "ready"
+        } else {
+            "waiting"
+        };
+        if ticket.status.is_empty() {
+            warnings.push("no Status line".into());
+        }
+        ticket.warnings.extend(warnings);
+    }
 }
 
 /// "3" and "003" are "03"
@@ -111,8 +211,15 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
-fn tickets(repo: &Path) -> Vec<Ticket> {
+/// Every ticket of the repo. strict: a git that cannot say what is not committed is an error, where the
+/// daemon takes all as committed
+pub fn load(repo: &Path, strict: bool) -> Result<Vec<Ticket>, String> {
     static FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(\d{1,4})[-_ ]?(.*)\.md$").unwrap());
+    let dirty = match uncommitted(repo) {
+        Ok(dirty) => dirty,
+        Err(why) if strict => return Err(why),
+        Err(_) => HashSet::new(),
+    };
     let mut tickets = Vec::new();
     for feature in names(&repo.join(DIR)) {
         let issues = format!("{DIR}/{feature}/issues");
@@ -120,22 +227,32 @@ fn tickets(repo: &Path) -> Vec<Ticket> {
             let Some(parts) = FILE.captures(&name) else { continue };
             let path = format!("{issues}/{name}");
             let file = repo.join(&path);
-            let is_small = file.metadata().is_ok_and(|m| m.len() <= MAX_BYTES);
-            let Ok(bytes) = (if is_small { std::fs::read(&file) } else { Ok(vec![]) }) else { continue };
+            let Ok(meta) = file.metadata() else { continue };
+            let uncommitted = dirty.contains(&path);
+            if meta.len() > MAX_BYTES {
+                let mut ticket = parse("", &feature, &parts[1], &parts[2], path, uncommitted);
+                ticket.warnings.push("file too large".into());
+                tickets.push(ticket);
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(&file) else { continue };
             let text = String::from_utf8_lossy(&bytes);
-            tickets.push(parse(&text, &feature, &parts[1], &parts[2].replace(['-', '_'], " "), path));
+            tickets.push(parse(&text, &feature, &parts[1], &parts[2].replace(['-', '_'], " "), path, uncommitted));
         }
     }
-    tickets
+    resolve(&mut tickets);
+    Ok(tickets)
 }
 
 /// The number of the file name wins over the heading's
-fn parse(text: &str, feature: &str, number: &str, slug: &str, path: String) -> Ticket {
+fn parse(text: &str, feature: &str, number: &str, slug: &str, path: String, uncommitted: bool) -> Ticket {
     static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^#[ \t]+(.+)$").unwrap());
     static NUMBERED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#?\d+[ \t]*[:.)–-][ \t]*").unwrap());
     static NONE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^(none|nothing|-|–|n/a)\b").unwrap());
     static NOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\(.*?\)").unwrap());
     static BETWEEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*(?:,|;|\band\b|&|\+)\s*").unwrap());
+    static DONE_ITEM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*[-*+][ \t]+\[[xX]\]").unwrap());
+    static OPEN_ITEM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*[-*+][ \t]+\[ \]").unwrap());
 
     let heading = HEADING.captures(text).map(|h| h[1].trim().to_string()).unwrap_or_default();
     let title = NUMBERED.replace(&heading, "").trim().to_string();
@@ -144,17 +261,26 @@ fn parse(text: &str, feature: &str, number: &str, slug: &str, path: String) -> T
     let status = status.split([' ', '\t', ',', ';']).next().unwrap_or_default().to_lowercase().replace(['`', '*'], "");
     let blocked = field(text, "Blocked by").unwrap_or_default();
     let blocked = if NONE.is_match(&blocked) { String::new() } else { NOTE.replace_all(&blocked, "").into_owned() };
-    let blocked_by = BETWEEN.split(&blocked).map(|b| b.trim().trim_start_matches('#').to_string());
+    let blocked_raw = BETWEEN.split(&blocked).map(|b| b.trim().trim_start_matches('#').to_string());
     let workflow = field(text, "Workflow").unwrap_or_default().replace('`', "");
     let workflow = workflow.trim_end_matches(".dot").trim_end_matches(".fabro").trim().to_string();
+    let done = DONE_ITEM.find_iter(text).count();
+    let open = OPEN_ITEM.find_iter(text).count();
     Ticket {
         id: format!("{feature}/{number}"),
+        feature: feature.into(),
         number,
         title: if title.is_empty() { slug.into() } else { title },
         path,
         workflow: Some(workflow).filter(|w| !w.is_empty()),
         status,
-        blocked_by: blocked_by.filter(|b| !b.is_empty()).collect(),
+        blocked_raw: blocked_raw.filter(|b| !b.is_empty()).collect(),
+        blocked_by: vec![],
+        open_blockers: vec![],
+        state: "waiting",
+        criteria: (done, done + open),
+        uncommitted,
+        warnings: vec![],
     }
 }
 
@@ -185,7 +311,7 @@ mod tests {
     use super::*;
 
     fn ticket(number: &str, text: &str) -> Ticket {
-        parse(text, "calc", number, "some slug", format!("{number}.md"))
+        parse(text, "calc", number, "some slug", format!("{number}.md"), false)
     }
 
     #[test]
@@ -198,20 +324,24 @@ mod tests {
             (one.id.as_str(), one.title.as_str(), one.status.as_str()),
             ("calc/03", "Add: two", "ready-for-agent")
         );
-        assert_eq!(one.blocked_by, ["1", "02", "Setup"]);
+        assert_eq!(one.blocked_raw, ["1", "02", "Setup"]);
         assert_eq!(one.workflow.as_deref(), Some("quick-ticket"));
         let bare = ticket("12", "Blocked by: None (first)\n");
-        assert_eq!((bare.title.as_str(), bare.status.as_str(), bare.blocked_by.len()), ("some slug", "", 0));
+        assert_eq!((bare.title.as_str(), bare.status.as_str(), bare.blocked_raw.len()), ("some slug", "", 0));
     }
 
     #[test]
     fn finds_open_blockers_by_number_and_title() {
-        let all = [
+        let mut all = [
             ticket("1", "# 01: Setup\nStatus: done"),
             ticket("02", "# 02: Core\nStatus: claimed"),
             ticket("03", "# 03: Top\nBlocked by: 01, 2: Core, setup, nowhere"),
         ];
-        assert_eq!(open_blockers(&all[2], &all), ["02", "nowhere"]);
+        resolve(&mut all);
+        assert_eq!(all[2].open_blockers, ["02", "nowhere"]);
+        assert_eq!(all[2].blocked_by, ["01", "02", "01", "nowhere"]);
+        assert_eq!(all[2].warnings, ["unknown blocker \"nowhere\"", "no Status line"]);
+        assert_eq!((all[0].state, all[1].state, all[2].state), ("waiting", "waiting", "blocked"));
         assert_eq!(find(&all, "#3"), Ok(2));
         assert_eq!(find(&all, "calc/02"), Ok(1));
         assert!(find(&all, "04").is_err());

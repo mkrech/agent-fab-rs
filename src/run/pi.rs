@@ -34,6 +34,8 @@ pub struct Pi {
     pub steer: Option<(Instant, String)>,
     /// Whether it was
     pub steered: bool,
+    /// The tokens and the cost of its session so far, as it said after the last prompt
+    pub stats: Option<(f64, f64)>,
 }
 
 #[derive(Debug)]
@@ -80,6 +82,7 @@ impl Pi {
             file: None,
             steer: None,
             steered: false,
+            stats: None,
         };
         match pi.request(json!({ "type": "get_state" })).await {
             Ok(state) => pi.file = state["sessionFile"].as_str().map(String::from),
@@ -224,10 +227,20 @@ impl Pi {
             }
         }
         if let Some(why) = failed {
+            self.count().await;
             return Err(Failure::Model(format!("Model call failed: {why}")));
         }
         let last = self.request(json!({ "type": "get_last_assistant_text" })).await?;
+        self.count().await;
         Ok(last["text"].as_str().or(last.as_str()).unwrap_or_default().into())
+    }
+
+    /// What the session used so far, as agent-fab asks for it after each prompt; nothing when pi does not say
+    async fn count(&mut self) {
+        if let Ok(stats) = self.request(json!({ "type": "get_session_stats" })).await {
+            let tokens = stats["tokens"]["total"].as_f64().unwrap_or(0.0);
+            self.stats = Some((tokens, stats["cost"].as_f64().unwrap_or(0.0)));
+        }
     }
 
     /// Stops the prompt that runs; false if pi does not react, and then it is of no more use
