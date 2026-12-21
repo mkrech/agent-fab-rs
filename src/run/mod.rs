@@ -1,7 +1,8 @@
-//! agent-fab-rs run: the run of a ticket without agent-fab's daemon, in this process. Petri goes through the
-//! workflow; worktree, commits, pi and isolation are from here.
+//! agent-fab-rs run: the run of a ticket without agent-fab's daemon, in this process. The engine goes through
+//! the workflow as agent-fab's runner does; worktree, commits, pi and isolation are from here.
 
 pub mod backlog;
+mod engine;
 mod gate;
 mod isolation;
 pub mod journal;
@@ -13,31 +14,27 @@ mod steps;
 pub mod workflow;
 pub mod worktree;
 
-use std::collections::{BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use runtime::engine::RunError;
-use runtime::frontend::CompileInputs;
-use runtime::ir::{CancelScopeId, Graph, RunStatus, TimeoutPolicy};
-use runtime::{RunOptions, Runtime};
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::signal::unix::{Signal, SignalKind, signal};
 
 use crate::boards::fab_env;
 use crate::repo::{NOT_FOR_RUNS, Repo, started_by_fab};
 use crate::{JSON_FORMAT, Outcome, exit, note, pretty};
+use engine::Ending;
 pub use isolation::Isolation;
 use isolation::{Fence, GIT_SETTINGS, Srt, TEMPORARY};
 use journal::{About, Journal};
 use login::Login;
 use process::Place;
-use steps::{AgentStep, CommandStep, StageStep, State};
+use steps::State;
 pub use steps::{Run, Watcher};
-use workflow::{Extras, Files, Workflow};
+use workflow::Workflow;
 use worktree::{Worktree, current_branch, git};
 
 /// How often a login that pi renewed is taken over
@@ -71,7 +68,9 @@ pub fn run(
         Isolation::Srt => Some(Srt::find(top)?),
     };
     let base = current_branch(top)?;
-    let (graph, extras) = graph(&workflow, &ticket.path, None, &BTreeSet::new())?;
+    let title = format!("{}: {}", ticket.number, ticket.title);
+    let model = workflow::model(&workflow)?;
+    let plan = Plan::new(&workflow, model, inputs(&title, &ticket.path), None)?;
 
     let name = top.file_name().unwrap_or_default().to_string_lossy();
     let parent = worktrees(repo)?;
@@ -106,17 +105,8 @@ pub fn run(
         }
     })?;
 
-    let title = format!("{}: {}", ticket.number, ticket.title);
     note(&format!("Started run {id} for ticket {} ({}); ^C ends it", ticket.id, ticket.title));
     note(&format!("  branch {branch}, worktree {}, {}", worktree.path.display(), described(isolation)));
-    let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
-    let about = About {
-        id: id.clone(),
-        workflow: param("attractor.workflow"),
-        goal: param("goal"),
-        branch: branch.clone(),
-        base: base.clone(),
-    };
     let vars = [("RUN_ID", &id), ("TITLE", &title), ("BRANCH", &branch), ("BASE_BRANCH", &base)];
     let both = |(name, value): (&str, &String)| ["AGENT_FAB", "PI_FAB"].map(|p| (format!("{p}_{name}"), value.clone()));
     let place = Place {
@@ -125,28 +115,20 @@ pub fn run(
         fence: command,
     };
     let worktree_path = place.worktree.clone();
-    let run = Run {
-        about,
+    let parts = Parts {
+        id: id.clone(),
         title: title.clone(),
-        ticket: ticket.path.clone(),
+        base: base.clone(),
         worktree,
-        pi,
         sessions,
-        ways: ways(&graph),
-        edges: edges(&graph),
-        source: workflow.source.clone(),
-        extras,
-        started: std::time::Instant::now(),
+        pi,
+        place,
         earlier: Duration::ZERO,
-        state: Default::default(),
-        stop: Default::default(),
-        resumed_at: None,
-        steering: Default::default(),
-        question: Default::default(),
+        state: State::default(),
         watcher: None,
-        houses: HashMap::new(),
     };
-    let ended = follow(graph, run, place, login, &dir);
+    let (run, at, incoming) = plan.run(parts);
+    let ended = follow(run, at, incoming, login);
     let _ = std::fs::remove_file(dir.join(GIT_SETTINGS));
     let _ = std::fs::remove_dir_all(dir.join(TEMPORARY));
     let Ended { status, error, journal, uncommitted } = ended?;
@@ -341,87 +323,12 @@ fn worktrees(repo: &Repo) -> Result<PathBuf, String> {
     }
 }
 
-fn engine() -> Runtime {
-    let runtime = Runtime::standard().frontend(frontend_attractor::Attractor::new());
-    runtime.step(StageStep).step(CommandStep).step(AgentStep).step(gate::HumanStep)
-}
-
-/// A workflow as Petri runs it, and what this program does beyond that
-/// housed: the nodes of a workflow hung on, which take nothing from the run's graph
-fn graph(
-    workflow: &Workflow,
-    ticket: &str,
-    resume: Option<&Resume>,
-    housed: &BTreeSet<String>,
-) -> Result<(Graph, Extras), String> {
-    let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
-    let (mut text, extras) = workflow::adapted_housed(workflow, housed).map_err(invalid)?;
-    let mut inputs = CompileInputs::new().with_input("ticket", ticket);
-    if let Some(resume) = resume {
-        text = workflow::resumed(&text, resume).map_err(invalid)?;
-        // the inputs that the run had
-        inputs = resume
-            .inputs
-            .iter()
-            .fold(CompileInputs::new(), |inputs, (key, value)| inputs.with_input(key, value.clone()));
-    }
-    let files = Files(&workflow.source);
-    let checked =
-        engine().check_source(&workflow.file, &text, &files, None, &inputs).map_err(|e| invalid(e.to_string()))?;
-    let wrong: Vec<String> = checked.diagnostics.errors().map(ToString::to_string).collect();
-    let mut graph = checked.graph.filter(|_| wrong.is_empty()).ok_or_else(|| invalid(wrong.join("\n")))?;
-    for node in &mut graph.body.nodes {
-        // a stage that is out of time still has its commit to make
-        node.budget.timeout_policy = TimeoutPolicy::HandlerManaged;
-    }
-    Ok((graph, extras))
-}
-
-/// By node: the labels of the ways on, and the nodes they lead to, as the workflow has them
-fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
-    let of = |meta: &Value| {
-        let edges = meta["edges"].as_object().into_iter().flatten();
-        let mut edges: Vec<(u32, &Value)> = edges.filter_map(|(id, edge)| Some((id.parse().ok()?, edge))).collect();
-        edges.sort_by_key(|(id, _)| *id);
-        let text = |key: &str| -> Vec<String> {
-            edges
-                .iter()
-                .filter_map(|(_, edge)| edge[key].as_str())
-                .filter(|t| !t.is_empty())
-                .map(String::from)
-                .collect()
-        };
-        let mut nodes = vec![];
-        // not the one that this program adds where no edge leads on
-        for node in text("to").into_iter().filter(|node| !node.starts_with(workflow::DEAD_END_PREFIX)) {
-            if !nodes.contains(&node) {
-                nodes.push(node);
-            }
-        }
-        (text("label"), nodes)
-    };
-    graph.nodes.iter().map(|node| (node.name.to_string(), of(&node.meta))).collect()
-}
-
-/// By node: its edges, in the workflow's order, with the weight that Petri gave each: in the order of the
-/// workflow's
-fn edges(graph: &Graph) -> HashMap<String, Vec<steps::Way>> {
-    let of = |node: &runtime::ir::Node| {
-        let edges = node.meta["edges"].as_object().into_iter().flatten();
-        let mut edges: Vec<(u32, &Value)> = edges.filter_map(|(id, edge)| Some((id.parse().ok()?, edge))).collect();
-        edges.sort_by_key(|(id, _)| *id);
-        let arms = node.routing.groups.iter().flat_map(|group| &group.arms);
-        let weights: HashMap<u64, u32> = arms.map(|arm| (u64::from(arm.id.raw()), arm.weight)).collect();
-        let text = |edge: &Value, key: &str| edge[key].as_str().unwrap_or_default().to_string();
-        let way = |(id, edge): (u32, &Value)| steps::Way {
-            to: text(edge, "to"),
-            label: text(edge, "label"),
-            conditioned: edge.get("condition").is_some_and(|c| !c.is_null()),
-            weight: weights.get(&u64::from(id)).copied().unwrap_or_default(),
-        };
-        edges.into_iter().map(way).collect()
-    };
-    graph.nodes.iter().map(|node| (node.name.to_string(), of(node))).collect()
+/// The task and ticket of a run, as agent-fab gives them to its templates
+pub fn inputs(title: &str, ticket: &str) -> Map<String, Value> {
+    let mut inputs = Map::new();
+    inputs.insert("task".into(), title.into());
+    inputs.insert("ticket".into(), ticket.into());
+    inputs
 }
 
 pub struct Ended {
@@ -458,29 +365,33 @@ async fn any(signals: &mut [Signal]) {
 }
 
 #[tokio::main]
-async fn follow(graph: Graph, run: Run, place: Place, login: Option<Login>, dir: &Path) -> Result<Ended, String> {
-    drive(graph, Arc::new(run), place, login, dir, signals()?).await
+async fn follow(
+    run: Run,
+    at: Option<String>,
+    incoming: Option<crate::workflow::Edge>,
+    login: Option<Login>,
+) -> Result<Ended, String> {
+    drive(Arc::new(run), at, incoming, login, signals()?).await
 }
 
-/// Goes through the workflow until the run ends: by itself, by one of these signals, or when it is told to stop
+/// Goes through the workflow until the run ends: by itself, by one of these signals, or when it is told to stop.
+/// Then what runs is stopped, and the run ends once that has
 async fn drive(
-    graph: Graph,
     run: Arc<Run>,
-    place: Place,
+    at: Option<String>,
+    incoming: Option<crate::workflow::Edge>,
     mut login: Option<Login>,
-    dir: &Path,
     mut signals: Vec<Signal>,
 ) -> Result<Ended, String> {
-    let mut options = RunOptions::new(dir.join("petri"));
-    options.verify_replay = false;
-    let runtime = engine().options(options).executor(place).capability(run.clone());
-    let driver = runtime.driver(graph);
-    let handle = driver.handle();
+    let going = run.clone();
+    let mut driving = Box::pin(async move {
+        let mut state = going.state.lock().await;
+        engine::go(&going, &mut state, at, incoming).await
+    });
     let mut sync = tokio::time::interval(SYNC);
-    let mut driving = Box::pin(driver.run());
-    let report = loop {
+    let ending = loop {
         tokio::select! {
-            report = &mut driving => break report,
+            ending = &mut driving => break ending,
             () = any(&mut signals) => {}
             () = run.stop.notified() => {}
             _ = sync.tick() => {
@@ -489,7 +400,7 @@ async fn drive(
                 continue;
             }
         }
-        handle.cancel(CancelScopeId::ROOT).await;
+        run.cancel.now();
     };
 
     let mut state = std::mem::take(&mut *run.state.lock().await);
@@ -502,109 +413,156 @@ async fn drive(
         Err(why) => Some(why),
         Ok(_) => run.worktree.is_merging().then(|| "a merge is not finished".into()),
     };
-    let State { journal, fatal, dead_end, .. } = state;
-    let (status, error) = match (fatal, report.status) {
-        (Some(why), _) => ("failed", Some(why)),
-        (None, RunStatus::Success) => ("succeeded", None),
-        (None, RunStatus::Cancelled) => ("cancelled", None),
-        (None, RunStatus::Failed) => {
-            let why = why_failed(&report.state, &journal, &run.extras, dead_end);
-            // in the update, as agent-fab says which one failed
-            let at = journal.stages.last().map(|stage| stage.node.as_str());
-            let at = match report.state.errors().first() {
-                Some(RunError::BudgetExceeded { node, .. }) => {
-                    report.state.graph().node(*node).map(|n| n.name.as_str())
-                }
-                _ => at,
-            };
-            match at.and_then(|at| run.house_of(at)) {
-                Some((_, house)) => ("failed", Some(format!("{}: {why}", house.failed))),
-                None => ("failed", Some(why)),
-            }
-        }
+    let (status, error) = match ending {
+        Ending::Succeeded => ("succeeded", None),
+        Ending::Cancelled => ("cancelled", None),
+        Ending::Failed(why) => ("failed", Some(why)),
     };
-    Ok(Ended { status, error, journal, uncommitted })
+    Ok(Ended { status, error, journal: state.journal, uncommitted })
 }
 
-/// A ticket's workflow as Petri runs it, for the daemon
+/// A ticket's workflow as the engine runs it
 pub struct Plan {
-    graph: Graph,
-    extras: Extras,
-    workflow: Workflow,
+    /// As agent-fab's model has it, with what is hung on
+    workflow: crate::workflow::Workflow,
+    file: PathBuf,
     /// Of the graph, which the board shows
     pub name: String,
     pub goal: String,
-    /// Where a run that stopped goes on, past its start
-    resumed_at: Option<String>,
-    /// The workflows hung on that it can go into, by their house nodes
-    houses: HashMap<String, workflow::House>,
+    inputs: Map<String, Value>,
+    /// Where a run that stopped goes on, and over which edge
+    at: Option<String>,
+    incoming: Option<crate::workflow::Edge>,
+    budget_ms: Option<u64>,
+    budget_steer: bool,
+    stylesheet: Result<Vec<crate::workflow::text::StyleRule>, String>,
+}
+
+/// What a run needs beside its plan
+pub struct Parts {
+    pub id: String,
+    pub title: String,
+    pub base: String,
+    pub worktree: Worktree,
+    pub sessions: PathBuf,
+    pub pi: String,
+    pub place: Place,
+    pub earlier: Duration,
+    pub state: State,
+    pub watcher: Option<Arc<dyn Watcher>>,
 }
 
 impl Plan {
     /// How long a run of it may take, in ms, if the workflow says
     pub fn budget_ms(&self) -> Option<u64> {
-        self.extras.budget_ms
-    }
-}
-
-impl Plan {
-    /// A workflow that workflow::find found, for this ticket; the error says why it cannot run it
-    pub fn new(workflow: Workflow, ticket: &str, resume: Option<&Resume>) -> Result<Plan, String> {
-        Plan::made(workflow, ticket, resume, None)
+        self.budget_ms
     }
 
-    /// The same with a workflow hung on that the run goes into, the update: without the run's budget, as
-    /// restartAttached in agent-fab's runner.ts has it
-    pub fn housing(
-        workflow: Workflow,
-        ticket: &str,
-        resume: &Resume,
-        attach: &workflow::Attach,
+    /// A workflow that workflow::find found, as its model has it, for a run with these inputs; the error says why
+    /// it cannot run it
+    pub fn new(
+        found: &Workflow,
+        model: crate::workflow::Workflow,
+        inputs: Map<String, Value>,
+        resume: Option<&Resume>,
     ) -> Result<Plan, String> {
-        Plan::made(workflow, ticket, Some(resume), Some(attach))
+        Plan::made(found, model, inputs, resume, false)
+    }
+
+    /// The same for a run that goes into a workflow hung on, the update: without the run's budget, as
+    /// restartAttached in agent-fab's runner.ts has it
+    pub fn housing(found: &Workflow, model: crate::workflow::Workflow, resume: &Resume) -> Result<Plan, String> {
+        Plan::made(found, model, resume.inputs.clone(), Some(resume), true)
     }
 
     fn made(
-        mut workflow: Workflow,
-        ticket: &str,
+        found: &Workflow,
+        model: crate::workflow::Workflow,
+        inputs: Map<String, Value>,
         resume: Option<&Resume>,
-        attach: Option<&workflow::Attach>,
+        housed: bool,
     ) -> Result<Plan, String> {
-        let mut houses = HashMap::new();
-        let mut housed = BTreeSet::new();
-        if let Some(attach) = attach {
-            let inside = attach.workflow.nodes.values().filter(|node| node.scope.as_deref() == Some(attach.house));
-            housed.extend(inside.map(|node| node.id.clone()));
-            let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
-            let at = resume.and_then(|resume| resume.at.as_deref());
-            let (text, house) = workflow::with_house(&workflow.text, attach, at).map_err(invalid)?;
-            workflow.text = text;
-            houses.insert(attach.house.to_string(), house);
+        let invalid = |why: String| format!("workflow {} is invalid: {why}", found.name);
+        // agent-fab asks a prompt node in a session of its own without tools, which pi is not told yet. Only the
+        // nodes that the run goes through count: its own, or the update's for a run that goes into it
+        let reached = |node: &&crate::workflow::Node| match housed {
+            true => node.scope.is_some() && node.scope == model.update,
+            false => node.scope.is_none(),
+        };
+        if let Some(node) = model.nodes.values().filter(reached).find(|node| node.kind == "prompt") {
+            return Err(invalid(format!("Node type \"prompt\" ({}) is not supported here", node.id)));
         }
-        let (graph, mut extras) = graph(&workflow, ticket, resume, &housed)?;
-        if attach.is_some() {
-            extras.budget_ms = None;
-        }
-        let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
-        let (name, goal) = (param("attractor.workflow"), param("goal"));
-        let resumed_at = resume.and_then(|resume| resume.at.clone());
-        Ok(Plan { graph, extras, workflow, name, goal, resumed_at, houses })
+        let inputs = resume.map_or(inputs, |resume| resume.inputs.clone());
+        let attr = |key: &str| crate::workflow::text(&model.attrs, key);
+        let scope = crate::workflow::template::Scope { inputs: Some(&inputs), ..Default::default() };
+        // as resolveGoal in agent-fab's state.ts: without one, the task is the goal; a run that goes on keeps its own
+        let goal = match (resume, attr("goal").filter(|goal| !goal.is_empty())) {
+            (Some(resume), _) => resume.goal.clone(),
+            (None, Some(goal)) => crate::workflow::template::render(&goal, &scope, None)?,
+            (None, None) => crate::node::js_string(inputs.get("task")),
+        };
+        let budget = attr("budget").and_then(|budget| crate::workflow::duration(&budget)).filter(|ms| *ms > 0.0);
+        let stylesheet = match attr("model_stylesheet") {
+            Some(sheet) => crate::workflow::template::render(&sheet, &scope, None)
+                .and_then(|sheet| crate::workflow::text::parse_stylesheet(&sheet)),
+            None => Ok(vec![]),
+        };
+        Ok(Plan {
+            name: model.name.clone(),
+            goal,
+            file: found.path(),
+            at: resume.and_then(|resume| resume.at.clone()),
+            incoming: resume.and_then(|resume| resume.incoming.clone()),
+            budget_ms: budget.filter(|_| !housed).map(|ms| ms as u64),
+            budget_steer: crate::workflow::boolean(&model.attrs, "budget_steer") == Some(true),
+            stylesheet,
+            inputs,
+            workflow: model,
+        })
     }
 
     /// The file of the workflow
     pub fn file(&self) -> PathBuf {
-        self.workflow.path()
+        self.file.clone()
+    }
+
+    /// The run of it, where it begins, and the edge that led there
+    fn run(self, parts: Parts) -> (Run, Option<String>, Option<crate::workflow::Edge>) {
+        let Parts { id, title, base, worktree, sessions, pi, place, earlier, state, watcher } = parts;
+        let branch = format!("run/{id}");
+        let about = About { id, workflow: self.name, goal: self.goal, branch, base };
+        let run = Run {
+            about,
+            title,
+            worktree,
+            pi,
+            sessions,
+            workflow: self.workflow,
+            inputs: self.inputs,
+            stylesheet: self.stylesheet,
+            budget_ms: self.budget_ms,
+            budget_steer: self.budget_steer,
+            place,
+            started: std::time::Instant::now(),
+            earlier,
+            state: tokio::sync::Mutex::new(state),
+            stop: Default::default(),
+            cancel: Default::default(),
+            steering: Default::default(),
+            question: Default::default(),
+            watcher,
+        };
+        (run, self.at, self.incoming)
     }
 }
 
-/// Where a run that stopped goes on: from the start to that node, over an edge with these attributes of the one
-/// that led there; at the start itself, without one. With the goal and inputs that the run had
+/// Where a run that stopped goes on: at that node, over the edge that led there; at the start, without one.
+/// With the goal and inputs that the run had
 pub struct Resume {
-    pub start: String,
     pub at: Option<String>,
-    pub attrs: Vec<(String, String)>,
+    pub incoming: Option<crate::workflow::Edge>,
     pub goal: String,
-    pub inputs: Vec<(String, Value)>,
+    pub inputs: Map<String, Value>,
 }
 
 /// What a run that goes on has from before: where it stopped, its journal, with the session and last stage of
@@ -619,13 +577,10 @@ pub struct Before {
 pub struct Given {
     pub id: String,
     pub title: String,
-    pub ticket: String,
     pub base: String,
     pub worktree: Worktree,
     /// For pi's sessions
     pub sessions: PathBuf,
-    /// For Petri's history of the run
-    pub dir: PathBuf,
     pub pi: String,
     /// What a run that goes on had
     pub before: Option<Before>,
@@ -637,22 +592,14 @@ pub fn in_daemon(
     given: Given,
     watcher: Arc<dyn Watcher>,
 ) -> (Arc<Run>, impl std::future::Future<Output = Result<Ended, String>>) {
-    let Given { id, title, ticket, base, worktree, sessions, dir, pi, before } = given;
+    let Given { id, title, base, worktree, sessions, pi, before } = given;
     // how long the run was active before, for its time
     let earlier = Duration::from_millis(before.as_ref().map_or(0, |before| before.active_ms));
     let state = match before {
         Some(Before { journal, .. }) => State::resumed(journal),
         None => State::default(),
     };
-    let resumed_at = plan.resumed_at.clone();
     let branch = format!("run/{id}");
-    let about = About {
-        id: id.clone(),
-        workflow: plan.name.clone(),
-        goal: plan.goal.clone(),
-        branch: branch.clone(),
-        base: base.clone(),
-    };
     let vars = [("RUN_ID", &id), ("TITLE", &title), ("BRANCH", &branch), ("BASE_BRANCH", &base)];
     let both = |(name, value): (&str, &String)| ["AGENT_FAB", "PI_FAB"].map(|p| (format!("{p}_{name}"), value.clone()));
     let place = Place {
@@ -660,53 +607,11 @@ pub fn in_daemon(
         env: vars.into_iter().flat_map(both).collect(),
         fence: vec![],
     };
-    let run = Arc::new(Run {
-        about,
-        title,
-        ticket,
-        worktree,
-        pi,
-        sessions,
-        ways: ways(&plan.graph),
-        edges: edges(&plan.graph),
-        source: plan.workflow.source.clone(),
-        extras: plan.extras,
-        started: std::time::Instant::now(),
-        earlier,
-        state: tokio::sync::Mutex::new(state),
-        stop: Default::default(),
-        resumed_at,
-        steering: Default::default(),
-        question: Default::default(),
-        watcher: Some(watcher),
-        houses: plan.houses,
-    });
+    let parts = Parts { id, title, base, worktree, sessions, pi, place, earlier, state, watcher: Some(watcher) };
+    let (run, at, incoming) = plan.run(parts);
+    let run = Arc::new(run);
     let driving = run.clone();
-    let graph = plan.graph;
-    (run, async move { drive(graph, driving, place, None, &dir, vec![]).await })
-}
-
-/// As agent-fab says it. dead_end: no edge led on
-fn why_failed(state: &runtime::engine::EngineState, journal: &Journal, extras: &Extras, dead_end: bool) -> String {
-    if let Some(RunError::BudgetExceeded { node, max_firings }) = state.errors().first() {
-        let name = state.graph().node(*node).map(|n| n.name.to_string()).unwrap_or_default();
-        let of = if extras.limits.contains(&name) { "node" } else { "graph" };
-        return format!(
-            "Node \"{name}\" visited {max_firings}× ({of} limit {max_firings}); the run is stuck in a loop"
-        );
-    }
-    if let Some(error) = state.errors().first() {
-        return error.to_string();
-    }
-    match journal.stages.last() {
-        Some(stage) if stage.status == "failed" => {
-            let reason = stage.reason.as_ref().map(|r| format!(": {r}")).unwrap_or_default();
-            let why = if dead_end { " (no edge for failed)" } else { " (on_failure=exit)" };
-            format!("\"{}\" failed{reason}{why}", stage.node)
-        }
-        Some(stage) => format!("No matching edge from \"{}\" (no matching edge)", stage.node),
-        None => "Petri could not start the run".into(),
-    }
+    (run, async move { drive(driving, at, incoming, None, vec![]).await })
 }
 
 #[cfg(test)]
@@ -718,31 +623,30 @@ mod tests {
         let text = "digraph W {\n  graph [goal=\"Do {{ inputs.ticket }}\"]\n  start [shape=Mdiamond]\n  exit [shape=Msquare]\n  \
                     a [shape=parallelogram, script=\"true\"]\n  b [shape=parallelogram, script=\"true\"]\n  \
                     start -> a [condition=\"outcome=succeeded\"]\n  start -> b\n  a -> b\n  b -> exit\n}\n";
-        let workflow = || Workflow {
-            name: "w".into(),
-            file: "w.dot".into(),
-            source: workflow::Source::Bundled,
-            text: text.into(),
-        };
-        let fresh = Plan::new(workflow(), "t.md", None).unwrap();
-        assert_eq!((fresh.goal.as_str(), fresh.resumed_at), ("Do t.md", None));
+        let found =
+            Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text: text.into() };
+        let model = || workflow::model(&found).unwrap();
+        let fresh = Plan::new(&found, model(), inputs("01: T", "t.md"), None).unwrap();
+        assert_eq!((fresh.goal.as_str(), fresh.at), ("Do t.md", None));
+        let mut had = inputs("01: T", "u.md");
+        had.insert("more".into(), "x".into());
         let resume = |at: Option<&str>| Resume {
-            start: "start".into(),
             at: at.map(String::from),
-            attrs: vec![],
+            incoming: None,
             goal: "Fix {{ it }}".into(),
-            inputs: vec![("ticket".into(), "u.md".into())],
+            inputs: had.clone(),
         };
-        let resumed = Plan::new(workflow(), "", Some(&resume(Some("b")))).unwrap();
-        assert_eq!((resumed.goal.as_str(), resumed.resumed_at.as_deref()), ("Fix {{ it }}", Some("b")));
-        // at the start, it runs again: no edge to it
-        assert_eq!(Plan::new(workflow(), "", Some(&resume(None))).unwrap().resumed_at, None);
-        // and to a node whose id has what a condition does not take as it is
-        let text =
-            text.replace("b [", "\"b c=d\" [").replace("-> b", "-> \"b c=d\"").replace("  b ->", "  \"b c=d\" ->");
-        let odd = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
-        let plan = Plan::new(odd, "", Some(&resume(Some("b c=d")))).unwrap();
-        assert_eq!(plan.resumed_at.as_deref(), Some("b c=d"));
+        // the goal as the run had it, not a template again, and its inputs
+        let resumed = Plan::new(&found, model(), inputs("", ""), Some(&resume(Some("b")))).unwrap();
+        assert_eq!((resumed.goal.as_str(), resumed.at.as_deref()), ("Fix {{ it }}", Some("b")));
+        assert_eq!(resumed.inputs["more"], "x");
+        // without a goal, the task is the goal
+        let text = text.replace("graph [goal=\"Do {{ inputs.ticket }}\"]", "graph [budget=\"5m\"]");
+        let found = Workflow { text, ..found };
+        let plain = Plan::new(&found, workflow::model(&found).unwrap(), inputs("01: T", "t.md"), None).unwrap();
+        assert_eq!((plain.goal.as_str(), plain.budget_ms()), ("01: T", Some(300_000)));
+        let update = Resume { at: Some("b".into()), incoming: None, goal: "g".into(), inputs: Map::new() };
+        assert_eq!(Plan::housing(&found, workflow::model(&found).unwrap(), &update).unwrap().budget_ms(), None);
     }
 
     #[test]
@@ -805,9 +709,30 @@ mod tests {
                  start -> a -> exit\n}}\n"
             );
             let workflow = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
-            let why = graph(&workflow, "a.md", None, &BTreeSet::new()).map(|_| ()).unwrap_err();
+            let why = workflow::model(&workflow)
+                .and_then(|model| Plan::new(&workflow, model, inputs("t", "a.md"), None))
+                .map(|_| ())
+                .unwrap_err();
             assert!(why.starts_with("workflow w is invalid: "), "{node}: {why}");
         }
+    }
+
+    #[test]
+    fn refuses_a_prompt_node_only_where_the_run_goes() {
+        let text = "digraph W {\n  start [shape=Mdiamond]\n  exit [shape=Msquare]\n  a [shape=parallelogram, \
+                    script=\"true\"]\n  start -> a -> exit\n}\n";
+        let found =
+            Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text: text.into() };
+        let mut model = workflow::model(&found).unwrap();
+        // an update of the repo's own with a prompt node, hung on
+        let mut asked = model.nodes["a"].clone();
+        (asked.id, asked.kind, asked.scope) = ("update/ask".into(), "prompt", Some("update".into()));
+        model.nodes.insert(asked.id.clone(), asked);
+        model.update = Some("update".into());
+        assert!(Plan::new(&found, model.clone(), inputs("t", "a.md"), None).is_ok());
+        let update = Resume { at: Some("update/ask".into()), incoming: None, goal: "g".into(), inputs: Map::new() };
+        let why = Plan::housing(&found, model, &update).map(|_| ()).unwrap_err();
+        assert_eq!(why, "workflow w is invalid: Node type \"prompt\" (update/ask) is not supported here");
     }
 
     #[test]
@@ -821,18 +746,22 @@ mod tests {
             "audit-ticket",
             "versions-ticket",
         ] {
-            let workflow = workflow::find(none, name).unwrap();
-            let (graph, _) = graph(&workflow, "a b.md", None, &BTreeSet::new()).unwrap();
-            for node in &graph.nodes {
-                let script = node.step.config["script"].as_str().and_then(|s| s.strip_prefix('@'));
-                let found = |name: &str| name == workflow::DEAD_END || workflow.source.read(name).is_some();
-                assert!(script.is_none_or(found), "{name}: {script:?}");
+            let model = workflow::model(&workflow::find(none, name).unwrap()).unwrap();
+            for node in model.nodes.values() {
+                let named = ["prompt", "script"].map(|key| crate::workflow::text(&node.attrs, key));
+                assert!(named.iter().flatten().all(|text| !text.starts_with('@')), "{name}: {}", node.id);
             }
         }
-        let (graph, _) =
-            graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md", None, &BTreeSet::new()).unwrap();
-        let (labels, nodes) = &ways(&graph)["review"];
-        assert_eq!(*labels, ["Approve", "Changes"]);
-        assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);
+        let model = workflow::model(&workflow::find(none, "implement-ticket").unwrap()).unwrap();
+        let edges: Vec<_> = model.outgoing("review").collect();
+        let labels: Vec<&str> = edges.iter().filter_map(|edge| edge.label.as_deref()).collect();
+        assert_eq!(labels, ["Approve", "Changes"]);
+        let mut nodes: Vec<&str> = vec![];
+        for edge in &edges {
+            if !nodes.contains(&edge.to.as_str()) {
+                nodes.push(&edge.to);
+            }
+        }
+        assert_eq!(nodes, ["checks", "review", "resolve", "implement"]);
     }
 }

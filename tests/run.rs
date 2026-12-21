@@ -146,7 +146,7 @@ fn json_of(out: &Output) -> Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{}", said(out)))
 }
 
-/// Where the two are to differ: Petri reads JSON with other words for what is wrong with it, and a version is
+/// Where the two are to differ: this program says in other words what is wrong with a JSON text, and a version is
 /// another commit
 fn alike(text: &str) -> String {
     let why = regex::Regex::new(r"(no valid routing JSON) \((?:Expected|expected|Unexpected|EOF|key must)[^\n]*\)\.")

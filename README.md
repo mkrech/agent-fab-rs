@@ -59,8 +59,7 @@ It starts the run of a ticket (`start_ticket`, as `agent-fab start <ticket>` ask
 - A run of one of the workflows in the program has `bundled:<file>` as its workflow, where agent-fab has the path of its own copy, where it is installed; agent-fab's daemon cannot resume such a run, this one can. The program does not check its own workflows again when it starts one of them.
 - It looks at a run's diff when a stage begins, before it goes on, and at the end, together with its base, before the end shows, where agent-fab does both alongside; so a run that has just ended shows them at once.
 - It checks a run against its base only when the run succeeds, not when it starts nor after a merge.
-- A run that goes on is a new run of Petri that begins at the node the old one stopped in, over an edge from the start that the program adds. The limits of visits (`max_visits`, `max_node_visits`) count from there anew, where agent-fab counts the visits before, too. A node that is no longer in the workflow is refused with agent-fab's message at once, where agent-fab's run fails with it. A run that stopped in agent-fab's delivery is not resumed, as this program does not have it yet.
-- The update is a new run of Petri, too, which begins at the update's start. Its nodes are in the workflow that Petri gets, with the inputs of the update put in, and the update's start and its node `update` are steps of this program; Petri does not see `phase`, agent-fab's own attribute. As in agent-fab, its nodes take nothing from the run's graph (no retry target, retries, `on_failure` or limit of visits); since Petri takes the smaller of a node's limit and the graph's, the graph's limit goes on each of the run's own nodes instead.
+- A node that is no longer in the workflow is refused with agent-fab's message at once when a run is to go on there, where agent-fab's run fails with it. A run that stopped in agent-fab's delivery is not resumed, as this program does not have it yet.
 - It hears its signals before it takes the lock, so one that comes early stops it as one that comes later. agent-fab ends at once on one before it listens, and leaves its lock.
 - It reads the runs in the order of their file names, agent-fab in the one the file system gives. A run's id twice is a broken board in either.
 - It leaves the autopilot's passes in `.board/auto` as they are, where agent-fab marks one that was running as interrupted.
@@ -79,11 +78,11 @@ cargo run -- run calc/03 --workflow quick-ticket        # not the one the ticket
 
 The run takes the workflow that the ticket names in a line `**Workflow:** quick-ticket`, else `implement-ticket`, by the name of its file or of its graph. It looks for it in the repo's `.board/workflows` first, then in agent-fab's own ticket workflows, which this program has a copy of in [`workflows/`](workflows), with all that they name and the delivery and update in `lib/`: `implement-ticket`, `quick-ticket`, `thorough-ticket`, `research-ticket`, `audit-ticket` and `versions-ticket`. Only one that takes a ticket (`{{ inputs.ticket }}`, also in a file it names with `@`) can run. A path with `@~/` is in your home directory, as in agent-fab.
 
-A workflow of the repo's own runs as in agent-fab, as far as this program has its parts: the attributes `budget`, `budget_steer` and `version`, which it checks as agent-fab does, `max_visits`, `retry_target`, `on_failure`, the model of a node (`model`, `provider`, `reasoning_effort`, `model_stylesheet`), and the values `internal.*` and `current_node` for the conditions of its edges. `internal.label.<node>` is the label that the node chose, for the edges of the nodes after it: its own edges still see the one of its last visit, as in agent-fab.
+A workflow of the repo's own runs as in agent-fab, as far as this program has its parts: the attributes `budget`, `budget_steer` and `version`, which it checks as agent-fab does, `max_visits`, `retry_target`, `on_failure`, scripts in Python (`language="python"`), the model of a node (`model`, `provider`, `reasoning_effort`, `model_stylesheet`), and the values `internal.*` and `current_node` for the conditions of its edges. `internal.label.<node>` is the label that the node chose, for the edges of the nodes after it: its own edges still see the one of its last visit, as in agent-fab.
 
 The run has a worktree next to the repo and a branch `run/<id>`, with a commit after every stage, and one at the end for what a stage did that was cancelled or failed. In the end it names the git commands to look at its changes, to merge them and to clean up. Its history and pi's sessions are in `~/.agent-fab/runs/<id>/` (`AGENT_FAB_RUNS_DIR` names another directory). Its context has what agent-fab notes there, also where the run is (`current_node`, `internal.node_visit_count`) and how the last agent was asked (`internal.fidelity`, `internal.thread_id`). It ends with 0 when the run succeeded, else with 1.
 
-[Petri](https://github.com/lithoscomputer/petri) goes through the workflow, at a fixed commit; worktree, commits, pi and isolation are from here. When a review changes files, the checks run again, as in agent-fab.
+The program goes through the workflow as agent-fab's runner does, on agent-fab's model of it: the same edges, retries, limits of visits, goal gates and templates. When a review changes files, the checks run again, as in agent-fab.
 
 ### Isolation
 
@@ -110,7 +109,7 @@ What it does not keep out: a process that detaches itself outlives the run, stil
 ### Not as in agent-fab
 
 - Only with pi. When `--agent`, `AGENT_FAB_AGENT` or `.board/config.json` names another agent, no run starts.
-- Sub-workflows (`lib/`, `import`), nodes for a prompt without tools, and pull requests are not there yet: a workflow with one does not start. A gate fails, as nobody is there to answer it. Nobody can ask a run to stop, so `internal.stop_requested` is always false. The check of `research-ticket` looks at the links of the sources: with `--isolation srt`, `.board/isolation.json` has to allow their hosts, else it leaves them to the review.
+- The update and the delivery of `lib/`, nodes for a prompt without tools, and pull requests are not there yet: a workflow with a prompt node does not start. Imported workflows (`import`) run, as their nodes are copied in. A gate fails, as nobody is there to answer it. Nobody can ask a run to stop, so `internal.stop_requested` is always false. The check of `research-ticket` looks at the links of the sources: with `--isolation srt`, `.board/isolation.json` has to allow their hosts, else it leaves them to the review.
 - The board does not show the run, and neither knows of the other: do not start the same ticket on both.
 - No resume, no steering, and pi's questions are declined, as nobody is there to answer.
 - When pi ends during a stage, the next stage of that thread goes on with its session in a new pi.
@@ -153,7 +152,7 @@ Against one daemon without runs, on a Mac with Apple silicon, agent-fab 0.19.1:
 
 ## Tests
 
-The first build needs access to GitHub, as Petri comes from there at a fixed commit, and to crates.io.
+The first build needs access to crates.io.
 
 ```bash
 cargo test
@@ -182,7 +181,7 @@ node scripts/plugin-tests.mjs
 
 ## Open
 
-- The daemon: `auto`, acting on runs and passes (deliver, merge, discard, the budget and a stop after the version), the log of a run, the backlog, and the board itself. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
+- The daemon: `auto`, acting on runs and passes (deliver, merge, discard, the budget and a stop after the version), the log of a run, the backlog, and the board itself.
 - `run` with opencode, and with a run to resume. `--isolation srt` is not tried with a login of pi that has to be renewed during a run
 - The installed plugins still call agent-fab, not this program. opencode itself with this one is not tried, only agent-fab's tests of its plugin
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried
