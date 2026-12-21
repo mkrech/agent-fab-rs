@@ -655,7 +655,8 @@
           "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
         }
       ],
-      "steered": []
+      "steered": [],
+      "dialogs": []
     }
   },
   {
@@ -1048,7 +1049,8 @@
           "type": "follow_up",
           "message": "or this"
         }
-      ]
+      ],
+      "dialogs": []
     }
   },
   {
@@ -1481,7 +1483,8 @@
           "message": "## New since your last stage\n- start (start): succeeded\n- implement (agent): cancelled\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
         }
       ],
-      "steered": []
+      "steered": [],
+      "dialogs": []
     }
   },
   {
@@ -1741,7 +1744,8 @@
           "message": "## Context from the run so far (agent-fab, workflow QuickTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
         }
       ],
-      "steered": []
+      "steered": [],
+      "dialogs": []
     }
   },
   {
@@ -4725,6 +4729,3498 @@
         "id": 1,
         "error": {
           "message": "Ticket 03: workflow broken is invalid: Node \"nowhere\" is used in an edge but never declared"
+        }
+      }
+    ],
+    "details": [],
+    "saved": {},
+    "commits": []
+  },
+  {
+    "name": "answers a gate by choice, with a note, by free text and on the board, and refuses wrong answers",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "gate",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "review",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "gate",
+              "title": "Ship it?",
+              "options": [
+                {
+                  "key": "A",
+                  "text": "Approve"
+                },
+                {
+                  "key": "R",
+                  "text": "Redo"
+                },
+                {
+                  "text": "Stop"
+                }
+              ],
+              "freeform": true,
+              "createdAt": "<time>",
+              "details": "built it\n"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built it\n"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "answer needs params.run"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "No run nope on this board"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "Give a choice or a text for \"Ship it?\". Options: [A] Approve, [R] Redo, Stop"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "\"Z\" is not an option of \"Ship it?\". Options: [A] Approve, [R] Redo, Stop"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "Run <id0> has a newer question: Ship it?"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "Run <id0> has a newer question: Ship it?"
+        }
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "review",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "gate",
+              "title": "Ship it?",
+              "options": [
+                {
+                  "key": "A",
+                  "text": "Approve"
+                },
+                {
+                  "key": "R",
+                  "text": "Redo"
+                },
+                {
+                  "text": "Stop"
+                }
+              ],
+              "freeform": true,
+              "createdAt": "<time>",
+              "details": "again\n"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"R) Redo\"",
+              "summary": "R) Redo – \"more tests\"",
+              "next": "redo",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "redo",
+              "type": "command",
+              "label": "Redo",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 2,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "again\n"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "last",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "gate",
+              "title": "Really?",
+              "options": [
+                {
+                  "text": "Yes"
+                },
+                {
+                  "text": "No"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "details": "other\n"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"R) Redo\"",
+              "summary": "R) Redo – \"more tests\"",
+              "next": "redo",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "redo",
+              "type": "command",
+              "label": "Redo",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "suggestion other",
+              "summary": "\"go another way\"",
+              "next": "other",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "other",
+              "type": "command",
+              "label": "Other",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "last",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "last",
+              "type": "human",
+              "label": "Really?",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "other\n"
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "\"Really?\" needs a choice: Yes, No"
+        }
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "Run <id0> has no open question (status: succeeded)"
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"R) Redo\"",
+              "summary": "R) Redo – \"more tests\"",
+              "next": "redo",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "redo",
+              "type": "command",
+              "label": "Redo",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "suggestion other",
+              "summary": "\"go another way\"",
+              "next": "other",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "other",
+              "type": "command",
+              "label": "Other",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "last",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "last",
+              "type": "human",
+              "label": "Really?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"No\"",
+              "summary": "No",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "other\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/gate.dot",
+        "workflowName": "Gate",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "build",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "build",
+            "type": "command",
+            "label": "Build",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"R) Redo\"",
+            "summary": "R) Redo – \"more tests\"",
+            "next": "redo",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "redo",
+            "type": "command",
+            "label": "Redo",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "suggestion other",
+            "summary": "\"go another way\"",
+            "next": "other",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "other",
+            "type": "command",
+            "label": "Other",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "last",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "last",
+            "type": "human",
+            "label": "Really?",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"No\"",
+            "summary": "No",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "build": 1,
+          "review": 2,
+          "redo": 1,
+          "other": 1,
+          "last": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "other\n",
+          "last_stage": "other",
+          "human.gate.review.question": "Ship it?",
+          "human.gate.selected": "No",
+          "human.gate.label": "No",
+          "human.gate.review.label": "R) Redo",
+          "human.gate.review.answer": "go another way",
+          "human.gate.text": "go another way",
+          "human.gate.last.question": "Really?",
+          "human.gate.last.label": "No",
+          "human.gate.last.answer": "No",
+          "preferred_label": "No",
+          "internal.label.last": "No"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [],
+      "steered": [],
+      "dialogs": []
+    }
+  },
+  {
+    "name": "goes on with a gate's default when the time is up",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Timed",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "timed",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Timed",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/timed.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "wait",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "wait",
+              "type": "human",
+              "label": "Wait",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "suggestion done",
+              "summary": "Timeout → done",
+              "next": "done",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "done",
+              "type": "command",
+              "label": "Done",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "done\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/timed.dot",
+        "workflowName": "Timed",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "wait",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "wait",
+            "type": "human",
+            "label": "Wait",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "suggestion done",
+            "summary": "Timeout → done",
+            "next": "done",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "done",
+            "type": "command",
+            "label": "Done",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "wait": 1,
+          "done": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "human.gate.wait.question": "Wait",
+          "human.gate.selected": "timeout",
+          "command.output": "done\n",
+          "last_stage": "done"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ]
+  },
+  {
+    "name": "fails a gate whose time is up without a default",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Timed",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "timed",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Timed",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "wait",
+            "error": "\"wait\" failed: No answer (timeout) (no edge for failed)",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/timed.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "wait",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "wait",
+              "type": "human",
+              "label": "Wait",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "no edge for failed",
+              "summary": "Timeout",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/timed.dot",
+        "workflowName": "Timed",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "failed",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "wait",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "wait",
+            "type": "human",
+            "label": "Wait",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "no edge for failed",
+            "summary": "Timeout",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "wait": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "wait",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "failed",
+          "human.gate.wait.question": "Wait"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "wait",
+        "currentType": "human",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "error": "\"wait\" failed: No answer (timeout) (no edge for failed)",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      []
+    ]
+  },
+  {
+    "name": "cancels a run that waits at a gate",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "gate",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": "Only interrupted or cancelled runs can be resumed"
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "Run <id0> has no open question (status: cancelled)"
+        }
+      },
+      {
+        "id": 4,
+        "result": false
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "cancelled",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "review",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "cancelled",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built it\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/gate.dot",
+        "workflowName": "Gate",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "cancelled",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "build",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "build",
+            "type": "command",
+            "label": "Build",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 1,
+            "status": "cancelled",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "build": 1,
+          "review": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "review",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "built it\n",
+          "last_stage": "build"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "review",
+        "currentType": "human",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [],
+      "steered": [],
+      "dialogs": []
+    }
+  },
+  {
+    "name": "asks again at a gate after the daemon stopped there",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "gate",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "review",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "gate",
+              "title": "Ship it?",
+              "options": [
+                {
+                  "key": "A",
+                  "text": "Approve"
+                },
+                {
+                  "key": "R",
+                  "text": "Redo"
+                },
+                {
+                  "text": "Stop"
+                }
+              ],
+              "freeform": true,
+              "createdAt": "<time>",
+              "details": "built it\n"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "cancelled",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built it\n",
+          "resumes": 1
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Gate",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/gate.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "cancelled",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"[A] Approve\"",
+              "summary": "[A] Approve",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built it\n",
+          "resumes": 1,
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/gate.dot",
+        "workflowName": "Gate",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "build",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "build",
+            "type": "command",
+            "label": "Build",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 1,
+            "status": "cancelled",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"[A] Approve\"",
+            "summary": "[A] Approve",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "build": 1,
+          "review": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "built it\n",
+          "last_stage": "build",
+          "human.gate.review.question": "Ship it?",
+          "human.gate.selected": "A",
+          "human.gate.label": "[A] Approve",
+          "human.gate.review.label": "[A] Approve",
+          "human.gate.review.answer": "[A] Approve",
+          "preferred_label": "[A] Approve",
+          "internal.label.review": "[A] Approve"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "resumes": 1,
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [],
+      "steered": [],
+      "dialogs": []
+    }
+  },
+  {
+    "name": "shows the dialogs of pi's extensions as questions",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "quick-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "extension",
+              "title": "Which one?",
+              "options": [
+                {
+                  "text": "small"
+                },
+                {
+                  "text": "big"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "method": "select"
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "extension",
+              "title": "Sure?",
+              "options": [
+                {
+                  "key": "Y",
+                  "text": "Yes"
+                },
+                {
+                  "key": "N",
+                  "text": "No"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "method": "confirm",
+              "message": "It changes calc.txt"
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 6,
+        "error": {
+          "message": "\"y\" is not an option of \"Name\". Options: none (free text)"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "extension",
+              "title": "Edit it",
+              "options": [],
+              "freeform": true,
+              "createdAt": "<time>",
+              "method": "editor",
+              "details": "first draft"
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      },
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "extension",
+              "title": "Question from pi",
+              "options": [
+                {
+                  "text": "x"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "method": "select"
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>"
+        }
+      },
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 4,
+        "result": true
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 2,
+              "added": 2,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "implement",
+            "text": "built it"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+        "workflowName": "QuickTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1,
+          "checks": 1,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl",
+          "last_stage": "resolve",
+          "last_response": "built it",
+          "response.implement": "built it",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 1,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 2,
+          "added": 2,
+          "removed": 1
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow QuickTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        }
+      ],
+      "steered": [],
+      "dialogs": [
+        {
+          "id": "d1-0",
+          "value": "big"
+        },
+        {
+          "id": "d1-1",
+          "confirmed": true
+        },
+        {
+          "id": "d1-2",
+          "value": "Ann"
+        },
+        {
+          "id": "d1-3",
+          "value": "second draft"
+        },
+        {
+          "id": "d1-4",
+          "cancelled": true
+        },
+        {
+          "id": "d1-5",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "lets an agent wait for its dialog beyond its time limit, and routes by a label with its shortcut",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Labels",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "labels",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Labels",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "decide",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "extension",
+              "title": "Go on?",
+              "options": [
+                {
+                  "key": "Y",
+                  "text": "Yes"
+                },
+                {
+                  "key": "N",
+                  "text": "No"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "method": "confirm"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/labels.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "decide",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "decide",
+              "type": "agent",
+              "label": "Decide",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Labels",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/labels.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "decide",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "decide",
+              "type": "agent",
+              "label": "Decide",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition preferred_label=\"[A] Approve\"",
+              "summary": "[A] Approve",
+              "next": "yes",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "yes",
+              "type": "command",
+              "label": "Yes",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "decide",
+            "text": "{\"preferred_next_label\": \"[A] Approve\"}"
+          },
+          "commandOutput": "yes\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/labels.dot",
+        "workflowName": "Labels",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "decide",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "decide",
+            "type": "agent",
+            "label": "Decide",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition preferred_label=\"[A] Approve\"",
+            "summary": "[A] Approve",
+            "next": "yes",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "yes",
+            "type": "command",
+            "label": "Yes",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "decide": 1,
+          "yes": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "last_stage": "yes",
+          "last_response": "{\"preferred_next_label\": \"[A] Approve\"}",
+          "response.decide": "{\"preferred_next_label\": \"[A] Approve\"}",
+          "internal.label.decide": "[A] Approve",
+          "command.output": "yes\n"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · decide",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow Labels, run <id0>)\nGoal: Do .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Decide\nDecide on .scratch/calc/issues/01-add.md"
+        }
+      ],
+      "steered": [],
+      "dialogs": [
+        {
+          "id": "d1-0",
+          "confirmed": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "routes a label with a shortcut by the weight of its edges, then by the smallest target",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Weights",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "weights",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Weights",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/weights.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "decide",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "decide",
+              "type": "agent",
+              "label": "Decide",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"[B] Build\"",
+              "summary": "[B] Build",
+              "next": "high",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "high",
+              "type": "command",
+              "label": "High",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "decide",
+            "text": "{\"preferred_next_label\": \"[B] Build\"}"
+          },
+          "commandOutput": "high\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/weights.dot",
+        "workflowName": "Weights",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "decide",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "decide",
+            "type": "agent",
+            "label": "Decide",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"[B] Build\"",
+            "summary": "[B] Build",
+            "next": "high",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "high",
+            "type": "command",
+            "label": "High",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "decide": 1,
+          "high": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "last_stage": "high",
+          "last_response": "{\"preferred_next_label\": \"[B] Build\"}",
+          "response.decide": "{\"preferred_next_label\": \"[B] Build\"}",
+          "internal.label.decide": "[B] Build",
+          "command.output": "high\n"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · decide",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow Weights, run <id0>)\nGoal: Do .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Decide\nDecide on .scratch/calc/issues/01-add.md"
+        }
+      ],
+      "steered": [],
+      "dialogs": []
+    }
+  },
+  {
+    "name": "takes a time limit of 0 as none, for a command and a gate",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Zero",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "zero",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 5,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Zero",
+            "status": "waiting",
+            "column": "pending",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "ask",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "question": {
+              "id": "<uuid>",
+              "kind": "gate",
+              "title": "Ship it?",
+              "options": [
+                {
+                  "key": "Y",
+                  "text": "Yes"
+                }
+              ],
+              "freeform": false,
+              "createdAt": "<time>",
+              "details": "built\n"
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/zero.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "ask",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "ask",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "waiting",
+              "startedAt": "<time>",
+              "attempts": 1
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built\n"
+        }
+      },
+      {
+        "id": 6,
+        "result": {
+          "ok": true
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Zero",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/zero.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "build",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "build",
+              "type": "command",
+              "label": "Build",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "ask",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "ask",
+              "type": "human",
+              "label": "Ship it?",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"[Y] Yes\"",
+              "summary": "[Y] Yes",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "commandOutput": "built\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/zero.dot",
+        "workflowName": "Zero",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "build",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "build",
+            "type": "command",
+            "label": "Build",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "ask",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "ask",
+            "type": "human",
+            "label": "Ship it?",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"[Y] Yes\"",
+            "summary": "[Y] Yes",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "build": 1,
+          "ask": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "built\n",
+          "last_stage": "build",
+          "human.gate.ask.question": "Ship it?",
+          "human.gate.selected": "Y",
+          "human.gate.label": "[Y] Yes",
+          "human.gate.ask.label": "[Y] Yes",
+          "human.gate.ask.answer": "[Y] Yes",
+          "preferred_label": "[Y] Yes",
+          "internal.label.ask": "[Y] Yes"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [],
+      "steered": [],
+      "dialogs": []
+    }
+  },
+  {
+    "name": "refuses a gate whose edges all have a condition",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 01: workflow only is invalid: Human gate \"ask\" needs at least one option (edge label) or a freeform edge"
         }
       }
     ],

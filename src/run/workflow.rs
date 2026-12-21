@@ -2,7 +2,7 @@
 //! agent-fab finds them. And what Petri needs changed in one before it takes it, as agent-fab's workflows have
 //! what Fabro does not: attributes of their own, and nodes whose every edge has a condition.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -270,14 +270,26 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
                 ways.shapes.insert(id.into(), shape);
             }
         }
-        Seen::Edge(from, to, conditioned) => {
+        Seen::Edge(from, to, conditioned, freeform) => {
             ways.nodes.entry(from.into()).or_default().push(conditioned);
+            if freeform || !conditioned {
+                ways.answerable.insert(from.into());
+            }
             ways.nodes.entry(to.into()).or_default();
         }
     });
     let exit = ways.exit().map(String::from);
     let without = ways.nodes.iter().find(|(id, edges)| edges.is_empty() && Some(*id) != exit.as_ref());
     wrong.extend(without.map(|(id, _)| format!("Node \"{id}\" has no outgoing edge")));
+    // validate.ts: a gate offers its edges without a condition, or free text
+    let gates = ways.shapes.iter().filter(|(id, shape)| *shape == "hexagon" && !ways.answerable.contains(*id));
+    let mut gates: Vec<&String> = gates.map(|(id, _)| id).collect();
+    gates.sort();
+    wrong.extend(
+        gates
+            .into_iter()
+            .map(|id| format!("Human gate \"{id}\" needs at least one option (edge label) or a freeform edge")),
+    );
     if let Some(first) = wrong.into_iter().next() {
         return Err(first);
     }
@@ -426,6 +438,8 @@ fn closing_brace(text: &str) -> Option<usize> {
 struct Ways {
     nodes: BTreeMap<String, Vec<bool>>,
     shapes: HashMap<String, String>,
+    /// The nodes with an edge for the person: free text, or one without a condition
+    answerable: HashSet<String>,
 }
 
 impl Ways {
@@ -443,7 +457,8 @@ enum Seen<'a> {
     /// One of them, and what it is for
     Setting(&'a Attr, On<'a>),
     Node(&'a str, Option<String>),
-    Edge(&'a str, &'a str, bool),
+    /// From, to, whether it has a condition, and whether it is for free text
+    Edge(&'a str, &'a str, bool, bool),
 }
 
 #[derive(Clone, Copy)]
@@ -506,13 +521,14 @@ fn scan<'a>(
             Statement::Edge(edge) => {
                 let all: Vec<&'a Attr> = scope.edge.iter().copied().chain(attrs).collect();
                 let conditioned = value(&all, "condition").is_some_and(|c| !c.trim().is_empty());
+                let freeform = value(&all, "freeform").is_some_and(|f| f.trim() == "true");
                 for node in &edge.nodes {
                     if seen.insert(&node.name) {
                         node_settings(&node.name, &scope.node, each);
                     }
                 }
                 for pair in edge.nodes.windows(2) {
-                    each(Seen::Edge(&pair[0].name, &pair[1].name, conditioned));
+                    each(Seen::Edge(&pair[0].name, &pair[1].name, conditioned, freeform));
                 }
             }
         }

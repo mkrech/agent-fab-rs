@@ -14,13 +14,14 @@ use runtime::steps::{Step, StepCtx};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use smol_str::SmolStr;
-use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::{Mutex, Notify};
 
 use crate::workflow::select::same_label;
 
+use super::gate;
 use super::journal::{About, Journal, ThreadInfo, Version, first, last, now_ms, routing_contract};
-use super::pi::{Failure, Pi};
+use super::pi::{Dialog, Failure, Pi};
 use super::process::end;
 use super::quoted;
 use super::routing::{Directive, Missing, directive};
@@ -51,6 +52,8 @@ pub struct Run {
     pub sessions: PathBuf,
     /// By node: the labels of the ways on, and the nodes they lead to
     pub ways: HashMap<String, (Vec<String>, Vec<String>)>,
+    /// By node: its edges, in the workflow's order
+    pub edges: HashMap<String, Vec<Way>>,
     /// Where the workflow and what it names with @ are
     pub source: Source,
     pub extras: Extras,
@@ -64,8 +67,38 @@ pub struct Run {
     pub resumed_at: Option<String>,
     /// Where the board's texts for the agent go while it works on a prompt
     pub steering: std::sync::Mutex<Option<UnboundedSender<Order>>>,
+    /// What the run asks the person now: a gate, or a dialog of pi's
+    pub question: std::sync::Mutex<Option<Question>>,
     /// Who follows the run as it goes: the daemon, which shows it on the board. The run says nothing itself then
     pub watcher: Option<Arc<dyn Watcher>>,
+}
+
+/// An edge of the workflow: where it leads, its label (empty for none), and whether it has a condition
+pub struct Way {
+    pub to: String,
+    pub label: String,
+    pub conditioned: bool,
+    /// Petri's: higher wins, as in agent-fab
+    pub weight: u32,
+}
+
+/// A question to the person, as the board shows it, and where its answer goes
+pub struct Question {
+    pub id: String,
+    /// The stage that asks it, by its place in the history
+    pub at: usize,
+    /// As agent-fab's PendingQuestion
+    pub pending: Value,
+    reply: Option<tokio::sync::oneshot::Sender<Value>>,
+}
+
+/// The run asks while this lives
+struct Asked<'a>(&'a Run);
+
+impl Drop for Asked<'_> {
+    fn drop(&mut self) {
+        *self.0.question.lock().unwrap() = None;
+    }
 }
 
 /// A text for the agent while it works, as pi's command takes it: steer reaches it at once, follow_up once it
@@ -88,8 +121,9 @@ impl Drop for Steering<'_> {
 
 /// Follows a run as it goes
 pub trait Watcher: Send + Sync {
-    /// After each change of its journal
-    fn changed(&self, journal: &Journal);
+    /// After each change of its journal, or of what it asks: the question as the board shows it, and the stage
+    /// that asks it
+    fn changed(&self, journal: &Journal, asking: Option<(&Value, usize)>);
 
     /// Why a stage that ended goes where it goes, as agent-fab says it
     /// and where to
@@ -154,13 +188,13 @@ impl State {
 
 /// How a stage ended
 #[derive(Default)]
-struct End {
-    verdict: Directive,
-    summary: Option<String>,
-    context: Map<String, Value>,
+pub(super) struct End {
+    pub(super) verdict: Directive,
+    pub(super) summary: Option<String>,
+    pub(super) context: Map<String, Value>,
 }
 
-enum Trouble {
+pub(super) enum Trouble {
     /// The run was cancelled
     Cancelled,
     /// It could not do its work
@@ -168,19 +202,19 @@ enum Trouble {
 }
 
 impl End {
-    fn failed(reason: impl Into<String>, summary: impl Into<String>) -> End {
+    pub(super) fn failed(reason: impl Into<String>, summary: impl Into<String>) -> End {
         let verdict = Directive { outcome: Some("failed".into()), reason: Some(reason.into()), ..Default::default() };
         End { verdict, summary: Some(summary.into()), ..Default::default() }
     }
 }
 
-struct Begun {
-    at: usize,
+pub(super) struct Begun {
+    pub(super) at: usize,
     head: Option<String>,
     time: Instant,
 }
 
-async fn cancelled(ctx: &mut StepCtx) {
+pub(super) async fn cancelled(ctx: &mut StepCtx) {
     while let Some(control) = ctx.control.recv().await {
         if matches!(control, Control::Cancel | Control::Kill) {
             return;
@@ -189,8 +223,9 @@ async fn cancelled(ctx: &mut StepCtx) {
     std::future::pending().await
 }
 
+/// Until a time limit is up; none, or one of 0 as agent-fab takes it, is never up
 async fn wait(limit: Option<u64>) {
-    match limit {
+    match limit.filter(|ms| *ms > 0) {
         Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
         None => std::future::pending().await,
     }
@@ -238,12 +273,91 @@ impl Run {
 
     pub fn changed(&self, journal: &Journal) {
         if let Some(watcher) = &self.watcher {
-            watcher.changed(journal);
+            let asking = self.question.lock().unwrap().as_ref().map(|q| (q.pending.clone(), q.at));
+            watcher.changed(journal, asking.as_ref().map(|(pending, at)| (pending, *at)));
         }
     }
 
-    fn begin(&self, state: &mut State, node: &str, kind: &'static str) -> Begun {
+    /// Asks the person, as the board shows it, until the answer comes; none once this many ms are over
+    pub async fn ask_person(&self, journal: &Journal, at: usize, pending: Value, limit: Option<u64>) -> Option<Value> {
+        let (reply, answer) = tokio::sync::oneshot::channel();
+        let id = pending["id"].as_str().unwrap_or_default().to_string();
+        *self.question.lock().unwrap() = Some(Question { id, at, pending, reply: Some(reply) });
+        let asked = Asked(self);
+        self.changed(journal);
+        let answer = tokio::select! {
+            answer = answer => Some(answer.unwrap_or_else(|_| json!({ "cancelled": true }))),
+            () = wait(limit) => None,
+        };
+        drop(asked);
+        self.changed(journal);
+        answer
+    }
+
+    /// What pi answers to a prompt; its dialogs meanwhile go to the person, one after the other, when the board
+    /// is there to ask
+    async fn talk(
+        &self,
+        pi: &mut Pi,
+        text: &str,
+        orders: &mut UnboundedReceiver<Order>,
+        journal: &Journal,
+        at: usize,
+        node: &str,
+    ) -> Result<String, Failure> {
+        if self.watcher.is_none() {
+            return pi.prompt(text, orders, None).await;
+        }
+        let (ask, mut dialogs) = unbounded_channel::<Dialog>();
+        let prompting = pi.prompt(text, orders, Some(&ask));
+        tokio::pin!(prompting);
+        let mut answering: Option<std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>>> = None;
+        loop {
+            tokio::select! {
+                said = &mut prompting => return said,
+                Some(dialog) = dialogs.recv(), if answering.is_none() => {
+                    answering = Some(Box::pin(async move {
+                        let method = dialog.request["method"].as_str().unwrap_or_default().to_string();
+                        let question = gate::dialog(&dialog.request, node);
+                        let answer = self.ask_person(journal, at, question, None).await;
+                        let reply = gate::dialog_reply(&method, answer.as_ref());
+                        let _ = dialog.reply.send((dialog.request["id"].clone(), reply));
+                    }));
+                }
+                () = async { answering.as_mut().unwrap().await }, if answering.is_some() => answering = None,
+            }
+        }
+    }
+
+    /// Until the agent has worked this many ms, never without a limit. The time a question waits for the person
+    /// does not count, nor does a tick that comes late count as more than a few: limitStage in agent-fab's
+    /// runner.ts
+    async fn working(&self, limit: Option<u64>) {
+        // a limit of 0 is none, as agent-fab has it
+        let Some(limit) = limit.filter(|ms| *ms > 0) else { return std::future::pending().await };
+        let tick = (limit / 10).clamp(5, 1000);
+        let (mut used, mut last) = (0, Instant::now());
+        while used < limit {
+            tokio::time::sleep(Duration::from_millis(tick.min(limit - used))).await;
+            let since = u64::try_from(last.elapsed().as_millis()).unwrap_or(u64::MAX);
+            last = Instant::now();
+            if self.question.lock().unwrap().is_none() {
+                used = used.saturating_add(since.min(tick * 5));
+            }
+        }
+    }
+
+    /// Answers the question that the run asks now, if it is this one: answer in agent-fab's runner.ts
+    pub fn answer(&self, id: &str, answer: Value) -> bool {
+        let mut question = self.question.lock().unwrap();
+        let reply = question.as_mut().filter(|q| q.id == id).and_then(|q| q.reply.take());
+        reply.is_some_and(|reply| reply.send(answer).is_ok())
+    }
+
+    pub(super) fn begin(&self, state: &mut State, node: &str, kind: &'static str) -> Begun {
         self.say(&format!("  {node}"));
+        // a stage began, so the one before led on
+        state.dead_end = false;
         let at = state.journal.begin(node, kind);
         // where the run is, as agent-fab notes it when it enters a node
         let visit = state.journal.stages[at].visit;
@@ -255,7 +369,7 @@ impl Run {
 
     /// The commit, the history, and what Petri is told
     /// more: what the run's context gets beside what the stage left
-    fn finish(
+    pub(super) fn finish(
         &self,
         state: &mut State,
         node: &str,
@@ -342,8 +456,21 @@ impl Run {
         journal.context.shift_remove("preferred_label");
 
         let mut output = json!({ "outcome": outcome });
+        let mut next = verdict.next;
         if let Some(label) = verdict.label {
             journal.context.insert("preferred_label".into(), label.as_str().into());
+            // Petri matches an edge's label without its shortcut, such as the [A] of [A] Approve, but the
+            // label it reports with one: where that edge leads goes first among the suggestions then, and the
+            // conditions see the label as agent-fab has it
+            if labels::strip_accelerator(&label) != label.trim() {
+                let ways = self.edges.get(node).map(Vec::as_slice).unwrap_or_default();
+                let same = ways.iter().filter(|way| !way.label.is_empty() && same_label(&way.label, &label));
+                // pickBest in agent-fab's select.ts: the highest weight, then the smallest target
+                if let Some(way) = same.min_by(|a, b| b.weight.cmp(&a.weight).then_with(|| a.to.cmp(&b.to))) {
+                    next.retain(|id| *id != way.to);
+                    next.insert(0, way.to.clone());
+                }
+            }
             output["preferred_label"] = label.into();
         }
         // where agent-fab notes it, once the edge is chosen; Petri's context gets it with the next stage
@@ -351,8 +478,8 @@ impl Run {
             Some(label) => drop(journal.context.insert(label_key, label.into())),
             None => drop(journal.context.shift_remove(&label_key)),
         }
-        if !verdict.next.is_empty() {
-            output["suggested_next_ids"] = verdict.next.into();
+        if !next.is_empty() {
+            output["suggested_next_ids"] = next.into();
         }
         let status = match outcome.as_str() {
             "failed" => Status::Failure(FailureInfo::new(verdict.reason.unwrap_or_else(|| format!("{node} failed")))),
@@ -462,8 +589,13 @@ impl Run {
     }
 
     async fn command(&self, config: &CommandConfig, ctx: &mut StepCtx) -> Result<End, Trouble> {
-        let script = config.script.strip_prefix('@').and_then(|name| self.source.read(name));
-        let script = script.ok_or_else(|| Trouble::Failed(format!("No script {}", config.script)))?;
+        // as the workflow has it, or in a file that it names with @
+        let script = match config.script.strip_prefix('@') {
+            Some(name) => {
+                self.source.read(name).ok_or_else(|| Trouble::Failed(format!("No script {}", config.script)))?
+            }
+            None => config.script.clone(),
+        };
         // one stream, so that what it prints stays in order
         let script = format!("exec 2>&1; {}", with_inputs(&script, &self.ticket));
         let broken = |e: runtime::executor::EnvError| Trouble::Failed(e.to_string());
@@ -534,7 +666,7 @@ impl Run {
             Err(trouble) => Some(Err(trouble.into())),
             Ok(()) => tokio::select! {
                 answer = self.ask(config, &state.journal, at, &mut thread, steer) => Some(answer),
-                () = wait(time_limit(config)) => None,
+                () = self.working(time_limit(config)) => None,
                 () = cancelled(ctx) => Some(Err(Trouble::Cancelled.into())),
             },
         };
@@ -690,7 +822,7 @@ impl Run {
         let (steer, mut orders) = unbounded_channel();
         *self.steering.lock().unwrap() = Some(steer);
         let _steering = Steering(self);
-        let mut text = pi.prompt(&message, &mut orders).await?;
+        let mut text = self.talk(pi, &message, &mut orders, journal, at, &config.node).await?;
         let mut verdict = directive(&text);
         for _ in 0..config.output_retries.unwrap_or(CORRECTIONS) {
             let Err(missing) = &verdict else { break };
@@ -700,7 +832,7 @@ impl Run {
             let why = missing.why().map(|why| format!(" ({why})")).unwrap_or_default();
             let again =
                 format!("Your response contains no valid routing JSON{why}. Reply now with only the JSON object.");
-            text = pi.prompt(&again, &mut orders).await?;
+            text = self.talk(pi, &again, &mut orders, journal, at, &config.node).await?;
             verdict = directive(&text);
         }
         // what came after the last prompt reached no agent
@@ -769,11 +901,11 @@ fn fail_line(output: &str) -> Option<String> {
     Some(first(line.as_str().trim(), 200))
 }
 
-fn run_of(ctx: &StepCtx) -> Option<Arc<Run>> {
+pub(super) fn run_of(ctx: &StepCtx) -> Option<Arc<Run>> {
     ctx.capability::<Arc<Run>>().map(|run| (*run).clone())
 }
 
-fn no_run() -> Outcome {
+pub(super) fn no_run() -> Outcome {
     Outcome::failure("this step needs a run")
 }
 
@@ -912,9 +1044,14 @@ impl ExplicitRoutes {
 }
 
 impl OnFailure {
+    /// Whether the node's on_failure is exit
+    pub(super) fn exits(&self) -> bool {
+        matches!(self.on_failure, Some(Policy::Exit))
+    }
+
     /// As Petri's own steps do it, and agent-fab in its routing: a failure that no edge of its own takes goes on
     /// as a success under on_failure=succeed, and the stage is a success then
-    fn applied(self, mut told: Outcome, journal: &mut Journal) -> Outcome {
+    pub(super) fn applied(self, mut told: Outcome, journal: &mut Journal) -> Outcome {
         let Status::Failure(info) = &told.status else { return told };
         let outcome = match self.on_failure {
             Some(Policy::Succeed) => "succeeded",

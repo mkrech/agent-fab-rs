@@ -248,7 +248,7 @@ fn launch(
         let now = now_ms();
         if let Some(state) = ending.runs.lock().unwrap().get_mut(&ended_id) {
             if let Ok(ended) = &ended {
-                live::follow(state, &ended.journal, &following.shape, following.kept, now);
+                live::follow(state, &ended.journal, &following.shape, following.kept, None, now);
             }
             live::ended(state, status, error.as_deref(), now);
             if let Some(diff) = diff {
@@ -319,7 +319,7 @@ fn base_status(repo: &Path, base: &str, branch: &str) -> Option<(u64, Vec<String
 }
 
 impl Watcher for Follower {
-    fn changed(&self, journal: &Journal) {
+    fn changed(&self, journal: &Journal, asking: Option<(&Value, usize)>) {
         let Some(board) = self.board.upgrade() else { return };
         if board.shutting_down.load(std::sync::atomic::Ordering::SeqCst) {
             return;
@@ -331,7 +331,7 @@ impl Watcher for Follower {
         // git, while the run waits for it: the other tasks of the daemon go to other threads meanwhile
         let diff = new_stage.then(|| block_in_place(|| diff_stat(&self.worktree, &self.base))).flatten();
         if let Some(state) = board.runs.lock().unwrap().get_mut(&self.id) {
-            live::follow(state, journal, &self.shape, self.kept, now_ms());
+            live::follow(state, journal, &self.shape, self.kept, asking, now_ms());
             // agent-fab looks at the diff while it goes on, so that its answer has none
             if let Some(first) = self.first.lock().unwrap().take() {
                 let _ = first.send(state.clone());
