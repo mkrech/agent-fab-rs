@@ -171,9 +171,14 @@ pub fn select_next(
     if let Some(selection) = choose("failed", false) {
         return selection;
     }
+    // the nodes of the update take nothing from the run's graph (graphAttrs in agent-fab's model.ts)
+    let graph = |key: &str| match workflow.nodes.get(node).is_some_and(|n| n.scope.is_some()) {
+        true => None,
+        false => text(&workflow.attrs, key),
+    };
     let attr = |key: &str| {
         let own = workflow.nodes.get(node).and_then(|n| text(&n.attrs, key));
-        own.or_else(|| text(&workflow.attrs, key))
+        own.or_else(|| graph(key))
     };
     let policy = match attr("on_failure").as_deref() {
         Some("exit") => "exit",
@@ -190,12 +195,8 @@ pub fn select_next(
         }
     }
     let own = |key: &str| workflow.nodes.get(node).and_then(|n| text(&n.attrs, key));
-    let targets = [
-        own("retry_target"),
-        own("fallback_retry_target"),
-        text(&workflow.attrs, "retry_target"),
-        text(&workflow.attrs, "fallback_retry_target"),
-    ];
+    let targets =
+        [own("retry_target"), own("fallback_retry_target"), graph("retry_target"), graph("fallback_retry_target")];
     if let Some(target) = targets.into_iter().flatten().find(|id| workflow.nodes.contains_key(id)) {
         return Selection { reason: format!("retry target {target}"), next: Some(target) };
     }

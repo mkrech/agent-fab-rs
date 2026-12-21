@@ -2,6 +2,7 @@
 //! lists them): what the board's keys do to a run. Here those for a run that runs or stopped: cancel, steer,
 //! resume, answer to its question, and what the board asks before them.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -135,16 +136,28 @@ pub async fn call(board: Arc<Board>, name: Option<&Value>, args: &[Value]) -> Re
         Some("answer") => Ok(answered(&board, &id, args.get(1).cloned().unwrap_or(Value::Null)).into()),
         Some("canSteer") => Ok(active.is_some_and(|run| run.can_steer()).into()),
         Some("resumeBlocker") => {
-            Ok(start::resume_blocker(board.runs.lock().unwrap().get(&id)).map_or(Value::Null, Value::from))
+            let state = board.runs.lock().unwrap().get(&id).cloned();
+            Ok(start::resume_blocker(Path::new(&board.repo), state.as_ref()).map_or(Value::Null, Value::from))
         }
         Some("resumable") => {
-            let runs = board.runs.lock().unwrap();
-            let interrupted = runs.states().filter(|s| s.get("status").and_then(Value::as_str) == Some("interrupted"));
-            let resumable = interrupted.filter(|s| start::resume_blocker(Some(s)).is_none()).cloned();
+            let runs: Vec<_> = board.runs.lock().unwrap().states().cloned().collect();
+            let interrupted =
+                runs.into_iter().filter(|s| s.get("status").and_then(Value::as_str) == Some("interrupted"));
+            let resumable = interrupted.filter(|s| start::resume_blocker(Path::new(&board.repo), Some(s)).is_none());
             Ok(Value::Array(resumable.map(Value::Object).collect()))
         }
         Some("resume") if !id.is_empty() => start::resume(board, id).await,
         Some("resume") => Err("Run not found".into()),
+        Some("updateBlocker") => {
+            let board = board.clone();
+            let why = tokio::task::spawn_blocking(move || start::update_blocker(&board, &id)).await;
+            Ok(why.map_err(|e| e.to_string())?.map_or(Value::Null, Value::from))
+        }
+        Some("update") => start::update(board, id).await,
+        Some("needsUpdate") => {
+            let board = board.clone();
+            tokio::task::spawn_blocking(move || start::needs_update(&board, &id)).await.map_err(|e| e.to_string())?
+        }
         Some(name) if BOARD_CALLS.contains(&name) => Err(format!("{name} is not in agent-fab-rs yet")),
         _ => Err(format!("Unknown board call: {}", js_string(name))),
     }

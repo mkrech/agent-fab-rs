@@ -216,13 +216,15 @@ impl Journal {
 
     /// For an agent that knows nothing yet. missed: from where on its thread, whose session is lost, has not
     /// seen the answers of others
-    pub fn preamble(&self, about: &About, missed: Option<usize>) -> String {
+    /// sub: the name and goal of the workflow hung on that the agent's node is in
+    pub fn preamble(&self, about: &About, sub: Option<(&str, &str)>, missed: Option<usize>) -> String {
         let About { id, workflow, goal, branch, base } = about;
         let mut lines = vec![
             format!("## Context from the run so far (agent-fab, workflow {workflow}, run {id})"),
             format!("Goal: {goal}"),
-            format!("Working directory: separate git worktree on branch {branch} (base: {base})"),
         ];
+        lines.extend(sub.map(|(name, goal)| format!("Sub-workflow {name}, its goal: {goal}")));
+        lines.push(format!("Working directory: separate git worktree on branch {branch} (base: {base})"));
         let done = &self.stages[..self.stages.len().saturating_sub(1)];
         if !done.is_empty() {
             lines.extend(["".into(), "Stages so far:".into()]);

@@ -26,7 +26,7 @@ use super::process::end;
 use super::quoted;
 use super::routing::{Directive, Missing, directive};
 use super::workflow::RESUMED_AT;
-use super::workflow::{DEAD_END, Extras, RETRY, Source};
+use super::workflow::{DEAD_END, ENTER, Extras, HOUSE, House, RETRY, Source};
 use super::worktree::Worktree;
 use crate::note;
 use frontend_attractor::{Policy, condition, labels};
@@ -71,6 +71,8 @@ pub struct Run {
     pub question: std::sync::Mutex<Option<Question>>,
     /// Who follows the run as it goes: the daemon, which shows it on the board. The run says nothing itself then
     pub watcher: Option<Arc<dyn Watcher>>,
+    /// The workflows hung on that it goes into, by their house nodes: the update
+    pub houses: HashMap<String, super::workflow::House>,
 }
 
 /// An edge of the workflow: where it leads, its label (empty for none), and whether it has a condition
@@ -493,6 +495,37 @@ impl Run {
         told
     }
 
+    /// The workflow hung on that a node is in, or is the house node of
+    pub(super) fn house_of(&self, node: &str) -> Option<(&str, &House)> {
+        self.houses
+            .iter()
+            .map(|(at, house)| (at.as_str(), house))
+            .find(|(at, _)| node == *at || node.strip_prefix(*at).is_some_and(|rest| rest.starts_with('/')))
+    }
+
+    /// Where a run enters a workflow hung on, and its house node after it, where it ends: enterSubflow and
+    /// finishSubflow in agent-fab's runner.ts. Like a run, it fails when it reached its exit over a failed stage:
+    /// then the run ends there, without an edge or a retry target, with the stage that tells why
+    async fn housed(&self, state: &mut State, node: &str, entering: bool, ctx: &mut StepCtx) -> Outcome {
+        let Some((at, house)) = self.house_of(node) else { return Outcome::failure(format!("{node} is in no house")) };
+        let inside = format!("{at}/");
+        let last = state.journal.stages.iter().rev().find(|stage| stage.node.starts_with(&inside));
+        let failed = last.filter(|stage| stage.status == "failed" && !entering).map(|stage| {
+            let said = stage.summary.as_ref().map(|summary| format!(": {summary}")).unwrap_or_default();
+            format!("ended after failed {}{said}", stage.node)
+        });
+        let begun = self.begin(state, node, if entering { "start" } else { "stack.manager_loop" });
+        if let Some(reason) = failed {
+            state.journal.stages[begun.at].summary = Some(format!("{} ✗ {reason}", house.name));
+            state.fatal = Some(format!("{}: {reason}", house.failed));
+            self.stop.notify_one();
+            cancelled(ctx).await;
+            return self.finish(state, node, begun, Err(Trouble::Cancelled), Map::new());
+        }
+        let summary = if entering { house.name.clone() } else { format!("{} ✓", house.name) };
+        self.finish(state, node, begun, Ok(End { summary: Some(summary), ..Default::default() }), Map::new())
+    }
+
     /// A tag for what the run has now, unless it had that at the last version already
     fn publish(&self, versions: &[Version], node: &str) -> Option<Version> {
         let n = versions.len() + 1;
@@ -638,6 +671,32 @@ impl Run {
         };
         ended.context.insert("command.output".into(), last(&output, OUTPUT).into());
         ended.context.insert("last_stage".into(), config.node.as_str().into());
+        // a routing command says where it goes; one that failed may say where its failure goes, but it stays
+        // failed, as the exit code decides that (executeCommand in agent-fab's runner.ts)
+        if config.output_schema.as_ref().is_some_and(|schema| schema == "routing") && status.is_some() {
+            let failed = ended.verdict.outcome.is_some();
+            match directive(&output) {
+                Ok(verdict) if failed => {
+                    ended.verdict.label = verdict.label;
+                    ended.verdict.next = verdict.next;
+                    ended.context.extend(verdict.context);
+                }
+                Ok(mut verdict) => {
+                    ended.context.extend(std::mem::take(&mut verdict.context));
+                    ended.verdict = verdict;
+                }
+                Err(_) if failed => {}
+                Err(missing) => {
+                    let reason = match missing {
+                        Missing::Absent => "no routing directive in the output".into(),
+                        Missing::Invalid(why) => format!("routing JSON invalid: {why}"),
+                        Missing::Wrong(why) => why,
+                    };
+                    let context = std::mem::take(&mut ended.context);
+                    ended = End { context, ..End::failed(reason, "routing missing") };
+                }
+            }
+        }
         Ok(ended)
     }
 
@@ -806,7 +865,10 @@ impl Run {
         // without a stage that ended
         let head = match goes_on {
             true => journal.news(unseen.unwrap_or(0)),
-            false => Some(journal.preamble(&self.about, unseen)),
+            false => {
+                let sub = self.house_of(&config.node).map(|(_, house)| (house.name.as_str(), house.goal.as_str()));
+                Some(journal.preamble(&self.about, sub, unseen))
+            }
         };
         thread.last = Some(at);
         let heads: Vec<String> = head.into_iter().chain(self.delivery(journal)).collect();
@@ -983,6 +1045,8 @@ pub struct CommandConfig {
     node: String,
     script: String,
     timeout_ms: Option<u64>,
+    #[serde(default)]
+    output_schema: Option<Value>,
     #[serde(flatten)]
     failure: OnFailure,
 }
@@ -1080,6 +1144,9 @@ impl Step for CommandStep {
     async fn run(&self, config: CommandConfig, mut ctx: StepCtx) -> Outcome {
         let Some(run) = run_of(&ctx) else { return no_run() };
         let mut state = run.state.lock().await;
+        if let Some(own) = config.script.strip_prefix('@').filter(|own| *own == ENTER || *own == HOUSE) {
+            return run.housed(&mut state, &config.node, own == ENTER, &mut ctx).await;
+        }
         // not a stage: no edge leads on, so a failed stage goes to its retry target, as in agent-fab, else the run ends
         if config.script.strip_prefix('@') == Some(DEAD_END) {
             let failed = state.journal.stages.last().is_some_and(|stage| stage.status == "failed");
@@ -1119,6 +1186,17 @@ pub struct AgentConfig {
     reasoning_effort: Option<String>,
 }
 
+impl AgentConfig {
+    /// A node of a workflow hung on has its own model: Petri gives it the run's stylesheet, too
+    fn housed(mut self, run: &Run) -> AgentConfig {
+        if let Some((_, house)) = run.house_of(&self.node) {
+            let own = house.models.get(&self.node).cloned().unwrap_or_default();
+            (self.model, self.provider, self.reasoning_effort) = (own.model, own.provider, own.reasoning_effort);
+        }
+        self
+    }
+}
+
 #[async_trait::async_trait]
 impl Step for AgentStep {
     const NAME: &'static str = "attractor/agent";
@@ -1126,6 +1204,7 @@ impl Step for AgentStep {
 
     async fn run(&self, config: AgentConfig, mut ctx: StepCtx) -> Outcome {
         let Some(run) = run_of(&ctx) else { return no_run() };
+        let config = config.housed(&run);
         let mut state = run.state.lock().await;
         let begun = run.begin(&mut state, &config.node, "agent");
         let fidelity = config.fidelity.clone().unwrap_or_else(|| "compact".into());
