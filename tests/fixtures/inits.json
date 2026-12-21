@@ -1,0 +1,552 @@
+[
+  {
+    "name": "an empty directory with --yes: a repo with the plain skeleton",
+    "argv": [
+      "init",
+      "--yes"
+    ],
+    "files": {},
+    "cwd": "app"
+  },
+  {
+    "name": "a new directory with --yes --python, without ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes",
+      "--python"
+    ]
+  },
+  {
+    "name": "a new directory with -y --node and --agent opencode",
+    "argv": [
+      "init",
+      "-y",
+      "app",
+      "--node",
+      "--agent",
+      "opencode"
+    ]
+  },
+  {
+    "name": "a new directory and no git author: agent-fab's",
+    "argv": [
+      "init",
+      "app/",
+      "--yes",
+      "--plain"
+    ],
+    "author": false
+  },
+  {
+    "name": "files without a repo, with --yes: they are the first commit",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "files": {
+      "main.go": "package main\n",
+      "go.mod": "module app\n"
+    }
+  },
+  {
+    "name": "no repo, no terminal and no --yes: nothing",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    }
+  },
+  {
+    "name": "no directory, no terminal and no --yes: nothing",
+    "argv": [
+      "init",
+      "app"
+    ]
+  },
+  {
+    "name": "a repo without a commit, no --yes: nothing",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    }
+  },
+  {
+    "name": "a repo without a commit, with --yes: the first commit",
+    "argv": [
+      "init",
+      "--yes"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    }
+  },
+  {
+    "name": "a repo, no terminal and no --yes: the files, but no commit",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "files": {
+      "package.json": "{}\n",
+      "src/a.js": "x\n"
+    }
+  },
+  {
+    "name": "a repo, from a directory in it",
+    "argv": [
+      "init",
+      "--yes",
+      "."
+    ],
+    "cwd": "app/src/deep",
+    "git": "commit",
+    "files": {
+      "src/deep/x.txt": "x\n",
+      "requirements.txt": "x\n"
+    }
+  },
+  {
+    "name": "a Python repo with a clean ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "clean",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n",
+      "app.py": "x = 1\n"
+    }
+  },
+  {
+    "name": "a Python repo whose ruff finds three places, with rules of its own",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "dirty",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n\n  [tool.ruff.lint]\nselect = [\"E\"]\n"
+    }
+  },
+  {
+    "name": "a Python repo whose ruff fails",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "broken",
+    "files": {
+      "setup.py": "\n",
+      "ruff.toml": "\n"
+    }
+  },
+  {
+    "name": "a Python repo with ruff, no terminal and no --yes",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "ruff": "clean",
+    "files": {
+      "test_app.py": "\n"
+    }
+  },
+  {
+    "name": "a uv project that locks ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n",
+      "uv.lock": "version = 1\n\n[[package]]\nname = \"ruff\"\nversion = \"0.9.0\"\n",
+      ".venv/bin/ruff": "#!/bin/sh\necho '[{\"code\":\"F401\"}]'\n",
+      ".gitignore": ".venv/\n"
+    }
+  },
+  {
+    "name": "a uv project without ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      "uv.lock": "version = 1\n"
+    }
+  },
+  {
+    "name": "a repo set up before: what is there stays",
+    "argv": [
+      "init",
+      "app",
+      "--yes",
+      "--agent=opencode"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/check.sh": "#!/bin/sh\nmake test\n",
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/quick-ticket.fabro": "digraph Q {}\n",
+      ".board/workflows/prompts/ticket/review.md": "Mine\n",
+      "pyproject.toml": "[project]\n"
+    },
+    "ruff": "clean"
+  },
+  {
+    "name": "set up twice: nothing new to commit",
+    "before": [
+      [
+        "init",
+        "app",
+        "--yes"
+      ]
+    ],
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit"
+  },
+  {
+    "name": "AGENT_FAB_AGENT proposes the agent",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "env": {
+      "AGENT_FAB_AGENT": "opencode"
+    }
+  },
+  {
+    "name": "a config that is no JSON",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": }\n"
+    }
+  },
+  {
+    "name": "a long config with a comma too many",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\n  \"agent\": \"opencode\",\n  \"zebra\": false,\n}\n"
+    }
+  },
+  {
+    "name": "a config that is no object",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "[\"pi\"]\n"
+    }
+  },
+  {
+    "name": "a config with an empty agent",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": \"  \"}\n"
+    }
+  },
+  {
+    "name": "a config with zebra that is no boolean",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": \" pi \", \"zebra\": 1}\n"
+    }
+  },
+  {
+    "name": "a config with its agent and zebra",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"zebra\": false, \"agent\": \" opencode \"}\n"
+    }
+  },
+  {
+    "name": "a config that is a directory",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json/x": "x\n"
+    }
+  },
+  {
+    "name": "a .board that is a file",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board": "x\n"
+    }
+  },
+  {
+    "name": "a check.sh that is a directory",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/check.sh/x": "x\n"
+    }
+  },
+  {
+    "name": "a lib of the workflows that is a file",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/workflows/lib": "x\n"
+    }
+  },
+  {
+    "name": "a ruff that cannot be started",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "noexec",
+    "files": {
+      "requirements.txt": "\n"
+    }
+  },
+  {
+    "name": "no git",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "nogit": true
+  },
+  {
+    "name": "a directory that is a file",
+    "argv": [
+      "init",
+      "app/afile",
+      "--yes"
+    ],
+    "files": {
+      "afile": "x\n"
+    }
+  },
+  {
+    "name": "an option init does not know",
+    "argv": [
+      "init",
+      "--rust"
+    ]
+  },
+  {
+    "name": "two directories",
+    "argv": [
+      "init",
+      "a",
+      "b"
+    ]
+  },
+  {
+    "name": "an unknown agent",
+    "argv": [
+      "--agent",
+      "claude",
+      "init",
+      "--yes"
+    ]
+  },
+  {
+    "name": "--agent without a value",
+    "argv": [
+      "init",
+      "--yes",
+      "--agent"
+    ]
+  },
+  {
+    "name": "at a terminal: a new directory, with answers it does not take",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "typed": [
+      "x",
+      "y",
+      "kotlin",
+      "2",
+      "vielleicht",
+      "n",
+      "2",
+      "nein"
+    ]
+  },
+  {
+    "name": "at a terminal: files without a repo, with defaults and names",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    },
+    "typed": [
+      "",
+      "ja",
+      "nein",
+      "opencode",
+      "N"
+    ]
+  },
+  {
+    "name": "at a terminal: no repo is wanted",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "typed": [
+      "no"
+    ]
+  },
+  {
+    "name": "at a terminal: the files are not wanted as the first commit",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    },
+    "typed": [
+      "Y",
+      "n"
+    ]
+  },
+  {
+    "name": "at a terminal: a repo without a commit, that stays so",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "typed": [
+      "nein"
+    ]
+  },
+  {
+    "name": "at a terminal: a repo without a commit, with one",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "go.mod": "module app\n"
+    },
+    "typed": [
+      "j",
+      "",
+      ""
+    ]
+  },
+  {
+    "name": "at a terminal: a Python repo whose ruff finds something, by numbers",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "ruff": "dirty",
+    "files": {
+      "pyproject.toml": "[project]\n"
+    },
+    "typed": [
+      "",
+      "0",
+      "3",
+      "2.0",
+      "y"
+    ]
+  },
+  {
+    "name": "at a terminal: ruff that is not installed, wanted all the same",
+    "argv": [
+      "init",
+      "app",
+      "--agent",
+      "opencode"
+    ],
+    "git": "commit",
+    "files": {
+      "requirements.txt": "\n"
+    },
+    "typed": [
+      "J",
+      "",
+      "no"
+    ]
+  }
+]
