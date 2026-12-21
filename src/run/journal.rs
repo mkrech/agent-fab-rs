@@ -20,6 +20,28 @@ pub struct Stage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub seconds: f64,
+    /// When it began and ended, in ms since 1970, as the board has them
+    #[serde(skip)]
+    pub started_at: f64,
+    #[serde(skip)]
+    pub ended_at: Option<f64>,
+    /// Why it went where it went, as agent-fab says it, where the run is followed
+    #[serde(skip)]
+    pub route: Option<String>,
+    /// And where that is, none where the run ends there
+    #[serde(skip)]
+    pub next: Option<Option<String>>,
+    /// What ended the run in it
+    #[serde(skip)]
+    pub error: Option<String>,
+    /// The model it asked, where its node names one
+    #[serde(skip)]
+    pub model: Option<String>,
+}
+
+/// Now, in ms since 1970
+pub fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
 }
 
 /// What the run is about; does not change
@@ -40,6 +62,9 @@ pub struct Version {
     pub node: String,
     /// Since the run began
     pub seconds: f64,
+    /// When, in ms since 1970
+    #[serde(skip)]
+    pub at: f64,
 }
 
 #[derive(Default, Serialize)]
@@ -51,19 +76,83 @@ pub struct Journal {
     pub context: Map<String, Value>,
     #[serde(skip)]
     visits: BTreeMap<String, u32>,
+    /// The tokens and the cost of the run so far, as agent-fab counts them: of each session that it has, and
+    /// of those it had before under the same name
+    #[serde(skip)]
+    pub stats: (f64, f64),
+    #[serde(skip)]
+    earlier: (f64, f64),
+    #[serde(skip)]
+    sessions: indexmap::IndexMap<String, (f64, f64)>,
+    /// The sessions that nodes share, by their thread
+    #[serde(skip)]
+    pub threads: indexmap::IndexMap<String, ThreadInfo>,
+    /// The last model that a node named as the agent was asked
+    #[serde(skip)]
+    pub model: Option<String>,
+    /// Whether an agent was asked
+    #[serde(skip)]
+    pub asked: bool,
+}
+
+/// A session that nodes share, as the board keeps it
+pub struct ThreadInfo {
+    pub resume: Option<String>,
+    /// Its last stage, by its place in the history
+    pub last_index: usize,
+    pub stats: Option<(f64, f64)>,
 }
 
 /// Not among the context an agent is shown: it is there anyway, or only for the workflow
 const HIDDEN: [&str; 7] = ["internal.", "current", "graph.", "thread.", "response.", "command.output", "last_response"];
 
 impl Journal {
+    /// A session that a stage opened, not one it goes on with: what one before it under the name used counts
+    /// on its own
+    pub fn opened(&mut self, key: &str) {
+        if let Some((tokens, cost)) = self.sessions.shift_remove(key) {
+            self.earlier.0 += tokens;
+            self.earlier.1 += cost;
+        }
+    }
+
+    /// What a session used so far
+    pub fn used(&mut self, key: &str, stats: (f64, f64)) {
+        self.sessions.insert(key.into(), stats);
+        if let Some(thread) = self.threads.get_mut(key) {
+            thread.stats = Some(stats);
+        }
+        let (mut tokens, mut cost) = self.earlier;
+        for (t, c) in self.sessions.values() {
+            tokens += t;
+            cost += c;
+        }
+        self.stats = (tokens, cost);
+    }
+
     /// Gives the stage's place in the history
     pub fn begin(&mut self, node: &str, kind: &'static str) -> usize {
         let visits = self.visits.entry(node.into()).or_default();
         *visits += 1;
         let visit = *visits;
         let status = "running".into();
-        self.stages.push(Stage { node: node.into(), kind, visit, status, summary: None, reason: None, seconds: 0.0 });
+        let started_at = now_ms();
+        let stage = Stage {
+            node: node.into(),
+            kind,
+            visit,
+            status,
+            summary: None,
+            reason: None,
+            seconds: 0.0,
+            started_at,
+            ended_at: None,
+            route: None,
+            next: None,
+            error: None,
+            model: None,
+        };
+        self.stages.push(stage);
         self.stages.len() - 1
     }
 

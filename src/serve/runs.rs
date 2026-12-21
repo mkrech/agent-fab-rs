@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::{Map, Value, json};
 
 use crate::node::{self, js_string, number_value, to_number, truthy};
+use crate::run::backlog::TicketRun;
 
 /// Longest output of a stage that goes with a question
 const MAX_DETAILS: usize = 4000;
@@ -122,6 +123,65 @@ impl Runs {
         for (_, state) in self.runs.iter().filter(|(key, _)| !self.cut.contains(key)) {
             let file = dir.join(format!("{}.json", js_string(state.get("id"))));
             let _ = std::fs::write(file, format!("{}\n", node::stringify_pretty(&Value::Object(state.clone()))));
+        }
+    }
+
+    /// The state of a run, by its id
+    pub fn get(&self, id: &str) -> Option<&Map<String, Value>> {
+        self.runs.iter().find(|(key, _)| *key == Key::Text(id.into())).map(|(_, state)| state)
+    }
+
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut Map<String, Value>> {
+        self.runs.iter_mut().find(|(key, _)| *key == Key::Text(id.into())).map(|(_, state)| state)
+    }
+
+    /// A run of this daemon, new or changed, by its id
+    pub fn put(&mut self, state: Map<String, Value>) {
+        let key = key(state.get("id"), self.runs.len());
+        match self.runs.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, there)) => *there = state,
+            None => self.runs.push((key, state)),
+        }
+    }
+
+    /// The newest run of a ticket that is not merged, as agent-fab finds it
+    pub fn newest_for_ticket(&self, path: &str) -> Option<TicketRun> {
+        let mut found: Vec<&Map<String, Value>> = self
+            .runs
+            .iter()
+            .map(|(_, state)| state)
+            .filter(|s| !truthy(s.get("merged")))
+            .filter(|s| s.get("inputs").and_then(|i| i.get("ticket")).and_then(Value::as_str) == Some(path))
+            .collect();
+        let created = |s: &&Map<String, Value>| to_number(s.get("createdAt")).unwrap_or(f64::NAN);
+        // sorted by createdAt, newest first, as agent-fab's sort leaves them
+        found.sort_by(|a, b| created(b).partial_cmp(&created(a)).unwrap_or(std::cmp::Ordering::Equal));
+        let field = |s: &Map<String, Value>, key| s.get(key).cloned().unwrap_or(Value::Null);
+        found.first().map(|s| TicketRun { id: field(s, "id"), status: field(s, "status") })
+    }
+
+    /// What the board shows of a run
+    pub fn summary(&self, state: &Map<String, Value>) -> Value {
+        summary(state)
+    }
+
+    /// Writes one run to .board/runs, as persistNow does
+    pub fn save_one(&self, board: &Path, id: &str) {
+        let Some(state) = self.get(id) else { return };
+        let dir = board.join("runs");
+        if std::fs::create_dir_all(&dir).is_err() {
+            return;
+        }
+        let file = dir.join(format!("{id}.json"));
+        let _ = std::fs::write(file, format!("{}\n", node::stringify_pretty(&Value::Object(state.clone()))));
+    }
+
+    /// The runs that were active when the daemon stopped, as agent-fab marks them: interrupted
+    pub fn interrupt(&mut self, ids: &[String], now: f64) {
+        for (_, state) in self.runs.iter_mut() {
+            if ids.iter().any(|id| state.get("id").and_then(Value::as_str) == Some(id)) {
+                let _ = interrupt(state, now);
+            }
         }
     }
 

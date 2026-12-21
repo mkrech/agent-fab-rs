@@ -5,7 +5,7 @@
 
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -31,9 +31,7 @@ pub struct Lock {
     pub took_over: Option<Holder>,
 }
 
-pub fn now_ms() -> f64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
-}
+pub use crate::run::journal::now_ms;
 
 pub fn hostname() -> String {
     let mut name = [0u8; 256];

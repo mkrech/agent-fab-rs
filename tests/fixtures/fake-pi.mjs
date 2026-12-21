@@ -11,12 +11,18 @@ const dir = process.env.FAKE_PI, args = process.argv.slice(2);
 const option = (name) => args[args.indexOf(name) + 1];
 const out = (what) => process.stdout.write(`${JSON.stringify(what)}\n`);
 const resumed = args.includes("--session");
+// the model check of agent-fab's daemon: ok, and no answer of the scenario is used for it
+const checks = args.includes("--no-session");
 const file = resumed ? option("--session") : `${option("--session-dir")}/${process.pid}.jsonl`;
 let text = "", prompts = 0, deaf = false;
 const model = Object.fromEntries(["--provider", "--model", "--thinking"].filter((name) => args.includes(name)).map((name) => [name.slice(2), option(name)]));
-appendFileSync(`${dir}/started.jsonl`, `${JSON.stringify(model)}\n`);
+if (!checks) appendFileSync(`${dir}/started.jsonl`, `${JSON.stringify(model)}\n`);
 
 function prompt(message) {
+  if (checks) {
+    out({ type: "message_end", message: { role: "assistant", stopReason: "stop" } });
+    return out({ type: "agent_settled", aborted: false });
+  }
   const answers = JSON.parse(readFileSync(`${dir}/answers.json`, "utf8"));
   const told = existsSync(`${dir}/told.jsonl`) ? readFileSync(`${dir}/told.jsonl`, "utf8").split("\n").length - 1 : 0;
   const answer = answers[told] ?? { error: "no more answers" };

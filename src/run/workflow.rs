@@ -71,6 +71,16 @@ pub struct Workflow {
     pub text: String,
 }
 
+impl Workflow {
+    /// Its file: in the repo, or bundled: for one of this program, which agent-fab has where it is installed
+    pub fn path(&self) -> PathBuf {
+        match &self.source {
+            Source::Repo(dir) => dir.join(&self.file),
+            Source::Bundled => PathBuf::from(format!("bundled:{}", self.file)),
+        }
+    }
+}
+
 struct Found {
     workflow: Workflow,
     graph: Option<String>,

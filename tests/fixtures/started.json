@@ -1,0 +1,3638 @@
+[
+  {
+    "name": "runs a ticket to its end",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 4,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 4,
+              "added": 4,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/implement-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "calc.txt is wrong",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "agent",
+              "label": "Review",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Changes\"",
+              "summary": "Changes",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 3,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "agent",
+              "label": "Review",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition preferred_label!=Changes && internal.stage_changed",
+              "summary": "Approve",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 4,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "agent",
+              "label": "Review",
+              "visit": 3,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"approve\"",
+              "summary": "approve",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "review",
+            "text": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/implement-ticket.dot",
+        "workflowName": "ImplementTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "calc.txt is wrong",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "agent",
+            "label": "Review",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Changes\"",
+            "summary": "Changes",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 3,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "agent",
+            "label": "Review",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition preferred_label!=Changes && internal.stage_changed",
+            "summary": "Approve",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 4,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "agent",
+            "label": "Review",
+            "visit": 3,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"approve\"",
+            "summary": "approve",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 2,
+          "checks": 4,
+          "fix": 1,
+          "review": 3,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "internal.thread_id": "impl",
+          "last_stage": "resolve",
+          "last_response": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}",
+          "response.implement": "done",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "response.fix": "fixed",
+          "response.review": "{\"outcome\": \"succeeded\", \"preferred_next_label\": \"approve\"}",
+          "review_notes": "say\n  Größe   first",
+          "score": 2.5,
+          "internal.label.review": "Approve"
+        },
+        "stats": {
+          "tokens": 4,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 6,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 4,
+          "added": 4,
+          "removed": 1
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "a: by the agent",
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): fix #1",
+        "agent-fab: agent-fab(<id0>): implement #2",
+        "agent-fab: agent-fab(<id0>): review #2",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ]
+  },
+  {
+    "name": "counts a run as interrupted when the daemon stops",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/implement-ticket.dot",
+        "workflowName": "ImplementTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "interrupted",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "cancelled",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "implement",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 1
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "implement",
+        "currentType": "agent",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "agent-fab was quit while the run was active",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      []
+    ]
+  },
+  {
+    "name": "refuses a ticket that is not there",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "error": {
+          "message": "No ticket calc/09 in the backlog"
+        }
+      }
+    ],
+    "details": [],
+    "saved": {},
+    "commits": []
+  },
+  {
+    "name": "runs a workflow with a budget until the time is up",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "VersionsTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "versions-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "VersionsTicket",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 2,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "version": "v1 (run/<id0>/v1)",
+            "node": "next",
+            "error": "Model call failed: no more answers",
+            "diff": {
+              "files": 1,
+              "added": 1,
+              "removed": 0
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/versions-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "next",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "next",
+              "type": "agent",
+              "label": "Next version",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "summary": "exit 0 · v1",
+              "route": "condition outcome=succeeded",
+              "next": "audit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "audit",
+              "type": "agent",
+              "label": "Audit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Next version\"",
+              "summary": "Next version",
+              "next": "next",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "next",
+              "type": "agent",
+              "label": "Next version",
+              "visit": 2,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>",
+              "error": "Model call failed: no more answers"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "next",
+            "text": "v1"
+          },
+          "budgetMs": 3600000,
+          "versions": [
+            {
+              "n": 1,
+              "tag": "run/<id0>/v1"
+            }
+          ],
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/versions-ticket.dot",
+        "workflowName": "VersionsTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "failed",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "next",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "next",
+            "type": "agent",
+            "label": "Next version",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "summary": "exit 0 · v1",
+            "route": "condition outcome=succeeded",
+            "next": "audit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "audit",
+            "type": "agent",
+            "label": "Audit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Next version\"",
+            "summary": "Next version",
+            "next": "next",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "next",
+            "type": "agent",
+            "label": "Next version",
+            "visit": 2,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>",
+            "error": "Model call failed: no more answers"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "next": 2,
+          "checks": 1,
+          "audit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.remaining_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 1,
+          "current_node": "next",
+          "internal.node_visit_count": 2,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "build",
+          "last_stage": "audit",
+          "last_response": "{\"preferred_next_label\": \"Next version\"}",
+          "response.next": "v1",
+          "command.output": "",
+          "version": 1,
+          "response.audit": "{\"preferred_next_label\": \"Next version\"}",
+          "preferred_label": "Next version",
+          "internal.label.audit": "Next version"
+        },
+        "stats": {
+          "tokens": 2,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "build": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 4,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [
+          {
+            "n": 1,
+            "tag": "run/<id0>/v1",
+            "commit": "<commit>",
+            "nodeId": "checks",
+            "at": "<time>",
+            "elapsedMs": "<ms>"
+          }
+        ],
+        "activeMs": "<ms>",
+        "budgetMs": 3600000,
+        "currentNode": "next",
+        "currentType": "agent",
+        "diff": {
+          "files": 1,
+          "added": 1,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "Model call failed: no more answers",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): next #1"
+      ]
+    ]
+  },
+  {
+    "name": "runs a workflow with versions",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "VersionsTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "versions-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "VersionsTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 3,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "version": "v2 (run/<id0>/v2)",
+            "node": "exit",
+            "diff": {
+              "files": 2,
+              "added": 2,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/versions-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "next",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "next",
+              "type": "agent",
+              "label": "Next version",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "summary": "exit 0 · v1",
+              "route": "condition outcome=succeeded",
+              "next": "audit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "audit",
+              "type": "agent",
+              "label": "Audit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Next version\"",
+              "summary": "Next version",
+              "next": "next",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "next",
+              "type": "agent",
+              "label": "Next version",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "summary": "exit 0",
+              "route": "condition outcome=succeeded",
+              "next": "audit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "audit",
+              "type": "agent",
+              "label": "Audit",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded && preferred_label=\"Ticket done\" && !internal.stage_changed",
+              "summary": "Ticket done",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "summary": "exit 0 · v2",
+              "route": "condition outcome=succeeded",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "audit",
+            "text": "{\"preferred_next_label\": \"Ticket done\"}"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "budgetMs": 3600000,
+          "versions": [
+            {
+              "n": 1,
+              "tag": "run/<id0>/v1"
+            },
+            {
+              "n": 2,
+              "tag": "run/<id0>/v2"
+            }
+          ],
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/versions-ticket.dot",
+        "workflowName": "VersionsTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "next",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "next",
+            "type": "agent",
+            "label": "Next version",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "summary": "exit 0 · v1",
+            "route": "condition outcome=succeeded",
+            "next": "audit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "audit",
+            "type": "agent",
+            "label": "Audit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Next version\"",
+            "summary": "Next version",
+            "next": "next",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "next",
+            "type": "agent",
+            "label": "Next version",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "summary": "exit 0",
+            "route": "condition outcome=succeeded",
+            "next": "audit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "audit",
+            "type": "agent",
+            "label": "Audit",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded && preferred_label=\"Ticket done\" && !internal.stage_changed",
+            "summary": "Ticket done",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "summary": "exit 0 · v2",
+            "route": "condition outcome=succeeded",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "next": 2,
+          "checks": 2,
+          "audit": 2,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.remaining_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 2,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "internal.thread_id": "build",
+          "last_stage": "resolve",
+          "last_response": "{\"preferred_next_label\": \"Ticket done\"}",
+          "response.next": "nothing to add",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "version": 2,
+          "response.audit": "{\"preferred_next_label\": \"Ticket done\"}",
+          "internal.label.audit": "Ticket done"
+        },
+        "stats": {
+          "tokens": 3,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "build": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 4,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [
+          {
+            "n": 1,
+            "tag": "run/<id0>/v1",
+            "commit": "<commit>",
+            "nodeId": "checks",
+            "at": "<time>",
+            "elapsedMs": "<ms>"
+          },
+          {
+            "n": 2,
+            "tag": "run/<id0>/v2",
+            "commit": "<commit>",
+            "nodeId": "resolve",
+            "at": "<time>",
+            "elapsedMs": "<ms>"
+          }
+        ],
+        "activeMs": "<ms>",
+        "budgetMs": 3600000,
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 2,
+          "added": 2,
+          "removed": 1
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): next #1",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ]
+  },
+  {
+    "name": "runs a workflow of its own, with its models",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Own",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "own",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Own",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 4,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/own.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition internal.run_id && internal.work_dir && current_node=start && internal.version_count=0",
+              "next": "work",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "work",
+              "type": "agent",
+              "label": "Work",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+              "model": "m1",
+              "next": "judge",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "judge",
+              "type": "agent",
+              "label": "Judge",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition !internal.label.judge",
+              "model": "m-style",
+              "next": "work",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "work",
+              "type": "agent",
+              "label": "Work",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+              "model": "m1",
+              "next": "judge",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "judge",
+              "type": "agent",
+              "label": "Judge",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition !internal.label.judge",
+              "summary": "Done",
+              "model": "m-style",
+              "next": "work",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "work",
+              "type": "agent",
+              "label": "Work",
+              "visit": 3,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+              "model": "m1",
+              "next": "judge",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "judge",
+              "type": "agent",
+              "label": "Judge",
+              "visit": 3,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition internal.label.judge=Done",
+              "summary": "Done",
+              "model": "m-style",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "judge",
+            "text": "{\"preferred_next_label\": \"Done\"}"
+          },
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/own.dot",
+        "workflowName": "Own",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition internal.run_id && internal.work_dir && current_node=start && internal.version_count=0",
+            "next": "work",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "work",
+            "type": "agent",
+            "label": "Work",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+            "model": "m1",
+            "next": "judge",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "judge",
+            "type": "agent",
+            "label": "Judge",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition !internal.label.judge",
+            "model": "m-style",
+            "next": "work",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "work",
+            "type": "agent",
+            "label": "Work",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+            "model": "m1",
+            "next": "judge",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "judge",
+            "type": "agent",
+            "label": "Judge",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition !internal.label.judge",
+            "summary": "Done",
+            "model": "m-style",
+            "next": "work",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "work",
+            "type": "agent",
+            "label": "Work",
+            "visit": 3,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition internal.fidelity=full && internal.thread_id=__run__ && current_node=work",
+            "model": "m1",
+            "next": "judge",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "judge",
+            "type": "agent",
+            "label": "Judge",
+            "visit": 3,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition internal.label.judge=Done",
+            "summary": "Done",
+            "model": "m-style",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "work": 3,
+          "judge": 3,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "internal.thread_id": "__run__",
+          "last_stage": "judge",
+          "last_response": "{\"preferred_next_label\": \"Done\"}",
+          "response.work": "worked a third time",
+          "response.judge": "{\"preferred_next_label\": \"Done\"}",
+          "internal.label.judge": "Done",
+          "preferred_label": "Done"
+        },
+        "stats": {
+          "tokens": 4,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "__run__": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 5,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "model": "m-style",
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ]
+  },
+  {
+    "name": "goes to a retry target",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Retry",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "retry",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Retry",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 1,
+              "added": 1,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/retry.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "retry target fix",
+              "summary": "exit 2",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "fix",
+            "text": "fixed"
+          },
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/retry.dot",
+        "workflowName": "Retry",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "retry target fix",
+            "summary": "exit 2",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "checks": 2,
+          "fix": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "",
+          "last_stage": "checks",
+          "internal.fidelity": "compact",
+          "last_response": "fixed",
+          "response.fix": "fixed"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 1,
+          "added": 1,
+          "removed": 0
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): fix #1"
+      ]
+    ]
+  },
+  {
+    "name": "goes on with on_failure=succeed",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Lenient",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "lenient",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Lenient",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/lenient.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 1",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/lenient.dot",
+        "workflowName": "Lenient",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 1",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "checks": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "command.output": "",
+          "last_stage": "checks"
+        },
+        "stats": {
+          "tokens": 0,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ]
+  },
+  {
+    "name": "runs both reviews of thorough-ticket",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ThoroughTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "thorough-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ThoroughTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 5,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 2,
+              "added": 2,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/thorough-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "agent",
+              "label": "Criteria review",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Changes\"",
+              "summary": "Changes",
+              "next": "second_review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "second_review",
+              "type": "agent",
+              "label": "Code review",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome!=failed && internal.label.review!=Approve || preferred_label && internal.label.review!=Approve",
+              "summary": "Approve",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "review",
+              "type": "agent",
+              "label": "Criteria review",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Approve\"",
+              "summary": "Approve",
+              "next": "second_review",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "second_review",
+              "type": "agent",
+              "label": "Code review",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "label \"Approve\"",
+              "summary": "Approve",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "second_review",
+            "text": "{\"preferred_next_label\": \"Approve\"}"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/thorough-ticket.dot",
+        "workflowName": "ThoroughTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "agent",
+            "label": "Criteria review",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Changes\"",
+            "summary": "Changes",
+            "next": "second_review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "second_review",
+            "type": "agent",
+            "label": "Code review",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome!=failed && internal.label.review!=Approve || preferred_label && internal.label.review!=Approve",
+            "summary": "Approve",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "review",
+            "type": "agent",
+            "label": "Criteria review",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Approve\"",
+            "summary": "Approve",
+            "next": "second_review",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "second_review",
+            "type": "agent",
+            "label": "Code review",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "label \"Approve\"",
+            "summary": "Approve",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 2,
+          "checks": 2,
+          "review": 2,
+          "second_review": 2,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "internal.thread_id": "impl",
+          "last_stage": "resolve",
+          "last_response": "{\"preferred_next_label\": \"Approve\"}",
+          "response.implement": "tested",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "response.review": "{\"preferred_next_label\": \"Approve\"}",
+          "review_notes": "test it",
+          "internal.label.review": "Approve",
+          "response.second_review": "{\"preferred_next_label\": \"Approve\"}",
+          "internal.label.second_review": "Approve"
+        },
+        "stats": {
+          "tokens": 5,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 5,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 2,
+          "added": 2,
+          "removed": 1
+        },
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): implement #2",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ]
+  },
+  {
+    "name": "refuses a second run of a ticket",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 01 already has run <id0> (running); discard it with d to start again"
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "fix",
+            "error": "Node \"checks\" visited 4× (graph limit 4); the run is stuck in a loop",
+            "diff": {
+              "files": 1,
+              "added": 1,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/implement-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 1",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 2,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 1",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 2,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 3,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 1",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 3,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 4,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 1",
+              "next": "fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 4,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "fix",
+            "text": "ok"
+          },
+          "commandOutput": "try 3\n",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/implement-ticket.dot",
+        "workflowName": "ImplementTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "failed",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 1",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 2,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 1",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 2,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 3,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 1",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 3,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 4,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 1",
+            "next": "fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 4,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1,
+          "checks": 4,
+          "fix": 4
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "fix",
+          "internal.node_visit_count": 4,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl",
+          "last_stage": "fix",
+          "last_response": "ok",
+          "response.implement": "ok",
+          "command.output": "try 3\n",
+          "response.fix": "ok"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 9,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "fix",
+        "currentType": "agent",
+        "diff": {
+          "files": 1,
+          "added": 1,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "Node \"checks\" visited 4× (graph limit 4); the run is stuck in a loop",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): fix #1",
+        "agent-fab: agent-fab(<id0>): fix #3"
+      ]
+    ]
+  },
+  {
+    "name": "refuses tickets that are done, waiting or blocked",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 01 is done: nothing to start"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 02 is needs-info, not ready-for-agent"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 03 is without a Status, not ready-for-agent"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 04 is blocked by 02, 03, Nowhere: merge those first"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 1 exists in several features: f/01, g/01; name one"
+        }
+      },
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "05: 0X: Something",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "f/05",
+            "feature": "f",
+            "number": "05",
+            "title": "0X: Something",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 1,
+              "total": 2
+            },
+            "path": ".scratch/f/issues/05-after-done.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      },
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id1>",
+            "title": "01: 0X: Something",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id1>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id1>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "g/01",
+            "feature": "g",
+            "number": "01",
+            "title": "0X: Something",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 1,
+              "total": 2
+            },
+            "path": ".scratch/g/issues/01-other.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id1>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "05: 0X: Something",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "error": "Model call failed: no more answers",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Implement the ticket .scratch/f/issues/05-after-done.md",
+          "workflowPath": "bundled:implement-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>",
+              "error": "Model call failed: no more answers"
+            }
+          ],
+          "activeMs": "<ms>",
+          "finishedAt": "<time>"
+        }
+      },
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id1>",
+            "title": "01: 0X: Something",
+            "repoName": "app",
+            "workflow": "ImplementTicket",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id1>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id1>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "error": "Model call failed: no more answers",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Implement the ticket .scratch/g/issues/01-other.md",
+          "workflowPath": "bundled:implement-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>",
+              "error": "Model call failed: no more answers"
+            }
+          ],
+          "activeMs": "<ms>",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "05: 0X: Something",
+        "workflowPath": "bundled:implement-ticket.dot",
+        "workflowName": "ImplementTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "05: 0X: Something",
+          "ticket": ".scratch/f/issues/05-after-done.md"
+        },
+        "goal": "Implement the ticket .scratch/f/issues/05-after-done.md",
+        "status": "failed",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>",
+            "error": "Model call failed: no more answers"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/f/issues/05-after-done.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "implement",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 1,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "implement",
+        "currentType": "agent",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "Model call failed: no more answers",
+        "finishedAt": "<time>"
+      },
+      "<id1>.json": {
+        "id": "<id1>",
+        "title": "01: 0X: Something",
+        "workflowPath": "bundled:implement-ticket.dot",
+        "workflowName": "ImplementTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id1>",
+        "branch": "run/<id1>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: 0X: Something",
+          "ticket": ".scratch/g/issues/01-other.md"
+        },
+        "goal": "Implement the ticket .scratch/g/issues/01-other.md",
+        "status": "failed",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>",
+            "error": "Model call failed: no more answers"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/g/issues/01-other.md",
+          "internal.run_id": "<id1>",
+          "internal.work_dir": "<root>/app-run-<id1>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "implement",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id1>/<pid>.jsonl",
+            "lastIndex": 1,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "implement",
+        "currentType": "agent",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "Model call failed: no more answers",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      [],
+      []
+    ]
+  },
+  {
+    "name": "refuses a ticket that is not committed",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 01 is not committed: runs see only committed files. Commit .scratch/f/issues/01-new.md first"
+        }
+      }
+    ],
+    "details": [],
+    "saved": {},
+    "commits": []
+  },
+  {
+    "name": "refuses a ticket whose workflow is not there, takes no ticket or is invalid",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 01: no workflow nowhere; there are audit-ticket, broken, implement-ticket, quick-ticket, research-ticket, thorough-ticket, versions-ticket"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 02: no workflow lib/update; there are audit-ticket, broken, implement-ticket, quick-ticket, research-ticket, thorough-ticket, versions-ticket"
+        }
+      },
+      {
+        "id": 1,
+        "error": {
+          "message": "Ticket 03: workflow broken is invalid: Node \"nowhere\" is used in an edge but never declared"
+        }
+      }
+    ],
+    "details": [],
+    "saved": {},
+    "commits": []
+  }
+]

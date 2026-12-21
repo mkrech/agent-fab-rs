@@ -43,7 +43,7 @@ fn worktrees(option: Option<String>) -> Option<String> {
 #[cfg(unix)]
 pub fn daemon_command(command: &str, repo: Option<String>, daemon: crate::repo::DaemonOptions) -> Outcome {
     let rest: Vec<String> = std::iter::once(command.to_string()).chain(repo).collect();
-    crate::serve::command(&rest, daemon.agent, agent_from_env(), worktrees(daemon.worktrees))
+    crate::serve::command(&rest, daemon.agent, agent_from_env(), worktrees(daemon.worktrees), daemon.pi)
 }
 
 /// What check, init, serve or stop gives, when the arguments are one of them. None for another command,
@@ -55,12 +55,13 @@ pub fn own(args: &[String]) -> Option<Outcome> {
     let mut rest = args.to_vec();
     let mut agent = None;
     let mut worktree_dir = None;
+    let mut pi = None;
     let mut taken = Ok(());
     for name in DAEMON_OPTIONS {
         match take_option(&mut rest, name) {
             Ok(value) if name == "--agent" => agent = value,
             Ok(value) if name == "--worktrees" => worktree_dir = value,
-            Ok(_) => {}
+            Ok(value) => pi = value,
             Err(why) => {
                 taken = Err(why);
                 break;
@@ -92,7 +93,7 @@ pub fn own(args: &[String]) -> Option<Outcome> {
         "check" => check::check(&rest[1..]).unwrap_or_else(failed),
         "init" => init::init(&rest[1..], agent.or(from_env)),
         #[cfg(unix)]
-        _ => crate::serve::command(&rest, agent, from_env, worktrees(worktree_dir)),
+        _ => crate::serve::command(&rest, agent, from_env, worktrees(worktree_dir), pi),
         #[cfg(not(unix))]
         _ => return None,
     })

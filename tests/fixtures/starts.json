@@ -1,0 +1,127 @@
+{
+  "setups": [
+    {
+      "name": "runs a ticket to its end",
+      "scenario": "goes through every loop of the workflow",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "counts a run as interrupted when the daemon stops",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n\n- [ ] works\n"
+      },
+      "answers": [
+        {
+          "hang": true
+        }
+      ],
+      "stop": "implement",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses a ticket that is not there",
+      "scenario": "goes through every loop of the workflow",
+      "start": [
+        "calc/09"
+      ]
+    },
+    {
+      "name": "runs a workflow with a budget until the time is up",
+      "scenario": "versions-ticket: ends with its versions when the time is up",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "runs a workflow with versions",
+      "scenario": "versions-ticket: a version for each change, the last with the ticket resolved",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "runs a workflow of its own, with its models",
+      "scenario": "a workflow of its own: its models, internal values, a label seen after its node, and a prompt in the home directory",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "goes to a retry target",
+      "scenario": "a failed stage goes to its retry target",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "goes on with on_failure=succeed",
+      "scenario": "a failed stage goes on as if it had succeeded with on_failure=succeed",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "runs both reviews of thorough-ticket",
+      "scenario": "thorough-ticket: both reviews, then back with what the first one asked",
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses a second run of a ticket",
+      "scenario": "ends when the checks never pass",
+      "start": [
+        "#1",
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses tickets that are done, waiting or blocked",
+      "files": {
+        ".scratch/f/issues/01-done.md": "# 0X: Something\n\n**Status:** done\n\n- [ ] works\n- [x] begun\n",
+        ".scratch/f/issues/02-wait.md": "# 0X: Something\n\n**Status:** needs-info\n\n- [ ] works\n- [x] begun\n",
+        ".scratch/f/issues/03-none.md": "# 03: No status\n",
+        ".scratch/f/issues/04-blocked.md": "# 0X: Something\n\n**Status:** ready-for-agent\n**Blocked by:** 02, 03 and Nowhere\n- [ ] works\n- [x] begun\n",
+        ".scratch/f/issues/05-after-done.md": "# 0X: Something\n\n**Status:** ready-for-agent\nBlocked by: 01\n- [ ] works\n- [x] begun\n",
+        ".scratch/g/issues/01-other.md": "# 0X: Something\n\n**Status:** ready-for-agent\n\n- [ ] works\n- [x] begun\n"
+      },
+      "start": [
+        "f/01",
+        "f/02",
+        "f/03",
+        "f/04",
+        "1",
+        "f/05",
+        ".scratch/g/issues/01-other.md"
+      ],
+      "workflows": false
+    },
+    {
+      "name": "refuses a ticket that is not committed",
+      "uncommitted": {
+        ".scratch/f/issues/01-new.md": "# 0X: Something\n\n**Status:** ready-for-agent\n\n- [ ] works\n- [x] begun\n"
+      },
+      "start": [
+        "f/01"
+      ]
+    },
+    {
+      "name": "refuses a ticket whose workflow is not there, takes no ticket or is invalid",
+      "files": {
+        ".scratch/f/issues/01-a.md": "# 0X: Something\n\n**Status:** ready-for-agent\n**Workflow:** nowhere\n- [ ] works\n- [x] begun\n",
+        ".scratch/f/issues/02-b.md": "# 0X: Something\n\n**Status:** ready-for-agent\n**Workflow:** `lib/update.dot`\n- [ ] works\n- [x] begun\n",
+        ".scratch/f/issues/03-c.md": "# 0X: Something\n\n**Status:** ready-for-agent\n**Workflow:** broken\n- [ ] works\n",
+        ".board/workflows/broken.dot": "digraph Broken {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n    start [shape=Mdiamond]\n    exit [shape=Msquare]\n    work [label=\"Work\", prompt=\"Work on it\"]\n    start -> work\n    work -> nowhere\n}\n"
+      },
+      "start": [
+        "f/01",
+        "f/02",
+        "f/03"
+      ]
+    }
+  ]
+}

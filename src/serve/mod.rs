@@ -1,15 +1,19 @@
 //! The daemon of a repo (serve) and its end (stop), as src/daemon.ts, src/control/server.ts and serve and
-//! stop in bin/agent-fab.ts of agent-fab have them. A skeleton for now: it holds the repo's lock, serves the
-//! runs saved there on the repo's socket to who asks, as agent-fab's daemon does, and stops when told, on a
-//! signal or when idle, writing the runs back. What runs or changes something it does not do yet: it says
-//! so to who asks for it.
+//! stop in bin/agent-fab.ts of agent-fab have them. It holds the repo's lock, serves the runs saved there on
+//! the repo's socket to who asks, as agent-fab's daemon does, starts the run of a ticket (start_ticket) and
+//! stops when told, on a signal or when idle, writing the runs back. What else changes something it does not
+//! do yet: it says so to who asks for it.
 
+mod live;
 pub mod lock;
 mod runs;
+mod start;
 
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -20,6 +24,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::boards::{fab_env, socket_dir, socket_path};
 use crate::client::{Client, Error};
 use crate::node::{self, js_string, number_text};
+use crate::run::Run;
 use crate::workflow::{trim, validate::AGENTS};
 use crate::{Outcome, exit, init, note};
 use lock::now_ms;
@@ -29,10 +34,13 @@ use runs::Runs;
 const PROTOCOL_VERSION: u32 = 2;
 const DEFAULT_IDLE_MS: f64 = 10.0 * 60_000.0;
 const IDLE_CHECK_MS: f64 = 30_000.0;
+/// How often the runs are pushed to who subscribed at most, and how long a changed run waits to be saved
+const PUSH_INTERVAL_MS: u64 = 250;
+/// How long the runs may take to end when the daemon stops
+const END_WAIT: Duration = Duration::from_secs(30);
 /// What agent-fab's daemon does, and this one does not do yet
-const NOT_YET: [&str; 16] = [
+const NOT_YET: [&str; 15] = [
     "backlog",
-    "start_ticket",
     "create_ticket",
     "answer",
     "auto_list",
@@ -55,8 +63,14 @@ fn noted(note: String, code: u8) -> Outcome {
 }
 
 /// serve or stop, with what is left of the arguments once agent-fab's options are taken out of them; the
-/// agent of --agent and of AGENT_FAB_AGENT is known
-pub fn command(rest: &[String], agent: Option<String>, from_env: Option<String>, worktrees: Option<String>) -> Outcome {
+/// agent of --agent and of AGENT_FAB_AGENT is known. pi: the command of --pi
+pub fn command(
+    rest: &[String],
+    agent: Option<String>,
+    from_env: Option<String>,
+    worktrees: Option<String>,
+    pi: Option<String>,
+) -> Outcome {
     let rest: Vec<&str> = rest.iter().map(String::as_str).filter(|a| *a != "--no-daemon").collect();
     let (command, args) = rest.split_first().map_or(("serve", &[][..]), |(c, args)| (*c, args));
     if args.len() > 1 {
@@ -82,7 +96,9 @@ pub fn command(rest: &[String], agent: Option<String>, from_env: Option<String>,
         return noted(format!("Unknown agent \"{agent}\" from {from} (available: {})", known.join(", ")), exit::USAGE);
     }
     let agent = chosen.map_or_else(|| known[0].to_string(), |(agent, _)| agent);
-    serve(&repo, &agent, worktrees.as_deref())
+    // --pi, then AGENT_FAB_PI, then pi
+    let pi = pi.or_else(|| fab_env("PI").and_then(|pi| pi.into_string().ok())).filter(|pi| !pi.is_empty());
+    serve(&repo, &agent, worktrees.as_deref(), &pi.unwrap_or("pi".into()))
 }
 
 /// The top of the git repo of the directory, as agent-fab finds it; why not, otherwise
@@ -183,10 +199,10 @@ fn exclude(repo: &str, worktrees: Option<&str>) {
 }
 
 /// The daemon in the foreground, until stop, SIGTERM, ^C or idle; its log on stderr
-fn serve(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
+fn serve(repo: &str, agent: &str, worktrees: Option<&str>, pi: &str) -> Outcome {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
     match runtime {
-        Ok(runtime) => runtime.block_on(daemon(repo, agent, worktrees)),
+        Ok(runtime) => runtime.block_on(daemon(repo, agent, worktrees, pi)),
         Err(why) => noted(why.to_string(), exit::FAILED),
     }
 }
@@ -227,14 +243,80 @@ fn listen(repo: &str, path: &Path) -> Result<UnixListener, String> {
     Ok(listener)
 }
 
+/// A line to a client; with true, the daemon stops once it is written
+type Line = (String, bool);
+
 /// What the daemon serves, to each connection
 struct Board {
     info: Value,
-    runs: Runs,
+    /// Of the nodes without one; runs go to pi alone so far
+    agent: String,
+    /// The pi command
+    pi: String,
+    repo: String,
+    board_dir: PathBuf,
+    /// Where the worktrees of runs go, if not next to the repo
+    worktrees: Option<String>,
+    runs: Mutex<Runs>,
+    /// The runs that run now
+    active: Mutex<HashMap<String, Arc<Run>>>,
+    tasks: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    /// Tickets whose run is being started
+    starting: Mutex<HashSet<String>>,
+    /// Who gets the runs when they change
+    subscribers: Mutex<Vec<tokio::sync::mpsc::UnboundedSender<Line>>>,
+    /// Runs that changed and are not saved yet
+    dirty: Mutex<HashSet<String>>,
+    pulse: tokio::sync::Notify,
+    shutting_down: AtomicBool,
     stop: tokio::sync::mpsc::UnboundedSender<String>,
 }
 
-async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
+impl Board {
+    /// A run changed: it is saved and pushed soon
+    fn touched(&self, id: &str) {
+        self.dirty.lock().unwrap().insert(id.into());
+        self.pulse.notify_one();
+    }
+
+    /// Saves a run now
+    fn save(&self, id: &str) {
+        self.dirty.lock().unwrap().remove(id);
+        self.runs.lock().unwrap().save_one(&self.board_dir, id);
+    }
+
+    /// With an active run, one being started, or a client that follows the board, as agent-fab counts it
+    fn is_busy(&self) -> bool {
+        !self.active.lock().unwrap().is_empty()
+            || !self.starting.lock().unwrap().is_empty()
+            || !self.subscribers.lock().unwrap().is_empty()
+    }
+}
+
+/// Saves what changed, and pushes the runs to who subscribed: at most every PUSH_INTERVAL_MS, and only when
+/// they changed, as agent-fab does
+async fn pulse(board: Arc<Board>) {
+    let mut last = String::new();
+    loop {
+        board.pulse.notified().await;
+        tokio::time::sleep(Duration::from_millis(PUSH_INTERVAL_MS)).await;
+        if board.shutting_down.load(Ordering::SeqCst) {
+            return;
+        }
+        let dirty: Vec<String> = board.dirty.lock().unwrap().drain().collect();
+        for id in dirty {
+            board.runs.lock().unwrap().save_one(&board.board_dir, &id);
+        }
+        let event = node::stringify(&json!({ "event": "runs", "runs": board.runs.lock().unwrap().list() }));
+        if event == last {
+            continue;
+        }
+        last = event.clone();
+        board.subscribers.lock().unwrap().retain(|s| s.send((event.clone(), false)).is_ok());
+    }
+}
+
+async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>, pi: &str) -> Outcome {
     let idle = idle();
     let board_dir = Path::new(repo).join(".board");
     // before the lock is taken: agent-fab, which hears them once it listens, ends on one that comes sooner
@@ -272,7 +354,24 @@ async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
         "agent": agent,
     });
     let (stop, mut stopped) = tokio::sync::mpsc::unbounded_channel();
-    let board = Arc::new(Board { info, runs, stop });
+    let board = Arc::new(Board {
+        info,
+        agent: agent.into(),
+        pi: pi.into(),
+        repo: repo.into(),
+        board_dir: board_dir.clone(),
+        worktrees: worktrees.map(String::from),
+        runs: Mutex::new(runs),
+        active: Mutex::default(),
+        tasks: Mutex::default(),
+        starting: Mutex::default(),
+        subscribers: Mutex::default(),
+        dirty: Mutex::default(),
+        pulse: tokio::sync::Notify::new(),
+        shutting_down: AtomicBool::new(false),
+        stop,
+    });
+    tokio::spawn(pulse(board.clone()));
     log(&format!("serving {repo} on {} (PID {})", path.display(), std::process::id()));
     if let Some(holder) = &lock.took_over {
         note(&format!("Note: took over orphaned lock from PID {}.", number_text(holder.pid)));
@@ -284,10 +383,35 @@ async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
         Some(reason) = stopped.recv() => reason,
         _ = term.recv() => "SIGTERM".into(),
         _ = int.recv() => "SIGINT".into(),
-        () = idling(idle) => format!("idle for {} min", number_text((idle / 60_000.0 + 0.5).floor())),
+        () = idling(idle, board.clone()) => format!("idle for {} min", number_text((idle / 60_000.0 + 0.5).floor())),
     };
     log(&format!("stopping: {reason}"));
-    board.runs.save(&board_dir);
+    // the active runs end, and count as interrupted: their state is kept as it was when the daemon stopped
+    board.shutting_down.store(true, Ordering::SeqCst);
+    // one wait for all: a run that is being started is there in a moment, and ends with the others
+    let deadline = tokio::time::Instant::now() + END_WAIT;
+    let started = tokio::time::timeout_at(deadline, async {
+        while !board.starting.lock().unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
+    let _ = started.await;
+    let active: Vec<(String, Arc<Run>)> = board.active.lock().unwrap().drain().collect();
+    for (_, run) in &active {
+        run.stop.notify_one();
+    }
+    let tasks: Vec<_> = board.tasks.lock().unwrap().drain(..).collect();
+    let _ = tokio::time::timeout_at(deadline, async {
+        for task in tasks {
+            let _ = task.await;
+        }
+    })
+    .await;
+    let ids: Vec<String> = active.into_iter().map(|(id, _)| id).collect();
+    let mut runs = board.runs.lock().unwrap();
+    runs.interrupt(&ids, now_ms());
+    runs.save(&board_dir);
+    drop(runs);
     lock.release();
     serving.abort();
     let _ = std::fs::remove_file(&path);
@@ -295,17 +419,19 @@ async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
     Outcome::found(String::new())
 }
 
-/// Ends once the daemon has been idle so long: without an active run and without a board, which a run of
-/// this daemon is never yet
-async fn idling(idle: f64) {
+/// Ends once the daemon has been idle so long: without an active run and without a client that follows the
+/// board
+async fn idling(idle: f64, board: Arc<Board>) {
     if idle <= 0.0 || idle.is_nan() {
         return std::future::pending().await;
     }
-    let since = Instant::now();
+    let mut since = Instant::now();
     let check = Duration::from_secs_f64(idle.clamp(1.0, IDLE_CHECK_MS) / 1000.0);
     loop {
         tokio::time::sleep(check).await;
-        if since.elapsed().as_secs_f64() * 1000.0 >= idle {
+        if board.is_busy() {
+            since = Instant::now();
+        } else if since.elapsed().as_secs_f64() * 1000.0 >= idle {
             return;
         }
     }
@@ -323,15 +449,30 @@ async fn accept(listener: UnixListener, board: Arc<Board>) {
     }
 }
 
-/// One JSON object a line, both ways; a line that is not JSON gets an error with id 0
+/// One JSON object a line, both ways; a line that is not JSON gets an error with id 0. What goes out goes
+/// through a channel, as answers that take a while and events come between
 async fn connection(stream: UnixStream, board: Arc<Board>) {
     let (read, mut write) = stream.into_split();
+    let (out, mut lines) = tokio::sync::mpsc::unbounded_channel::<Line>();
+    let stopper = board.clone();
+    let writer = tokio::spawn(async move {
+        while let Some((line, stop)) = lines.recv().await {
+            let written = write.write_all(format!("{line}\n").as_bytes()).await;
+            // only once the answer is out, as the daemon closes every connection when it stops
+            if stop {
+                let _ = stopper.stop.send("agent-fab stop".into());
+            }
+            if written.is_err() {
+                return;
+            }
+        }
+    });
     let mut read = BufReader::new(read);
     let mut line = vec![];
     loop {
         line.clear();
         if !matches!(read.read_until(b'\n', &mut line).await, Ok(n) if n > 0) || line.pop() != Some(b'\n') {
-            return;
+            break;
         }
         let text = String::from_utf8_lossy(&line);
         let text = trim(&text);
@@ -339,29 +480,24 @@ async fn connection(stream: UnixStream, board: Arc<Board>) {
             continue;
         }
         let (answers, stop) = match node::json_parse(text) {
-            Ok(message) => board.handle(&message),
+            Ok(message) => board.handle(&message, &out),
             Err(_) => (vec![json!({ "id": 0, "error": { "message": "Invalid JSON" } })], false),
         };
-        let mut gone = false;
-        for answer in answers {
-            if write.write_all(format!("{}\n", node::stringify(&answer)).as_bytes()).await.is_err() {
-                gone = true;
-                break;
-            }
-        }
-        // only once the answer is out, as the daemon closes every connection when it stops
-        if stop {
-            let _ = board.stop.send("agent-fab stop".into());
-        }
-        if gone {
-            return;
+        let count = answers.len();
+        for (at, answer) in answers.into_iter().enumerate() {
+            let _ = out.send((node::stringify(&answer), stop && at + 1 == count));
         }
     }
+    // agent-fab forgets a subscriber as its socket closes
+    board.subscribers.lock().unwrap().retain(|s| !s.same_channel(&out));
+    drop(out);
+    let _ = writer.await;
 }
 
 impl Board {
-    /// The answer to a request, the events that go with it, and whether the daemon is to stop
-    fn handle(&self, message: &Value) -> (Vec<Value>, bool) {
+    /// The answer to a request, the events that go with it, and whether the daemon is to stop. An answer
+    /// that takes a while goes out later
+    fn handle(self: &Arc<Self>, message: &Value, out: &tokio::sync::mpsc::UnboundedSender<Line>) -> (Vec<Value>, bool) {
         let fields = message.as_object();
         let id = match fields.and_then(|f| f.get("id")) {
             Some(id @ Value::Number(_)) => id.clone(),
@@ -372,14 +508,29 @@ impl Board {
         let error = |message: String| vec![json!({ "id": id, "error": { "message": message } })];
         let answers = match method.and_then(Value::as_str) {
             Some("hello") => vec![json!({ "id": id, "result": self.info })],
-            Some("list") => vec![json!({ "id": id, "result": self.runs.list() })],
-            // a run of this daemon never changes, so there is no event after the first
+            Some("list") => vec![json!({ "id": id, "result": self.runs.lock().unwrap().list() })],
             Some("subscribe") => {
-                vec![json!({ "id": id, "result": true }), json!({ "event": "runs", "runs": self.runs.list() })]
+                self.subscribers.lock().unwrap().push(out.clone());
+                let runs = self.runs.lock().unwrap().list();
+                vec![json!({ "id": id, "result": true }), json!({ "event": "runs", "runs": runs })]
             }
+            Some("start_ticket") => match params.and_then(|p| p.get("ticket")) {
+                Some(Value::String(ticket)) => {
+                    let (board, out, ticket) = (self.clone(), out.clone(), ticket.clone());
+                    tokio::spawn(async move {
+                        let answer = match start::start(board, ticket).await {
+                            Ok(result) => json!({ "id": id, "result": result }),
+                            Err(why) => json!({ "id": id, "error": { "message": why } }),
+                        };
+                        let _ = out.send((node::stringify(&answer), false));
+                    });
+                    vec![]
+                }
+                _ => error("start_ticket needs params.ticket".into()),
+            },
             Some("run") => match params.and_then(|p| p.get("run")).and_then(Value::as_str) {
                 None => error("run needs params.run".into()),
-                Some(run) => match self.runs.details(run, now_ms()) {
+                Some(run) => match self.runs.lock().unwrap().details(run, now_ms()) {
                     Some(details) => vec![json!({ "id": id, "result": details })],
                     None => error(format!("Run {run} not found")),
                 },
