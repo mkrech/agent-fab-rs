@@ -1,5 +1,5 @@
 //! Which edge a stage takes, and why, as agent-fab says it (src/workflow/select.ts and the evaluation in
-//! condition.ts). Petri picks the edge of a run; the board shows the reason agent-fab would give for it.
+//! condition.ts). The engine takes the edge it picks, and the board shows its reason.
 
 use std::sync::LazyLock;
 
@@ -13,6 +13,10 @@ use crate::node::js_number as number;
 pub struct Selection {
     /// Where the run goes; none where it ends
     pub next: Option<String>,
+    /// The edge it takes there; none for a retry target
+    pub edge: Option<Edge>,
+    /// How the stage counts: a failure that on_failure=succeed lets go on is a success
+    pub status: String,
     pub reason: String,
 }
 
@@ -140,33 +144,36 @@ pub fn select_next(
 ) -> Selection {
     let edges: Vec<&Edge> = workflow.outgoing(node).collect();
     let human = workflow.nodes.get(node).is_some_and(|n| n.kind == "human");
-    let found = |edge: &Edge, reason: String| Some(Selection { next: Some(edge.to.clone()), reason });
+    let found = |edge: &Edge, status: &str, reason: String| {
+        Some(Selection { next: Some(edge.to.clone()), edge: Some(edge.clone()), status: status.into(), reason })
+    };
     let choose = |status: &str, fallback: bool| -> Option<Selection> {
         let scope = Scope { outcome: status, label, context };
         let matching = edges.iter().copied().filter(|e| e.condition.as_ref().is_some_and(|c| scope.holds(c)));
         if let Some(edge) = best(matching) {
-            return found(edge, format!("condition {}", edge.condition_text.as_deref().unwrap_or_default()));
+            return found(edge, status, format!("condition {}", edge.condition_text.as_deref().unwrap_or_default()));
         }
         if let Some(label) = label.filter(|label| !label.is_empty()) {
             let by_label = edges.iter().copied().filter(|e| e.label.as_deref().is_some_and(|l| same_label(l, label)));
             if let Some(edge) = best(by_label) {
-                return found(edge, format!("label \"{label}\""));
+                return found(edge, status, format!("label \"{label}\""));
             }
         }
         for id in suggested {
             if let Some(edge) = best(edges.iter().copied().filter(|e| &e.to == id)) {
-                return found(edge, format!("suggestion {id}"));
+                return found(edge, status, format!("suggestion {id}"));
             }
         }
         if !fallback {
             return None;
         }
         let plain = best(edges.iter().copied().filter(|e| e.condition_text.is_none()));
-        plain.and_then(|edge| found(edge, "edge without condition".into()))
+        plain.and_then(|edge| found(edge, status, "edge without condition".into()))
     };
-    let none = |reason: &str| Selection { next: None, reason: reason.into() };
+    let none =
+        |status: &str, reason: &str| Selection { next: None, edge: None, status: status.into(), reason: reason.into() };
     if status != "failed" {
-        return choose(status, true).unwrap_or_else(|| none("no matching edge"));
+        return choose(status, true).unwrap_or_else(|| none(status, "no matching edge"));
     }
     if let Some(selection) = choose("failed", false) {
         return selection;
@@ -186,11 +193,11 @@ pub fn select_next(
         _ => "route",
     };
     if policy == "succeed" {
-        return choose("succeeded", true).unwrap_or_else(|| none("no matching edge"));
+        return choose("succeeded", true).unwrap_or_else(|| none("succeeded", "no matching edge"));
     }
     if policy == "route" && !human {
         let plain = best(edges.iter().copied().filter(|e| e.condition_text.is_none()));
-        if let Some(selection) = plain.and_then(|edge| found(edge, "edge without condition".into())) {
+        if let Some(selection) = plain.and_then(|edge| found(edge, "failed", "edge without condition".into())) {
             return selection;
         }
     }
@@ -198,9 +205,14 @@ pub fn select_next(
     let targets =
         [own("retry_target"), own("fallback_retry_target"), graph("retry_target"), graph("fallback_retry_target")];
     if let Some(target) = targets.into_iter().flatten().find(|id| workflow.nodes.contains_key(id)) {
-        return Selection { reason: format!("retry target {target}"), next: Some(target) };
+        return Selection {
+            reason: format!("retry target {target}"),
+            next: Some(target),
+            edge: None,
+            status: status.into(),
+        };
     }
-    none(if policy == "exit" { "on_failure=exit" } else { "no edge for failed" })
+    none("failed", if policy == "exit" { "on_failure=exit" } else { "no edge for failed" })
 }
 
 #[cfg(test)]

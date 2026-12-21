@@ -244,7 +244,7 @@ pub fn follow(
             "startedAt": number_value(stage.started_at),
         });
         if kind != "exit" {
-            record["attempts"] = 1.into();
+            record["attempts"] = stage.attempts.into();
         }
         // a version is published before the edge is chosen, and with it its summary
         let ok = matches!(stage.status.as_str(), "succeeded" | "partially_succeeded");
@@ -402,6 +402,7 @@ pub fn before(state: &Map<String, Value>, shape: &Shape) -> Before {
             Stage {
                 kind,
                 visit: number(record, "visit").map_or(1, |v| v as u32),
+                attempts: number(record, "attempts").map_or(1, |n| n as u32),
                 status: text(record, "status").unwrap_or_default(),
                 summary: text(record, "summary"),
                 reason: None,
@@ -476,7 +477,9 @@ fn thread_of(shape: &Shape, node: &str) -> Option<String> {
         return None;
     }
     let thread = workflow::text(&node.attrs, "thread_id").or_else(|| workflow::text(graph, "default_thread"));
-    Some(thread.unwrap_or_else(|| "__run__".into()))
+    // the run's own thread, or that of the workflow hung on that the node is in (runThread)
+    let run = || node.scope.as_ref().map_or_else(|| "__run__".into(), |house| format!("{house}/__run__"));
+    Some(thread.unwrap_or_else(run))
 }
 
 #[cfg(test)]

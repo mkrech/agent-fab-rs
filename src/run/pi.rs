@@ -3,17 +3,14 @@
 use std::path::Path;
 use std::time::Duration;
 
-use runtime::executor::{
-    EnvError, ExecEnv, ExitStatus, LineStream, LogLine, ProcessHandle, ProcessSpec, StdinMode, StdinWriter,
-};
-use runtime::ir::LogStream;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
+use tokio::process::ChildStdin;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::{Instant, timeout_at};
 
 use super::journal::last;
-use super::process::end;
+use super::process::{Exit, Line, Lines, Place, Running, Stream, end};
 use super::steps::Order;
 use crate::client::parse;
 
@@ -23,12 +20,12 @@ const ABORT_GRACE: Duration = Duration::from_secs(30);
 const LAST_WORDS: Duration = Duration::from_secs(1);
 
 pub struct Pi {
-    process: Box<dyn ProcessHandle>,
-    lines: LineStream,
-    stdin: StdinWriter,
+    process: Running,
+    lines: Lines,
+    stdin: ChildStdin,
     stderr: String,
     /// How pi ended, and until when its last words are waited for
-    ended: Option<(Result<ExitStatus, EnvError>, Instant)>,
+    ended: Option<(Result<Exit, String>, Instant)>,
     requests: u32,
     /// Its session, to go on with it later
     pub file: Option<String>,
@@ -66,7 +63,7 @@ impl From<String> for Failure {
 impl Pi {
     /// session: the file of one to go on with
     pub async fn open(
-        env: &dyn ExecEnv,
+        place: &Place,
         command: &str,
         dir: &Path,
         name: &str,
@@ -77,8 +74,7 @@ impl Pi {
         let mut args = vec!["--mode", "rpc", "--session-dir", &*dir, "--name", name];
         args.extend(session.into_iter().flat_map(|file| ["--session", file]));
         args.extend(more.iter().map(String::as_str));
-        let spec = ProcessSpec::new(command, &args).with_stdin(StdinMode::Piped);
-        let mut process = env.spawn(spec).await.map_err(|e| format!("pi could not be started: {e}"))?;
+        let mut process = place.spawn(command, &args, true).map_err(|e| format!("pi could not be started: {e}"))?;
         let (Some(lines), Some(stdin)) = (process.lines(), process.stdin()) else {
             return Err("pi was started without its output or input".into());
         };
@@ -120,7 +116,7 @@ impl Pi {
         }
     }
 
-    async fn line(&mut self) -> Option<LogLine> {
+    async fn line(&mut self) -> Option<Line> {
         if self.ended.is_none() {
             tokio::select! {
                 biased;
@@ -136,7 +132,7 @@ impl Pi {
     /// they get a no
     async fn next(&mut self) -> Result<Value, String> {
         while let Some(line) = self.line().await {
-            if line.stream == LogStream::Stderr {
+            if line.stream == Stream::Stderr {
                 self.stderr = format!("{}{}\n", last(&self.stderr, 8000), line.line);
                 continue;
             }
@@ -157,7 +153,7 @@ impl Pi {
         };
         let why = match status {
             Ok(status) => status.code.map_or("by a signal".into(), |code| format!("with code {code}")),
-            Err(e) => e.to_string(),
+            Err(e) => e,
         };
         let stderr = self.stderr.trim();
         let said = if stderr.is_empty() { String::new() } else { format!(": {}", last(stderr, 500)) };
@@ -206,7 +202,7 @@ impl Pi {
         let (answered, mut answers) = unbounded_channel::<(Value, Value)>();
         // what came after the last answer does not belong to this one
         while let Ok(line) = self.lines.try_recv() {
-            if line.stream == LogStream::Stderr {
+            if line.stream == Stream::Stderr {
                 self.stderr.push_str(&line.line);
             }
         }
@@ -336,7 +332,7 @@ impl Pi {
 
     pub async fn close(mut self) {
         drop(self.stdin);
-        end(&mut *self.process, &mut self.lines).await;
+        end(&mut self.process, &mut self.lines).await;
     }
 }
 

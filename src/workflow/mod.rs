@@ -4,6 +4,7 @@
 pub mod condition;
 pub mod dot;
 pub mod select;
+pub mod template;
 pub mod text;
 pub mod validate;
 
@@ -33,6 +34,7 @@ pub const TYPES: [(&str, &str); 11] = [
 /// Shapes that are another name of one in TYPES
 const MORE_SHAPES: [(&str, &str); 2] = [("rect", "agent"), ("rectangle", "agent")];
 
+#[derive(Clone)]
 pub struct Node {
     pub id: String,
     pub kind: &'static str,
@@ -61,6 +63,7 @@ pub struct Edge {
     pub attrs: Attrs,
 }
 
+#[derive(Clone)]
 pub struct Workflow {
     pub name: String,
     pub attrs: Attrs,
@@ -298,7 +301,7 @@ pub fn load_bundled(name: &str) -> Option<Loaded> {
     load_from(text, &Path::new(BUNDLED_ROOT).join(file), &[], Files::Bundled).ok()
 }
 
-fn load_from(source: &str, path: &Path, chain: &[PathBuf], files: Files) -> Result<Loaded, String> {
+pub fn load_from(source: &str, path: &Path, chain: &[PathBuf], files: Files) -> Result<Loaded, String> {
     let graph = match dot::parse(source) {
         Ok(graph) => graph,
         Err(why) => return Ok(Loaded { workflow: None, diagnostics: vec![Diagnostic::error(why.message, why.line)] }),

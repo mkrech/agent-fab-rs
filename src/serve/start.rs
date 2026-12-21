@@ -15,7 +15,6 @@ use crate::run::journal::Journal;
 use crate::run::workflow as run_workflow;
 use crate::run::worktree::{Worktree, git};
 use crate::run::{Before, Given, Plan, Resume, Watcher, in_daemon};
-use crate::workflow::select::select_next;
 use tokio::task::block_in_place;
 
 /// The graph that a ticket without a Workflow line runs
@@ -79,7 +78,8 @@ fn prepare(board: &Board, query: &str) -> Result<(Ticket, Plan, Shape), String> 
         return Err(about(format!("workflow {} is invalid: {error}", found.name)));
     }
     let workflow = workflow.ok_or_else(|| about(format!("workflow {name} cannot be read")))?;
-    let plan = Plan::new(found, &ticket.path, None).map_err(about)?;
+    let inputs = crate::run::inputs(&format!("{}: {}", ticket.number, ticket.title), &ticket.path);
+    let plan = Plan::new(&found, workflow.clone(), inputs, None).map_err(about)?;
     Ok((ticket, plan, Shape::of(workflow)))
 }
 
@@ -99,7 +99,7 @@ fn only_pi(board: &Board) -> Result<(), String> {
 type Checked = (Option<crate::workflow::Workflow>, Vec<String>, Vec<String>);
 
 fn checked(found: &run_workflow::Workflow, repo: &Path) -> Result<Checked, String> {
-    let mut loaded = crate::workflow::load(&found.text, &found.path(), &[])?;
+    let mut loaded = found.loaded()?;
     let bundled = found.source == run_workflow::Source::Bundled;
     let errors: Vec<String> =
         loaded.diagnostics.iter().filter(|d| d.error && !bundled).map(|d| d.message.clone()).collect();
@@ -194,17 +194,7 @@ fn make(
     board.runs.lock().unwrap().put(state);
     board.touched(&id);
 
-    let given = Given {
-        id: id.clone(),
-        title,
-        ticket: ticket.path.clone(),
-        base,
-        worktree,
-        sessions: sessions.clone(),
-        dir: sessions,
-        pi: board.pi.clone(),
-        before: None,
-    };
+    let given = Given { id: id.clone(), title, base, worktree, sessions, pi: board.pi.clone(), before: None };
     let began = launch(board, &id, plan, shape, given);
     Ok((id, began))
 }
@@ -375,18 +365,6 @@ impl Watcher for Follower {
         }
         board.touched(&self.id);
     }
-
-    fn route(
-        &self,
-        node: &str,
-        status: &str,
-        label: Option<&str>,
-        next: &[String],
-        context: &Map<String, Value>,
-    ) -> Option<(String, Option<String>)> {
-        let selection = select_next(&self.shape.workflow, node, status, label, next, context);
-        Some((selection.reason, selection.next))
-    }
 }
 
 /// Why a run cannot go on where it stopped, as resumeBlocker in agent-fab's manager.ts says it
@@ -468,8 +446,8 @@ fn go_on(board: &Arc<Board>, id: &str, resuming: Resuming) -> Result<(), String>
     if board.shutting_down.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("The daemon is stopping".into());
     }
-    let Resuming { plan, shape, before, worktree, ticket } = resuming;
-    let (title, base, resumes) = {
+    let Resuming { plan, shape, before, worktree, ticket: _ } = resuming;
+    let (title, base) = {
         let mut runs = board.runs.lock().unwrap();
         // it may have changed meanwhile
         if let Some(why) = resume_blocker(Path::new(&board.repo), runs.get(id)) {
@@ -478,23 +456,13 @@ fn go_on(board: &Arc<Board>, id: &str, resuming: Resuming) -> Result<(), String>
         let state = runs.get_mut(id).ok_or("Run not found")?;
         live::resumed(state, plan.budget_ms(), now_ms());
         let text = |key: &str| node::js_string(state.get(key));
-        (text("title"), text("baseBranch"), text("resumes"))
+        (text("title"), text("baseBranch"))
     };
     board.save(id);
     board.touched(id);
     let sessions = board.board_dir.join("sessions").join(id);
-    let given = Given {
-        id: id.to_string(),
-        title,
-        ticket,
-        base,
-        worktree,
-        // Petri's history of the run as it goes on: one of its own, as the one before ended
-        dir: sessions.join(format!("resume-{resumes}")),
-        sessions,
-        pi: board.pi.clone(),
-        before: Some(before),
-    };
+    let given =
+        Given { id: id.to_string(), title, base, worktree, sessions, pi: board.pi.clone(), before: Some(before) };
     drop(launch(board, id, plan, shape, given));
     Ok(())
 }
@@ -518,36 +486,19 @@ fn prepare_resume(board: &Board, id: &str) -> Result<Resuming, String> {
     if !shape.workflow.nodes.contains_key(&before.at) {
         return Err(format!("Cannot resume: node \"{}\" no longer exists in the workflow", before.at));
     }
-    let start = shape.workflow.nodes.values().find(|n| n.kind == "start").ok_or("Workflow has no start node")?;
-    // the session the node goes on with, as the edge that led there says it
+    // the session the node goes on with, as the edge that led there says it (prepareResume)
     let history = state.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
     let came = history.iter().rev().find(|s| s.get("next").and_then(Value::as_str) == Some(&before.at));
     let from = came.and_then(|s| s.get("nodeId")).and_then(Value::as_str);
     let edge = shape.workflow.edges.iter().find(|e| Some(e.from.as_str()) == from && e.to == before.at);
-    let attrs = ["fidelity", "thread_id"]
-        .into_iter()
-        .filter_map(|key| Some((key.to_string(), crate::workflow::text(&edge?.attrs, key)?)))
-        .collect();
-    // at the start, the start runs again
-    let at = (before.at != start.id).then(|| before.at.clone());
     let inputs = state.get("inputs").and_then(Value::as_object).cloned().unwrap_or_default();
     let ticket = inputs.get("ticket").and_then(Value::as_str).unwrap_or_default();
-    let resume = Resume {
-        start: start.id.clone(),
-        at,
-        attrs,
-        goal: text("goal"),
-        inputs: inputs.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
-    };
-    // in the update: with it hung on, as the run had it
-    let plan = match shape.workflow.update.clone().filter(|_| within(&state, "internal.update_node")) {
-        Some(house) => {
-            let context = state.get("context").and_then(Value::as_object).cloned().unwrap_or_default();
-            let attach =
-                run_workflow::Attach { workflow: &shape.workflow, house: &house, inputs: &inputs, context: &context };
-            Plan::housing(found, ticket, &resume, &attach)?
-        }
-        None => Plan::new(found, ticket, Some(&resume))?,
+    let resume =
+        Resume { at: Some(before.at.clone()), incoming: edge.cloned(), goal: text("goal"), inputs: inputs.clone() };
+    // in the update: without the run's budget, as the run had it
+    let plan = match within(&state, "internal.update_node") {
+        true => Plan::housing(&found, shape.workflow.clone(), &resume)?,
+        false => Plan::new(&found, shape.workflow.clone(), inputs.clone(), Some(&resume))?,
     };
     let worktree = Worktree::open(Path::new(&text("worktree")))?;
     board_dirs(board)?;
@@ -633,7 +584,6 @@ struct Updating {
     shape: Shape,
     before: Before,
     worktree: Worktree,
-    ticket: String,
     state: Map<String, Value>,
 }
 
@@ -648,34 +598,23 @@ fn prepare_update(board: &Board, id: &str) -> Result<Updating, String> {
     }
     let house = shape.workflow.update.clone().unwrap_or_default();
     let sub = shape.workflow.subflows.get(&house).cloned().ok_or("The update is not hung on")?;
-    let start = shape.workflow.nodes.values().find(|n| n.kind == "start" && n.scope.is_none());
-    let start = start.ok_or("Workflow has no start node")?.id.clone();
     let exit = shape.workflow.nodes.values().find(|n| n.kind == "exit" && n.scope.is_none());
     let exit = exit.map(|n| n.id.clone()).unwrap_or_default();
     live::housed(&mut state, &house, &exit, now_ms());
     let mut before = live::before(&state, &shape);
     before.at = sub.entry.clone();
     let inputs = state.get("inputs").and_then(Value::as_object).cloned().unwrap_or_default();
-    let context = state.get("context").and_then(Value::as_object).cloned().unwrap_or_default();
-    let ticket = inputs.get("ticket").and_then(Value::as_str).unwrap_or_default().to_string();
-    let resume = Resume {
-        start,
-        at: Some(sub.entry.clone()),
-        attrs: vec![],
-        goal: text(&state, "goal"),
-        inputs: inputs.iter().map(|(key, value)| (key.clone(), value.clone())).collect(),
-    };
-    let attach = run_workflow::Attach { workflow: &shape.workflow, house: &house, inputs: &inputs, context: &context };
-    let plan = Plan::housing(found, &ticket, &resume, &attach)?;
+    let resume = Resume { at: Some(sub.entry.clone()), incoming: None, goal: text(&state, "goal"), inputs };
+    let plan = Plan::housing(&found, shape.workflow.clone(), &resume)?;
     board_dirs(board)?;
-    Ok(Updating { plan, shape, before, worktree, ticket, state })
+    Ok(Updating { plan, shape, before, worktree, state })
 }
 
 fn go_into(board: &Arc<Board>, id: &str, updating: Updating) -> Result<(), String> {
     if board.shutting_down.load(std::sync::atomic::Ordering::SeqCst) {
         return Err("The daemon is stopping".into());
     }
-    let Updating { plan, shape, before, worktree, ticket, state } = updating;
+    let Updating { plan, shape, before, worktree, state } = updating;
     let (title, base) = (node::js_string(state.get("title")), node::js_string(state.get("baseBranch")));
     {
         let mut runs = board.runs.lock().unwrap();
@@ -689,20 +628,8 @@ fn go_into(board: &Arc<Board>, id: &str, updating: Updating) -> Result<(), Strin
     board.save(id);
     board.touched(id);
     let sessions = board.board_dir.join("sessions").join(id);
-    // the first number that no update had
-    let n = (0..).find(|n| !sessions.join(format!("update-{n}")).exists()).unwrap_or_default();
-    let given = Given {
-        id: id.to_string(),
-        title,
-        ticket,
-        base,
-        worktree,
-        // Petri's history of the update: one of its own
-        dir: sessions.join(format!("update-{n}")),
-        sessions,
-        pi: board.pi.clone(),
-        before: Some(before),
-    };
+    let given =
+        Given { id: id.to_string(), title, base, worktree, sessions, pi: board.pi.clone(), before: Some(before) };
     drop(launch(board, id, plan, shape, given));
     Ok(())
 }

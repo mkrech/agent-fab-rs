@@ -2,41 +2,13 @@
 //! the answer chooses the way on, and for the dialogs of pi's extensions. The board shows the question, and
 //! the answer comes from there; a run without the daemon has nobody to ask.
 
-use runtime::ir::Outcome;
-use runtime::steps::{Step, StepCtx};
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::journal::{Journal, now_ms};
 use super::routing::Directive;
-use super::steps::{End, OnFailure, Run, Trouble, Way, cancelled, no_run, run_of};
+use super::steps::{End, Run, Trouble, label_of, timeout_of};
 use crate::workflow::select::shortcut;
-
-pub struct HumanStep;
-
-/// A gate as Petri gives it, from its edges
-#[derive(Deserialize)]
-pub struct HumanConfig {
-    node: String,
-    label: String,
-    #[serde(default)]
-    choices: Vec<Choice>,
-    #[serde(default)]
-    freeform_target: Option<String>,
-    /// human.default_choice, where it goes when the time is up
-    #[serde(default)]
-    default_choice: Option<String>,
-    #[serde(default)]
-    timeout_ms: Option<u64>,
-    #[serde(flatten)]
-    failure: OnFailure,
-}
-
-#[derive(Deserialize)]
-struct Choice {
-    label: String,
-    to: String,
-}
+use crate::workflow::{Node, text};
 
 /// An option of a gate, as agent-fab's buildGate makes it of an edge
 struct Option_ {
@@ -45,57 +17,25 @@ struct Option_ {
     label: String,
 }
 
-#[async_trait::async_trait]
-impl Step for HumanStep {
-    const NAME: &'static str = "attractor/human";
-    type Config = HumanConfig;
-
-    async fn run(&self, config: HumanConfig, mut ctx: StepCtx) -> Outcome {
-        let Some(run) = run_of(&ctx) else { return no_run() };
-        let mut state = run.state.lock().await;
-        let begun = run.begin(&mut state, &config.node, "human");
-        let ended = gate(&run, &config, &mut ctx, &state.journal, begun.at).await;
-        let told = run.finish(&mut state, &config.node, begun, ended, Map::new());
-        // a gate that fails takes no edge without a condition: the run ends there unless one with a condition
-        // leads on, as agent-fab's select has it
-        let exits = config.failure.exits();
-        let told = config.failure.applied(told, &mut state.journal);
-        state.dead_end = matches!(told.status, runtime::ir::Status::Failure(_)) && !exits;
-        run.changed(&state.journal);
-        told
-    }
-}
-
 /// executeHuman: asks, and the answer is the way on
-async fn gate(
-    run: &Run,
-    config: &HumanConfig,
-    ctx: &mut StepCtx,
-    journal: &Journal,
-    at: usize,
-) -> Result<End, Trouble> {
+pub(super) async fn gate(run: &Run, node: &Node, journal: &Journal, at: usize) -> Result<End, Trouble> {
     if run.watcher.is_none() {
         return Ok(End::failed("Nobody can answer a gate here: start the ticket in the daemon", "no answer"));
     }
-    // none of an edge with a condition, such as outcome=failed for a timeout. Petri offers them, too, by their
-    // label or else where they lead
-    let ways = run.edges.get(&config.node).map(Vec::as_slice).unwrap_or_default();
-    let mut conditioned: Vec<&Way> = ways.iter().filter(|way| way.conditioned).collect();
-    let mut has_condition = |choice: &&Choice| {
-        let label = |way: &Way| if way.label.is_empty() { way.to.clone() } else { way.label.clone() };
-        let found = conditioned.iter().position(|way| way.to == choice.to && label(way) == choice.label);
-        found.map(|at| conditioned.remove(at)).is_some()
-    };
-    let options: Vec<Option_> = config
-        .choices
-        .iter()
-        .filter(|c| !has_condition(c))
-        .map(|c| {
-            let (key, text) = shortcut(&c.label);
-            Option_ { key, text, label: c.label.clone() }
-        })
-        .collect();
-    let mut question = json!({ "id": uuid(), "kind": "gate", "nodeId": config.node, "title": config.label });
+    // none of an edge with a condition, such as outcome=failed for a timeout
+    let mut options = vec![];
+    let mut freeform = None;
+    for edge in run.workflow.outgoing(&node.id) {
+        if edge.freeform {
+            freeform = Some(edge.to.clone());
+        } else if edge.condition_text.is_none() {
+            let label = edge.label.clone().unwrap_or_else(|| edge.to.clone());
+            let (key, text) = shortcut(&label);
+            options.push(Option_ { key, text, label });
+        }
+    }
+    let title = label_of(node);
+    let mut question = json!({ "id": uuid(), "kind": "gate", "nodeId": node.id, "title": title });
     question["options"] = options
         .iter()
         .map(|o| {
@@ -108,23 +48,24 @@ async fn gate(
             Value::Object(option)
         })
         .collect();
-    question["freeform"] = config.freeform_target.is_some().into();
+    question["freeform"] = freeform.is_some().into();
     question["createdAt"] = crate::node::number_value(now_ms());
     if let Some((details, format)) = details(journal, at) {
         question["details"] = details.into();
         question["detailsFormat"] = format.into();
     }
     let answer = tokio::select! {
-        answer = run.ask_person(journal, at, question, config.timeout_ms) => answer,
-        () = cancelled(ctx) => return Err(Trouble::Cancelled),
+        answer = run.ask_person(journal, at, question, timeout_of(node)) => answer,
+        () = run.cancel.done() => return Err(Trouble::Cancelled),
     };
     let mut context = Map::new();
-    let prefix = format!("human.gate.{}", config.node);
-    context.insert(format!("{prefix}.question"), config.label.as_str().into());
+    let prefix = format!("human.gate.{}", node.id);
+    context.insert(format!("{prefix}.question"), title.as_str().into());
     let ended = |verdict: Directive, summary: String, context: Map<String, Value>| End {
         verdict,
         summary: Some(summary),
         context,
+        model: None,
     };
     let succeeded = |label: Option<String>, next: Vec<String>| Directive {
         outcome: Some("succeeded".into()),
@@ -138,7 +79,7 @@ async fn gate(
         end
     };
     let Some(answer) = answer else {
-        return Ok(match &config.default_choice {
+        return Ok(match text(&node.attrs, "human.default_choice") {
             Some(fallback) => {
                 context.insert("human.gate.selected".into(), "timeout".into());
                 ended(succeeded(None, vec![fallback.clone()]), format!("Timeout → {fallback}"), context)
@@ -170,7 +111,7 @@ async fn gate(
         }
         return Ok(ended(succeeded(Some(option.label.clone()), vec![]), summary, context));
     }
-    if let (Some(note), Some(to)) = (note, &config.freeform_target) {
+    if let (Some(note), Some(to)) = (note, &freeform) {
         context.insert("human.gate.selected".into(), "freeform".into());
         context.insert("human.gate.text".into(), note.into());
         context.insert(format!("{prefix}.answer"), note.into());

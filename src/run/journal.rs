@@ -13,6 +13,9 @@ pub struct Stage {
     #[serde(rename = "type")]
     pub kind: &'static str,
     pub visit: u32,
+    /// How often it was tried, as agent-fab retries one that could not do its work
+    #[serde(skip)]
+    pub attempts: u32,
     /// running, or how it ended
     pub status: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -155,6 +158,11 @@ impl Journal {
         self.stats = (tokens, cost);
     }
 
+    /// How often the run was in a node
+    pub fn visits(&self, node: &str) -> u32 {
+        self.visits.get(node).copied().unwrap_or(0)
+    }
+
     /// Gives the stage's place in the history
     pub fn begin(&mut self, node: &str, kind: &'static str) -> usize {
         let visits = self.visits.entry(node.into()).or_default();
@@ -166,6 +174,7 @@ impl Journal {
             node: node.into(),
             kind,
             visit,
+            attempts: 1,
             status,
             summary: None,
             reason: None,
