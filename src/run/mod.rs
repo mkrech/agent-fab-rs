@@ -70,7 +70,7 @@ pub fn run(
         Isolation::Srt => Some(Srt::find(top)?),
     };
     let base = current_branch(top)?;
-    let (graph, extras) = graph(&workflow, &ticket.path)?;
+    let (graph, extras) = graph(&workflow, &ticket.path, None)?;
 
     let name = top.file_name().unwrap_or_default().to_string_lossy();
     let parent = worktrees(repo)?;
@@ -135,8 +135,11 @@ pub fn run(
         source: workflow.source.clone(),
         extras,
         started: std::time::Instant::now(),
+        earlier: Duration::ZERO,
         state: Default::default(),
         stop: Default::default(),
+        resumed_at: None,
+        steering: Default::default(),
         watcher: None,
     };
     let ended = follow(graph, run, place, login, &dir);
@@ -339,10 +342,18 @@ fn engine() -> Runtime {
 }
 
 /// A workflow as Petri runs it, and what this program does beyond that
-fn graph(workflow: &Workflow, ticket: &str) -> Result<(Graph, Extras), String> {
+fn graph(workflow: &Workflow, ticket: &str, resume: Option<&Resume>) -> Result<(Graph, Extras), String> {
     let invalid = |why: String| format!("workflow {} is invalid: {why}", workflow.name);
-    let (text, extras) = workflow::adapted(workflow).map_err(invalid)?;
-    let inputs = CompileInputs::new().with_input("ticket", ticket);
+    let (mut text, extras) = workflow::adapted(workflow).map_err(invalid)?;
+    let mut inputs = CompileInputs::new().with_input("ticket", ticket);
+    if let Some(resume) = resume {
+        text = workflow::resumed(&text, resume).map_err(invalid)?;
+        // the inputs that the run had
+        inputs = resume
+            .inputs
+            .iter()
+            .fold(CompileInputs::new(), |inputs, (key, value)| inputs.with_input(key, value.clone()));
+    }
     let files = Files(&workflow.source);
     let checked =
         engine().check_source(&workflow.file, &text, &files, None, &inputs).map_err(|e| invalid(e.to_string()))?;
@@ -477,6 +488,8 @@ pub struct Plan {
     /// Of the graph, which the board shows
     pub name: String,
     pub goal: String,
+    /// Where a run that stopped goes on, past its start
+    resumed_at: Option<String>,
 }
 
 impl Plan {
@@ -488,17 +501,36 @@ impl Plan {
 
 impl Plan {
     /// A workflow that workflow::find found, for this ticket; the error says why it cannot run it
-    pub fn new(workflow: Workflow, ticket: &str) -> Result<Plan, String> {
-        let (graph, extras) = graph(&workflow, ticket)?;
+    pub fn new(workflow: Workflow, ticket: &str, resume: Option<&Resume>) -> Result<Plan, String> {
+        let (graph, extras) = graph(&workflow, ticket, resume)?;
         let param = |name: &str| graph.params.get(name).and_then(Value::as_str).unwrap_or_default().to_string();
         let (name, goal) = (param("attractor.workflow"), param("goal"));
-        Ok(Plan { graph, extras, workflow, name, goal })
+        let resumed_at = resume.and_then(|resume| resume.at.clone());
+        Ok(Plan { graph, extras, workflow, name, goal, resumed_at })
     }
 
     /// The file of the workflow
     pub fn file(&self) -> PathBuf {
         self.workflow.path()
     }
+}
+
+/// Where a run that stopped goes on: from the start to that node, over an edge with these attributes of the one
+/// that led there; at the start itself, without one. With the goal and inputs that the run had
+pub struct Resume {
+    pub start: String,
+    pub at: Option<String>,
+    pub attrs: Vec<(String, String)>,
+    pub goal: String,
+    pub inputs: Vec<(String, Value)>,
+}
+
+/// What a run that goes on has from before: where it stopped, its journal, with the session and last stage of
+/// each thread, and how long it was active
+pub struct Before {
+    pub at: String,
+    pub journal: Journal,
+    pub active_ms: u64,
 }
 
 /// What the daemon gives a run: it is in its worktree already, with its branch
@@ -513,6 +545,8 @@ pub struct Given {
     /// For Petri's history of the run
     pub dir: PathBuf,
     pub pi: String,
+    /// What a run that goes on had
+    pub before: Option<Before>,
 }
 
 /// The run of a ticket in the daemon, which it follows as it goes and can stop; the future goes through it
@@ -521,7 +555,14 @@ pub fn in_daemon(
     given: Given,
     watcher: Arc<dyn Watcher>,
 ) -> (Arc<Run>, impl std::future::Future<Output = Result<Ended, String>>) {
-    let Given { id, title, ticket, base, worktree, sessions, dir, pi } = given;
+    let Given { id, title, ticket, base, worktree, sessions, dir, pi, before } = given;
+    // how long the run was active before, for its time
+    let earlier = Duration::from_millis(before.as_ref().map_or(0, |before| before.active_ms));
+    let state = match before {
+        Some(Before { journal, .. }) => State::resumed(journal),
+        None => State::default(),
+    };
+    let resumed_at = plan.resumed_at.clone();
     let branch = format!("run/{id}");
     let about = About {
         id: id.clone(),
@@ -548,8 +589,11 @@ pub fn in_daemon(
         source: plan.workflow.source.clone(),
         extras: plan.extras,
         started: std::time::Instant::now(),
-        state: Default::default(),
+        earlier,
+        state: tokio::sync::Mutex::new(state),
         stop: Default::default(),
+        resumed_at,
+        steering: Default::default(),
         watcher: Some(watcher),
     });
     let driving = run.clone();
@@ -583,6 +627,38 @@ fn why_failed(state: &runtime::engine::EngineState, journal: &Journal, extras: &
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn goes_on_with_the_goal_and_inputs_of_the_run() {
+        let text = "digraph W {\n  graph [goal=\"Do {{ inputs.ticket }}\"]\n  start [shape=Mdiamond]\n  exit [shape=Msquare]\n  \
+                    a [shape=parallelogram, script=\"true\"]\n  b [shape=parallelogram, script=\"true\"]\n  \
+                    start -> a [condition=\"outcome=succeeded\"]\n  start -> b\n  a -> b\n  b -> exit\n}\n";
+        let workflow = || Workflow {
+            name: "w".into(),
+            file: "w.dot".into(),
+            source: workflow::Source::Bundled,
+            text: text.into(),
+        };
+        let fresh = Plan::new(workflow(), "t.md", None).unwrap();
+        assert_eq!((fresh.goal.as_str(), fresh.resumed_at), ("Do t.md", None));
+        let resume = |at: Option<&str>| Resume {
+            start: "start".into(),
+            at: at.map(String::from),
+            attrs: vec![],
+            goal: "Fix {{ it }}".into(),
+            inputs: vec![("ticket".into(), "u.md".into())],
+        };
+        let resumed = Plan::new(workflow(), "", Some(&resume(Some("b")))).unwrap();
+        assert_eq!((resumed.goal.as_str(), resumed.resumed_at.as_deref()), ("Fix {{ it }}", Some("b")));
+        // at the start, it runs again: no edge to it
+        assert_eq!(Plan::new(workflow(), "", Some(&resume(None))).unwrap().resumed_at, None);
+        // and to a node whose id has what a condition does not take as it is
+        let text =
+            text.replace("b [", "\"b c=d\" [").replace("-> b", "-> \"b c=d\"").replace("  b ->", "  \"b c=d\" ->");
+        let odd = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
+        let plan = Plan::new(odd, "", Some(&resume(Some("b c=d")))).unwrap();
+        assert_eq!(plan.resumed_at.as_deref(), Some("b c=d"));
+    }
 
     #[test]
     fn names_a_shell_word_as_it_is_when_it_can() {
@@ -644,7 +720,7 @@ mod tests {
                  start -> a -> exit\n}}\n"
             );
             let workflow = Workflow { name: "w".into(), file: "w.dot".into(), source: workflow::Source::Bundled, text };
-            let why = graph(&workflow, "a.md").map(|_| ()).unwrap_err();
+            let why = graph(&workflow, "a.md", None).map(|_| ()).unwrap_err();
             assert!(why.starts_with("workflow w is invalid: "), "{node}: {why}");
         }
     }
@@ -661,14 +737,14 @@ mod tests {
             "versions-ticket",
         ] {
             let workflow = workflow::find(none, name).unwrap();
-            let (graph, _) = graph(&workflow, "a b.md").unwrap();
+            let (graph, _) = graph(&workflow, "a b.md", None).unwrap();
             for node in &graph.nodes {
                 let script = node.step.config["script"].as_str().and_then(|s| s.strip_prefix('@'));
                 let found = |name: &str| name == workflow::DEAD_END || workflow.source.read(name).is_some();
                 assert!(script.is_none_or(found), "{name}: {script:?}");
             }
         }
-        let (graph, _) = graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md").unwrap();
+        let (graph, _) = graph(&workflow::find(none, "implement-ticket").unwrap(), "a.md", None).unwrap();
         let (labels, nodes) = &ways(&graph)["review"];
         assert_eq!(*labels, ["Approve", "Changes"]);
         assert_eq!(*nodes, ["checks", "review", "resolve", "implement"]);

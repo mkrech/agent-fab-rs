@@ -81,6 +81,22 @@ impl Workflow {
     }
 }
 
+/// The workflow of a run, by the path that the board has of it: a file, or bundled: one of this program.
+/// None when it is not there
+pub fn at(path: &str) -> Option<Workflow> {
+    if let Some(file) = path.strip_prefix("bundled:") {
+        let (file, text) = crate::bundled::FILES.iter().find(|(name, _)| *name == file)?;
+        let name = file.strip_suffix(".dot").unwrap_or(file).to_string();
+        return Some(Workflow { name, file: (*file).into(), source: Source::Bundled, text: (*text).into() });
+    }
+    let path = Path::new(path);
+    let text = std::fs::read_to_string(path).ok()?;
+    let file = path.file_name()?.to_string_lossy().into_owned();
+    let name = file.strip_suffix(".dot").or_else(|| file.strip_suffix(".fabro")).unwrap_or(&file).to_string();
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+    Some(Workflow { name, file, source: Source::Repo(dir), text })
+}
+
 struct Found {
     workflow: Workflow,
     graph: Option<String>,
@@ -303,6 +319,40 @@ pub fn adapted(workflow: &Workflow) -> Result<(String, Extras), String> {
         adapted.insert_str(end, &more);
     }
     Ok((adapted, extras))
+}
+
+/// What the start of a run that goes on where it stopped sets, for the edge to the node it stopped in
+pub const RESUMED_AT: &str = "internal.resumed_at";
+
+/// The weight of the edge to where a run goes on: above that of any edge of a workflow, so that it wins among
+/// the start's edges whose conditions hold, too
+const RESUMED_WEIGHT: u32 = u32::MAX;
+
+/// The text that Petri gets for a run that goes on where it stopped: with the goal that the run has, and an edge
+/// from the start to the node where it goes on, which it takes once the start sets RESUMED_AT to it. attrs: those
+/// of the edge that led there, for the session the node goes on with. Without a node, it goes on at the start,
+/// which runs again
+pub fn resumed(text: &str, resume: &super::Resume) -> Result<String, String> {
+    let goal = &resume.goal;
+    // as agent-fab takes it: the goal as it is, not a template again
+    let goal = if goal.contains('{') { format!("{{% raw %}}{goal}{{% endraw %}}") } else { goal.to_string() };
+    let mut added = format!("    graph [goal={}]\n", quoted_id(&goal));
+    if let Some(node) = &resume.at {
+        let (start, attrs) = (&resume.start, &resume.attrs);
+        // the node as a text of the condition, whatever is in its id
+        let value = node.replace('\\', "\\\\").replace('"', "\\\"");
+        let condition = quoted_id(&format!("{RESUMED_AT}=\"{value}\""));
+        added +=
+            &format!("    {} -> {} [condition={condition}, weight={RESUMED_WEIGHT}", quoted_id(start), quoted_id(node));
+        for (key, value) in attrs {
+            added += &format!(", {}={}", quoted_id(key), quoted_id(value));
+        }
+        added += "]\n";
+    }
+    let end = closing_brace(text).ok_or("The workflow has no end")?;
+    let mut text = text.to_string();
+    text.insert_str(end, &format!("\n    // by agent-fab-rs: the run goes on\n{added}"));
+    Ok(text)
 }
 
 /// true or false, as agent-fab reads them: whatever the case

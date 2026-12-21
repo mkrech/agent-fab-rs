@@ -555,6 +555,7 @@
         }
       }
     ],
+    "calls": [],
     "details": [],
     "saved": {
       "<id0>.json": {
@@ -645,7 +646,1103 @@
     },
     "commits": [
       []
-    ]
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow ImplementTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        }
+      ],
+      "steered": []
+    }
+  },
+  {
+    "name": "steers, refuses a steer, cancels a run, and resumes it where it stopped",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "quick-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 4,
+        "error": {
+          "message": "refused: not this"
+        }
+      },
+      {
+        "id": 4,
+        "result": true
+      },
+      {
+        "id": 4,
+        "result": "Only interrupted or cancelled runs can be resumed"
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": null
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 2,
+              "added": 2,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "cancelled",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "implement",
+            "text": "built it"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "resumes": 1,
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+        "workflowName": "QuickTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "cancelled",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1,
+          "checks": 1,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl",
+          "last_stage": "resolve",
+          "last_response": "built it",
+          "response.implement": "built it",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 2,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 2,
+          "added": 2,
+          "removed": 1
+        },
+        "agent": "pi",
+        "resumes": 1,
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow QuickTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        },
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "resumed",
+          "message": "## New since your last stage\n- start (start): succeeded\n- implement (agent): cancelled\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        }
+      ],
+      "steered": [
+        {
+          "message": "use small steps"
+        },
+        {
+          "type": "follow_up",
+          "message": "and test them"
+        },
+        {
+          "type": "follow_up",
+          "message": "or this"
+        }
+      ]
+    }
+  },
+  {
+    "name": "resumes a run that the daemon's stop interrupted",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "quick-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": [
+          {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+            "workflowName": "QuickTicket",
+            "repo": "<root>/app",
+            "repoName": "app",
+            "worktree": "<root>/app-run-<id0>",
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "inputs": {
+              "task": "01: Add two numbers",
+              "ticket": ".scratch/calc/issues/01-add.md"
+            },
+            "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+            "status": "interrupted",
+            "verifyStarted": false,
+            "history": [
+              {
+                "nodeId": "start",
+                "type": "start",
+                "label": "Start",
+                "visit": 1,
+                "status": "succeeded",
+                "startedAt": "<time>",
+                "attempts": 1,
+                "route": "edge without condition",
+                "next": "implement",
+                "endedAt": "<time>"
+              },
+              {
+                "nodeId": "implement",
+                "type": "agent",
+                "label": "Implement",
+                "visit": 1,
+                "status": "cancelled",
+                "startedAt": "<time>",
+                "attempts": 1,
+                "endedAt": "<time>"
+              }
+            ],
+            "visits": {
+              "start": 1,
+              "implement": 1
+            },
+            "context": {
+              "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+              "internal.run_id": "<id0>",
+              "internal.work_dir": "<root>/app-run-<id0>",
+              "internal.elapsed_min": "<ms>",
+              "internal.budget_exhausted": false,
+              "internal.stop_requested": false,
+              "internal.version_count": 0,
+              "current_node": "implement",
+              "internal.node_visit_count": 1,
+              "internal.stage_changed": false,
+              "outcome": "succeeded",
+              "internal.fidelity": "full",
+              "internal.thread_id": "impl"
+            },
+            "stats": {
+              "tokens": 0,
+              "cost": 0
+            },
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "threads": {
+              "impl": {
+                "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+                "lastIndex": 1
+              }
+            },
+            "versions": [],
+            "activeMs": "<ms>",
+            "currentNode": "implement",
+            "currentType": "agent",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "agent": "pi",
+            "error": "agent-fab was quit while the run was active",
+            "finishedAt": "<time>"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "result": null
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 2,
+              "added": 2,
+              "removed": 1
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "cancelled",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "checks",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "checks",
+              "type": "command",
+              "label": "Checks",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "resolve",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "resolve",
+              "type": "command",
+              "label": "Resolve ticket",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "exit 0",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "implement",
+            "text": "built it"
+          },
+          "commandOutput": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n",
+          "resumes": 1,
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+        "workflowName": "QuickTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "cancelled",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "checks",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "checks",
+            "type": "command",
+            "label": "Checks",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "resolve",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "resolve",
+            "type": "command",
+            "label": "Resolve ticket",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "exit 0",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1,
+          "checks": 1,
+          "resolve": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": true,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl",
+          "last_stage": "resolve",
+          "last_response": "built it",
+          "response.implement": "built it",
+          "command.output": "Ticket .scratch/calc/issues/01-add.md: Status resolved\n**Status:** resolved\n"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 2,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 2,
+          "added": 2,
+          "removed": 1
+        },
+        "agent": "pi",
+        "resumes": 1,
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      [
+        "agent-fab: agent-fab(<id0>): implement #1",
+        "agent-fab: agent-fab(<id0>): resolve #1"
+      ]
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow QuickTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        },
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "resumed",
+          "message": "## New since your last stage\n- start (start): succeeded\n- implement (agent): cancelled\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        }
+      ],
+      "steered": []
+    }
+  },
+  {
+    "name": "refuses to resume, steer or cancel what it cannot",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "quick-ticket",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": "Only interrupted or cancelled runs can be resumed"
+      },
+      {
+        "id": 4,
+        "error": {
+          "message": "Only interrupted or cancelled runs can be resumed"
+        }
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 4,
+        "result": false
+      },
+      {
+        "id": 4,
+        "result": "Run not found"
+      },
+      {
+        "id": 4,
+        "error": {
+          "message": "Run not found"
+        }
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": []
+      },
+      {
+        "id": 4,
+        "error": {
+          "message": "Unknown board call: nonsense"
+        }
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "QuickTicket",
+            "status": "failed",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 1,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "implement",
+            "error": "Model call failed: no more answers",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "mergeBlocker": "Only successfully finished runs or runs with a published version can be merged"
+          },
+          "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "implement",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "implement",
+              "type": "agent",
+              "label": "Implement",
+              "visit": 1,
+              "status": "failed",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "endedAt": "<time>",
+              "error": "Model call failed: no more answers"
+            }
+          ],
+          "activeMs": "<ms>",
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/quick-ticket.dot",
+        "workflowName": "QuickTicket",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+        "status": "failed",
+        "verifyStarted": false,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "implement",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "implement",
+            "type": "agent",
+            "label": "Implement",
+            "visit": 1,
+            "status": "failed",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "endedAt": "<time>",
+            "error": "Model call failed: no more answers"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "implement": 1
+        },
+        "context": {
+          "graph.goal": "Implement the ticket .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "implement",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "full",
+          "internal.thread_id": "impl"
+        },
+        "stats": {
+          "tokens": 1,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {
+          "impl": {
+            "resume": "<root>/app/.board/sessions/<id0>/<pid>.jsonl",
+            "lastIndex": 1,
+            "stats": {
+              "tokens": 1,
+              "cost": 0
+            }
+          }
+        },
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "implement",
+        "currentType": "agent",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "agent": "pi",
+        "error": "Model call failed: no more answers",
+        "finishedAt": "<time>"
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · impl",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow QuickTicket, run <id0>)\nGoal: Implement the ticket .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Implement\n# Implement a ticket\n\nTicket: `.scratch/calc/issues/01-add.md` (a Markdown file in this repo, written by /to-tickets)\n\n1. Read the ticket. \"What to build\" is the behaviour to deliver; the `- [ ]` items are the acceptance criteria, all of them must hold when you are done.\n2. Read the feature's other files next to it for context, if they exist: the spec (`../spec.md`), a `plan.md`, and the tickets it is blocked by (already done). Read `GLOSSARY.md` and ADRs under `docs/adr/` if they exist, and use their terms.\n3. Read the code the ticket touches. Make the change easy first if needed (a small prefactor), then make the change.\n4. Build exactly this ticket: a complete vertical slice through every layer it needs, nothing from other tickets. If the ticket conflicts with the code, decide sensibly and say so in your answer.\n5. Write or extend tests for every acceptance criterion and run them.\n6. In the ticket file, tick each acceptance criterion you met (`- [ ]` → `- [x]`). Change nothing else in the ticket: the workflow sets its Status at the end.\n\nIf a review above asked for changes, the ticket is built already: fix everything the reviews list, with a test where one was missing, and leave the rest as it is.\n\nAt the end, list the acceptance criteria with how each is met (test or change), and anything you could not meet.\n"
+        }
+      ],
+      "steered": []
+    }
   },
   {
     "name": "refuses a ticket that is not there",

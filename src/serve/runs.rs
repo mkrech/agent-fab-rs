@@ -144,6 +144,11 @@ impl Runs {
         }
     }
 
+    /// All of them, in their order
+    pub fn states(&self) -> impl Iterator<Item = &Map<String, Value>> {
+        self.runs.iter().map(|(_, state)| state)
+    }
+
     /// The newest run of a ticket that is not merged, as agent-fab finds it
     pub fn newest_for_ticket(&self, path: &str) -> Option<TicketRun> {
         let mut found: Vec<&Map<String, Value>> = self

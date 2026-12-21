@@ -98,8 +98,8 @@ pub struct Journal {
 /// A session that nodes share, as the board keeps it
 pub struct ThreadInfo {
     pub resume: Option<String>,
-    /// Its last stage, by its place in the history
-    pub last_index: usize,
+    /// Its last stage, by its place in the history; -1 for none
+    pub last_index: i64,
     pub stats: Option<(f64, f64)>,
 }
 
@@ -107,6 +107,31 @@ pub struct ThreadInfo {
 const HIDDEN: [&str; 7] = ["internal.", "current", "graph.", "thread.", "response.", "command.output", "last_response"];
 
 impl Journal {
+    /// The journal of a run that goes on where it stopped, as the board saved it: its total is what its threads
+    /// used and what earlier sessions did
+    #[expect(clippy::too_many_arguments, reason = "all that a run has")]
+    pub fn resumed(
+        stages: Vec<Stage>,
+        versions: Vec<Version>,
+        context: Map<String, Value>,
+        visits: BTreeMap<String, u32>,
+        stats: (f64, f64),
+        threads: indexmap::IndexMap<String, ThreadInfo>,
+        model: Option<String>,
+        asked: bool,
+    ) -> Journal {
+        let mut earlier = stats;
+        let mut sessions = indexmap::IndexMap::new();
+        for (key, info) in &threads {
+            if let Some((tokens, cost)) = info.stats {
+                sessions.insert(key.clone(), (tokens, cost));
+                earlier.0 -= tokens;
+                earlier.1 -= cost;
+            }
+        }
+        Journal { stages, versions, context, visits, stats, earlier, sessions, threads, model, asked }
+    }
+
     /// A session that a stage opened, not one it goes on with: what one before it under the name used counts
     /// on its own
     pub fn opened(&mut self, key: &str) {
