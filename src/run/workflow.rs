@@ -28,37 +28,6 @@ const RETRY_TARGETS: [&str; 2] = ["retry_target", "fallback_retry_target"];
 
 pub const DEAD_END_PREFIX: &str = "agent_fab_no_edge_";
 
-macro_rules! bundled {
-    ($($name:literal),* $(,)?) => {
-        [$(($name, include_str!(concat!("../../workflows/", $name)))),*]
-    };
-}
-
-/// agent-fab's ticket workflows with all that they name, as agent-fab has them
-const BUNDLED: [(&str, &str); 21] = bundled![
-    "implement-ticket.dot",
-    "quick-ticket.dot",
-    "thorough-ticket.dot",
-    "research-ticket.dot",
-    "audit-ticket.dot",
-    "versions-ticket.dot",
-    "prompts/ticket/audit.md",
-    "prompts/ticket/feature-audit-review.md",
-    "prompts/ticket/feature-audit.md",
-    "prompts/ticket/implement.md",
-    "prompts/ticket/next-version.md",
-    "prompts/ticket/research-review.md",
-    "prompts/ticket/research.md",
-    "prompts/ticket/review.md",
-    "prompts/ticket/second-review.md",
-    "scripts/check.sh",
-    "scripts/ticket/check-audit.sh",
-    "scripts/ticket/check-research.sh",
-    "scripts/ticket/find-spec.sh",
-    "scripts/ticket/next-audit.sh",
-    "scripts/ticket/resolve.sh",
-];
-
 /// Where a workflow and the files it names with @ are
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
@@ -75,7 +44,9 @@ impl Source {
         }
         match self {
             Source::Repo(dir) => std::fs::read_to_string(dir.join(path)).ok(),
-            Source::Bundled => BUNDLED.iter().find(|(name, _)| *name == path).map(|(_, text)| (*text).into()),
+            Source::Bundled => {
+                crate::bundled::FILES.iter().find(|(name, _)| *name == path).map(|(_, text)| (*text).into())
+            }
         }
     }
 }
@@ -124,7 +95,7 @@ fn all(repo: &Path) -> Vec<Found> {
         found.push(Workflow { name, file, source: Source::Repo(dir.clone()), text });
     }
     let own: BTreeSet<String> = found.iter().map(|workflow| workflow.name.clone()).collect();
-    let mut bundled = BUNDLED;
+    let mut bundled = crate::bundled::FILES;
     // as agent-fab lists a directory
     bundled.sort_by_key(|(file, _)| *file);
     for (file, text) in bundled {

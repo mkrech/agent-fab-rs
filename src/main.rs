@@ -3,11 +3,15 @@
 //! Only run does the work itself, without a daemon.
 
 mod act;
+mod args;
 mod boards;
+mod bundled;
 mod check;
 mod client;
 mod diff;
+mod init;
 mod log;
+mod node;
 mod passes;
 mod repo;
 #[cfg(unix)]
@@ -44,6 +48,25 @@ enum Commands {
     Check {
         /// The .dot files; as for agent-fab, one may begin with - (also --)
         files: Vec<String>,
+    },
+    /// Set a repo up step by step: make it if needed (git init, first commit), copy the workflows to
+    /// .board/workflows/, write .board/check.sh, ask for the agent (.board/config.json), show check.sh
+    /// and commit .board/
+    Init {
+        /// The repo [default: current directory]
+        dir: Option<String>,
+        /// Take every default without asking
+        #[arg(long, short)]
+        yes: bool,
+        /// A Node project as the skeleton, when it makes a new repo [default: it asks, plain]
+        #[arg(long, overrides_with_all = ["python", "plain"])]
+        node: bool,
+        /// A Python project as the skeleton
+        #[arg(long, overrides_with_all = ["node", "plain"])]
+        python: bool,
+        /// README and .gitignore alone as the skeleton
+        #[arg(long, overrides_with_all = ["node", "python"])]
+        plain: bool,
     },
     /// The open tickets
     Tickets {
@@ -381,9 +404,9 @@ pub fn column_title(column: &str) -> &str {
 }
 
 fn main() -> ExitCode {
-    // check reads its arguments as agent-fab does: a file may begin with -
+    // check and init read their arguments as agent-fab does: a file may begin with -
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|a| a.into_string().ok()).collect();
-    let checked = args.and_then(|args| check::from_args(&args));
+    let checked = args.and_then(|args| args::own(&args));
     let outcome = checked.unwrap_or_else(|| {
         run(Cli::parse()).unwrap_or_else(|message| Outcome {
             out: String::new(),
@@ -404,7 +427,14 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
     let on_run = |on: OnRun, action| (Action::Run { run: on.run, action }, on.asking);
     let on_pass = |on: OnPass, action| (Action::Pass { action, pass: on.pass }, on.asking);
     let (action, asking) = match command {
+        // args::own reads them before clap, which only answers --help for them, and takes those that are not
+        // UTF-8; of the skeletons, the last one counts, as in agent-fab
         Commands::Check { files } => return check::check(&files),
+        Commands::Init { dir, yes, node, python, plain } => {
+            let flags = [(yes, "--yes"), (node, "--node"), (python, "--python"), (plain, "--plain")];
+            let args = dir.into_iter().chain(flags.into_iter().filter(|(on, _)| *on).map(|(_, flag)| flag.into()));
+            return Ok(init::init(&args.collect::<Vec<_>>(), daemon.agent));
+        }
         Commands::Tickets { feature, common } => {
             return tickets::tickets(&the_repo(common.repo, daemon)?, feature.as_deref(), common.json);
         }

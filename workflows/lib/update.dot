@@ -1,0 +1,48 @@
+// Update: brings a finished run up to date with its base branch before it is merged. A building
+// block, not a workflow of its own (it is in lib/, so no ticket can name it).
+// agent-fab runs it when you press u on a finished run, or when m finds that the base
+// branch moved since the run started (merging stale work could break what landed meanwhile).
+//
+//   merge in the base → conflicts? an agent resolves them → no markers left → checks ⇄ fix → review
+//
+// Merging, not rebasing: the run's checkpoints and version tags stay as they are. After it, the
+// run waits on the board again; m merges it, D shows what the update changed.
+// agent-fab uses .board/workflows/lib/update.dot of the repo if it exists (agent-fab init copies
+// this file there), otherwise this one.
+
+digraph Update {
+    graph [goal="Bring the run up to date with {{ inputs.base }}", max_node_visits=4, update=true]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    merge_base [label="Merge in base", shape=parallelogram, phase="verify", output_schema="routing", script="@../scripts/update/merge-base.sh"]
+
+    subgraph cluster_fix {
+        label = "Resolve"
+        node [thread_id="update", fidelity="full"]
+
+        resolve [label="Resolve conflicts", phase="verify", timeout="30m", max_visits=3, prompt="@../prompts/update/resolve.md"]
+        fix     [label="Fix", phase="verify", timeout="30m", prompt="The checks are failing after bringing the run up to date with {{ inputs.base }}. Find the cause in the output above and fix it. The base branch's changes and this run's changes must both keep working; only change tests if they are provably wrong."]
+    }
+
+    no_markers [label="Check resolution", shape=parallelogram, phase="verify", script="@../scripts/update/check-resolved.sh"]
+    checks     [label="Checks", shape=parallelogram, phase="verify", timeout="15m", script="@../scripts/check.sh"]
+    review     [label="Review", phase="verify", timeout="30m", output_schema="routing", prompt="This run was brought up to date with {{ inputs.base }} (git log --merges -1, git diff \"$AGENT_FAB_BASE_BRANCH\"...HEAD). Check that the run's own change still does what its task asked for ({{ inputs.task }}), and that nothing the base branch brought in was lost or broken while merging. Do not change anything in the repo, not even for a moment; to try how the tests react to broken code, use a copy outside it, without its .git.\nChoose the label Approve if it can be merged, otherwise Changes and name what is wrong in context_updates.review_notes."]
+
+    start -> merge_base
+    merge_base -> checks  [condition="outcome=succeeded"]
+    merge_base -> resolve [condition="preferred_label=conflicts"]
+    resolve -> no_markers
+    no_markers -> checks  [condition="outcome=succeeded"]
+    no_markers -> resolve
+    checks -> review      [condition="outcome=succeeded"]
+    checks -> fix
+    fix -> checks
+    // a review that changed files itself: check and review them like any other change
+    review -> checks      [condition="preferred_label!=Changes && internal.stage_changed", weight=2]
+    // no verdict (timeout, no routing JSON): review again
+    review -> review      [condition="outcome=failed && !preferred_label"]
+    review -> exit        [label="Approve"]
+    review -> fix         [label="Changes", weight=1]
+}

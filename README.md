@@ -35,6 +35,14 @@ echo '{"params":{"run":"a3d7d8"},"canAsk":true}' | cargo run -- tool board_merge
 
 `--pi`, `--agent` and `--worktrees` go to the daemon when a command starts it, as with agent-fab.
 
+## Setting a repo up
+
+```bash
+cargo run -- init [dir]       # the current directory without one; --yes takes every default
+```
+
+`init` does what agent-fab's does, with its questions: it makes a git repo with a first commit when there is none (with a skeleton for an empty directory: `--node`, `--python` or `--plain`), copies agent-fab's workflows into `.board/workflows/`, writes a `.board/check.sh` for the project's stack (with ruff for Python, if wanted), asks for the agent of `.board/config.json`, shows check.sh and commits `.board/` alone. What is there already stays. Without a terminal and without `--yes` it neither makes a repo nor commits. Ctrl-D stops it, where agent-fab waits.
+
 ## A run without the daemon
 
 ```bash
@@ -43,7 +51,7 @@ cargo run -- run calc/03 --isolation srt
 cargo run -- run calc/03 --workflow quick-ticket        # not the one the ticket names
 ```
 
-The run takes the workflow that the ticket names in a line `**Workflow:** quick-ticket`, else `implement-ticket`, by the name of its file or of its graph. It looks for it in the repo's `.board/workflows` first, then in agent-fab's own ticket workflows, which this program has a copy of in [`workflows/`](workflows): `implement-ticket`, `quick-ticket`, `thorough-ticket`, `research-ticket`, `audit-ticket` and `versions-ticket`. Only one that takes a ticket (`{{ inputs.ticket }}`, also in a file it names with `@`) can run. A path with `@~/` is in your home directory, as in agent-fab.
+The run takes the workflow that the ticket names in a line `**Workflow:** quick-ticket`, else `implement-ticket`, by the name of its file or of its graph. It looks for it in the repo's `.board/workflows` first, then in agent-fab's own ticket workflows, which this program has a copy of in [`workflows/`](workflows), with all that they name and the delivery and update in `lib/`: `implement-ticket`, `quick-ticket`, `thorough-ticket`, `research-ticket`, `audit-ticket` and `versions-ticket`. Only one that takes a ticket (`{{ inputs.ticket }}`, also in a file it names with `@`) can run. A path with `@~/` is in your home directory, as in agent-fab.
 
 A workflow of the repo's own runs as in agent-fab, as far as this program has its parts: the attributes `budget`, `budget_steer` and `version`, which it checks as agent-fab does, `max_visits`, `retry_target`, `on_failure`, the model of a node (`model`, `provider`, `reasoning_effort`, `model_stylesheet`), and the values `internal.*` and `current_node` for the conditions of its edges. `internal.label.<node>` is the label that the node chose, for the edges of the nodes after it: its own edges still see the one of its last visit, as in agent-fab.
 
@@ -127,12 +135,14 @@ cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 cargo fmt --check
 ```
 
-The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. `check` has to say what agent-fab says, in `checked.json`, of the workflows in `tests/fixtures/check/`: one for each of its rules, with imports, files named with `@` and files it cannot read, the workflows in agent-fab's own tests (`from-tests/`) and its delivery and update (`examples/`), which the script copies there; and with the options of the daemon anywhere, as agent-fab takes them out before it reads the files. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
+The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. `check` has to say what agent-fab says, in `checked.json`, of the workflows in `tests/fixtures/check/`: one for each of its rules, with imports, files named with `@` and files it cannot read, the workflows in agent-fab's own tests (`from-tests/`) and its delivery and update (`examples/`), which the script copies there; and with the options of the daemon anywhere, as agent-fab takes them out before it reads the files. `init` has to say, write and commit what agent-fab's does in the places of `inits.json`, as in `inited.json`: new and empty directories, repos without a commit or without an author, each stack, a ruff that is clean, finds something, fails or cannot be started, no git, a repo set up before, configs that are wrong or no JSON, files and directories where it wants the other, and dialogs at a terminal, with the answers typed once it asks. A broken config has to get the words of `JSON.parse`, in `json-parse.json`, for some thousand texts. Ctrl-D and an answer that is not UTF-8 are tested only here: agent-fab waits for ever at the one and shows the other otherwise. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab
 node scripts/record-runs.mjs ../pi-fab
 node scripts/record-checks.mjs ../pi-fab
+node scripts/record-inits.mjs ../pi-fab   # its dialogs at a terminal need python3
+node scripts/record-json.mjs
 ```
 
 agent-fab's own tests of its plugins run with this program, too, in a copy of its repo:
@@ -143,7 +153,7 @@ node scripts/plugin-tests.mjs
 
 ## Open
 
-- The daemon, the board itself, `init`, `serve` and `stop`. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
+- The daemon, the board itself, `serve` and `stop`. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
 - `run` with opencode, and with a run to resume. `--isolation srt` is not tried with a login of pi that has to be renewed during a run
 - The installed plugins still call agent-fab, not this program. opencode itself with this one is not tried, only agent-fab's tests of its plugin
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried

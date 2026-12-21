@@ -1,0 +1,1925 @@
+[
+  {
+    "name": "an empty directory with --yes: a repo with the plain skeleton",
+    "argv": [
+      "init",
+      "--yes"
+    ],
+    "files": {},
+    "cwd": "app",
+    "out": "1. Git repository\n  created: <dir>/app (branch main, plain skeleton, first commit)\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": "",
+      "README.md": "# app\n\nProject run with agent-fab.\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\n.gitignore\nREADME.md",
+    "status": ""
+  },
+  {
+    "name": "a new directory with --yes --python, without ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes",
+      "--python"
+    ],
+    "out": "1. Git repository\n  created: <dir>/app (branch main, python skeleton, first commit)\n2. agent-fab files\n  ruff, a linter for Python, is not installed (brew install ruff, or uv tool install ruff)\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": "__pycache__/\n*.pyc\n.venv/\n.pytest_cache/\n",
+      "README.md": "# app\n\nProject run with agent-fab.\n",
+      "pyproject.toml": "[project]\nname = \"app\"\nversion = \"0.0.0\"\nrequires-python = \">=3.10\"\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\n.gitignore\nREADME.md\npyproject.toml",
+    "status": ""
+  },
+  {
+    "name": "a new directory with -y --node and --agent opencode",
+    "argv": [
+      "init",
+      "-y",
+      "app",
+      "--node",
+      "--agent",
+      "opencode"
+    ],
+    "out": "1. Git repository\n  created: <dir>/app (branch main, node skeleton, first commit)\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for node)\n3. Agent\n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # node --test without test files is green: detect \"0 tests\" in the TAP or spec summary\n  # (other reporters, e.g. dot or junit: adapt the pattern; Jest/Vitest fail without tests anyway)\n  set +e; out=$(npm test 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  # colours (FORCE_COLOR, e.g. under node --test in a terminal) would hide the summary from grep\n  esc=$(printf '\\033')\n  if printf '%s\\n' \"$out\" | sed \"s/$esc\\[[0-9;]*m//g\" | grep -Eq '^(# tests 0|ℹ tests 0)$'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# node --test without test files is green: detect \"0 tests\" in the TAP or spec summary\n# (other reporters, e.g. dot or junit: adapt the pattern; Jest/Vitest fail without tests anyway)\nset +e; out=$(npm test 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\n# colours (FORCE_COLOR, e.g. under node --test in a terminal) would hide the summary from grep\nesc=$(printf '\\033')\nif printf '%s\\n' \"$out\" | sed \"s/$esc\\[[0-9;]*m//g\" | grep -Eq '^(# tests 0|ℹ tests 0)$'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": "node_modules/\n",
+      "README.md": "# app\n\nProject run with agent-fab.\n",
+      "package.json": "{\n  \"name\": \"app\",\n  \"version\": \"0.0.0\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"node --test\"\n  }\n}\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\n.gitignore\nREADME.md\npackage.json",
+    "status": ""
+  },
+  {
+    "name": "a new directory and no git author: agent-fab's",
+    "argv": [
+      "init",
+      "app/",
+      "--yes",
+      "--plain"
+    ],
+    "author": false,
+    "out": "1. Git repository\n  created: <dir>/app (branch main, plain skeleton, first commit)\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": "",
+      "README.md": "# app\n\nProject run with agent-fab.\n"
+    },
+    "commits": "agent-fab <agent-fab@localhost> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nagent-fab <agent-fab@localhost> init\n\n.gitignore\nREADME.md",
+    "status": ""
+  },
+  {
+    "name": "files without a repo, with --yes: they are the first commit",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "files": {
+      "main.go": "package main\n",
+      "go.mod": "module app\n"
+    },
+    "out": "1. Git repository\n  created: <dir>/app (branch main, existing files, first commit)\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for go)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  go vet ./...\n  go test ./...\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\ngo vet ./...\ngo test ./...\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "go.mod": "module app\n",
+      "main.go": "package main\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\ngo.mod\nmain.go",
+    "status": ""
+  },
+  {
+    "name": "no repo, no terminal and no --yes: nothing",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    },
+    "out": "1. Git repository\n  no git repository in <dir>/app. Run agent-fab init in a terminal to create one, or pass --yes.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      "a.txt": "a\n"
+    },
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "no directory, no terminal and no --yes: nothing",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "out": "1. Git repository\n  no git repository in <dir>/app. Run agent-fab init in a terminal to create one, or pass --yes.\n",
+    "err": "",
+    "code": 1,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "a repo without a commit, no --yes: nothing",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n  agent-fab needs at least one commit. Commit something first, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    },
+    "commits": "",
+    "status": "?? Cargo.toml\n"
+  },
+  {
+    "name": "a repo without a commit, with --yes: the first commit",
+    "argv": [
+      "init",
+      "--yes"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n  created the first commit\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for rust)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  cargo build --all-targets\n  cargo test\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\ncargo build --all-targets\ncargo test\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "Cargo.toml": "[package]\nname = \"app\"\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\nCargo.toml",
+    "status": ""
+  },
+  {
+    "name": "a repo, no terminal and no --yes: the files, but no commit",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "files": {
+      "package.json": "{}\n",
+      "src/a.js": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for node)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # node --test without test files is green: detect \"0 tests\" in the TAP or spec summary\n  # (other reporters, e.g. dot or junit: adapt the pattern; Jest/Vitest fail without tests anyway)\n  set +e; out=$(npm test 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  # colours (FORCE_COLOR, e.g. under node --test in a terminal) would hide the summary from grep\n  esc=$(printf '\\033')\n  if printf '%s\\n' \"$out\" | sed \"s/$esc\\[[0-9;]*m//g\" | grep -Eq '^(# tests 0|ℹ tests 0)$'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  not committed. Before the first run: git add .board && git commit -m \"Set up agent-fab\"\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# node --test without test files is green: detect \"0 tests\" in the TAP or spec summary\n# (other reporters, e.g. dot or junit: adapt the pattern; Jest/Vitest fail without tests anyway)\nset +e; out=$(npm test 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\n# colours (FORCE_COLOR, e.g. under node --test in a terminal) would hide the summary from grep\nesc=$(printf '\\033')\nif printf '%s\\n' \"$out\" | sed \"s/$esc\\[[0-9;]*m//g\" | grep -Eq '^(# tests 0|ℹ tests 0)$'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "package.json": "{}\n",
+      "src/a.js": "x\n"
+    },
+    "commits": "Setup <setup@example.com> Before\n\npackage.json\nsrc/a.js",
+    "status": "A  .board/check.sh\nA  .board/config.json\nA  .board/workflows/audit-ticket.dot\nA  .board/workflows/implement-ticket.dot\nA  .board/workflows/lib/deliver-pr.dot\nA  .board/workflows/lib/update.dot\nA  .board/workflows/prompts/forge/ci-fix.md\nA  .board/workflows/prompts/ticket/audit.md\nA  .board/workflows/prompts/ticket/feature-audit-review.md\nA  .board/workflows/prompts/ticket/feature-audit.md\nA  .board/workflows/prompts/ticket/implement.md\nA  .board/workflows/prompts/ticket/next-version.md\nA  .board/workflows/prompts/ticket/research-review.md\nA  .board/workflows/prompts/ticket/research.md\nA  .board/workflows/prompts/ticket/review.md\nA  .board/workflows/prompts/ticket/second-review.md\nA  .board/workflows/prompts/update/resolve.md\nA  .board/workflows/quick-ticket.dot\nA  .board/workflows/research-ticket.dot\nA  .board/workflows/scripts/check.sh\nA  .board/workflows/scripts/forge/ci-wait.sh\nA  .board/workflows/scripts/forge/pr-create.sh\nA  .board/workflows/scripts/ticket/check-audit.sh\nA  .board/workflows/scripts/ticket/check-research.sh\nA  .board/workflows/scripts/ticket/find-spec.sh\nA  .board/workflows/scripts/ticket/next-audit.sh\nA  .board/workflows/scripts/ticket/resolve.sh\nA  .board/workflows/scripts/update/check-resolved.sh\nA  .board/workflows/scripts/update/merge-base.sh\nA  .board/workflows/thorough-ticket.dot\nA  .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a repo, from a directory in it",
+    "argv": [
+      "init",
+      "--yes",
+      "."
+    ],
+    "cwd": "app/src/deep",
+    "git": "commit",
+    "files": {
+      "src/deep/x.txt": "x\n",
+      "requirements.txt": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app (the repo of <dir>/app/src/deep)\n2. agent-fab files\n  ruff, a linter for Python, is not installed (brew install ruff, or uv tool install ruff)\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "requirements.txt": "x\n",
+      "src/deep/x.txt": "x\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\nrequirements.txt\nsrc/deep/x.txt",
+    "status": ""
+  },
+  {
+    "name": "a Python repo with a clean ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "clean",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n",
+      "app.py": "x = 1\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  ruff check --select E9,F .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nruff check --select E9,F .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "app.py": "x = 1\n",
+      "pyproject.toml": "[project]\nname = \"app\"\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\napp.py\npyproject.toml",
+    "status": ""
+  },
+  {
+    "name": "a Python repo whose ruff finds three places, with rules of its own",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "dirty",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n\n  [tool.ruff.lint]\nselect = [\"E\"]\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff reports 3 place(s) in the code there is: fix them before the first run (ruff check .), or that run has to\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: with the project's own settings\n  ruff check .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: with the project's own settings\nruff check .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "pyproject.toml": "[project]\nname = \"app\"\n\n  [tool.ruff.lint]\nselect = [\"E\"]\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\npyproject.toml",
+    "status": ""
+  },
+  {
+    "name": "a Python repo whose ruff fails",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "broken",
+    "files": {
+      "setup.py": "\n",
+      "ruff.toml": "\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff could not check the code, so the checks will fail until that is solved (ruff check .): ruff failed · cause: Failed to parse pyproject.toml\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: with the project's own settings\n  ruff check .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: with the project's own settings\nruff check .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "ruff.toml": "\n",
+      "setup.py": "\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\nruff.toml\nsetup.py",
+    "status": ""
+  },
+  {
+    "name": "a Python repo with ruff, no terminal and no --yes",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "ruff": "clean",
+    "files": {
+      "test_app.py": "\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  ruff check --select E9,F .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  not committed. Before the first run: git add .board && git commit -m \"Set up agent-fab\"\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nruff check --select E9,F .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "test_app.py": "\n"
+    },
+    "commits": "Setup <setup@example.com> Before\n\ntest_app.py",
+    "status": "A  .board/check.sh\nA  .board/config.json\nA  .board/workflows/audit-ticket.dot\nA  .board/workflows/implement-ticket.dot\nA  .board/workflows/lib/deliver-pr.dot\nA  .board/workflows/lib/update.dot\nA  .board/workflows/prompts/forge/ci-fix.md\nA  .board/workflows/prompts/ticket/audit.md\nA  .board/workflows/prompts/ticket/feature-audit-review.md\nA  .board/workflows/prompts/ticket/feature-audit.md\nA  .board/workflows/prompts/ticket/implement.md\nA  .board/workflows/prompts/ticket/next-version.md\nA  .board/workflows/prompts/ticket/research-review.md\nA  .board/workflows/prompts/ticket/research.md\nA  .board/workflows/prompts/ticket/review.md\nA  .board/workflows/prompts/ticket/second-review.md\nA  .board/workflows/prompts/update/resolve.md\nA  .board/workflows/quick-ticket.dot\nA  .board/workflows/research-ticket.dot\nA  .board/workflows/scripts/check.sh\nA  .board/workflows/scripts/forge/ci-wait.sh\nA  .board/workflows/scripts/forge/pr-create.sh\nA  .board/workflows/scripts/ticket/check-audit.sh\nA  .board/workflows/scripts/ticket/check-research.sh\nA  .board/workflows/scripts/ticket/find-spec.sh\nA  .board/workflows/scripts/ticket/next-audit.sh\nA  .board/workflows/scripts/ticket/resolve.sh\nA  .board/workflows/scripts/update/check-resolved.sh\nA  .board/workflows/scripts/update/merge-base.sh\nA  .board/workflows/thorough-ticket.dot\nA  .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a uv project that locks ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      "pyproject.toml": "[project]\nname = \"app\"\n",
+      "uv.lock": "version = 1\n\n[[package]]\nname = \"ruff\"\nversion = \"0.9.0\"\n",
+      ".venv/bin/ruff": "#!/bin/sh\necho '[{\"code\":\"F401\"}]'\n",
+      ".gitignore": ".venv/\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff reports 1 place(s) in the code there is: fix them before the first run (uv run ruff check --select E9,F .), or that run has to\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python-uv, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  uv sync --locked\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  uv run ruff check --select E9,F .\n  \n  if uv run python -c 'import pytest' 2>/dev/null; then\n    set +e; uv run python -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(uv run python -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\nuv sync --locked\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nuv run ruff check --select E9,F .\n\nif uv run python -c 'import pytest' 2>/dev/null; then\n  set +e; uv run python -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(uv run python -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": ".venv/\n",
+      ".venv/bin/ruff": {
+        "executable": "#!/bin/sh\necho '[{\"code\":\"F401\"}]'\n"
+      },
+      "pyproject.toml": "[project]\nname = \"app\"\n",
+      "uv.lock": "version = 1\n\n[[package]]\nname = \"ruff\"\nversion = \"0.9.0\"\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\n.gitignore\npyproject.toml\nuv.lock",
+    "status": ""
+  },
+  {
+    "name": "a uv project without ruff",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      "uv.lock": "version = 1\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff, a linter for Python, is not installed (brew install ruff, or uv tool install ruff)\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python-uv)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  uv sync --locked\n  \n  if uv run python -c 'import pytest' 2>/dev/null; then\n    set +e; uv run python -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(uv run python -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\nuv sync --locked\n\nif uv run python -c 'import pytest' 2>/dev/null; then\n  set +e; uv run python -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(uv run python -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "uv.lock": "version = 1\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\nuv.lock",
+    "status": ""
+  },
+  {
+    "name": "a repo set up before: what is there stays",
+    "argv": [
+      "init",
+      "app",
+      "--yes",
+      "--agent=opencode"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/check.sh": "#!/bin/sh\nmake test\n",
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/quick-ticket.fabro": "digraph Q {}\n",
+      ".board/workflows/prompts/ticket/review.md": "Mine\n",
+      "pyproject.toml": "[project]\n"
+    },
+    "ruff": "clean",
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 27 file(s) created, 2 kept (exist already)\n  .board/check.sh: kept (exists already)\n3. Agent\n  .board/config.json: kept (exists already, agent opencode)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  make test\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": "#!/bin/sh\nmake test\n",
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "Mine\n",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.fabro": "digraph Q {}\n",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "pyproject.toml": "[project]\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\n.board/check.sh\n.board/config.json\n.board/workflows/prompts/ticket/review.md\n.board/workflows/quick-ticket.fabro\npyproject.toml",
+    "status": ""
+  },
+  {
+    "name": "set up twice: nothing new to commit",
+    "before": [
+      [
+        "init",
+        "app",
+        "--yes"
+      ]
+    ],
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 0 file(s) created, 29 kept (exist already)\n  .board/check.sh: kept (exists already)\n3. Agent\n  .board/config.json: kept (exists already, agent pi)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  nothing new in .board/ to commit.\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before",
+    "status": ""
+  },
+  {
+    "name": "AGENT_FAB_AGENT proposes the agent",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "env": {
+      "AGENT_FAB_AGENT": "opencode"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before",
+    "status": ""
+  },
+  {
+    "name": "a config that is no JSON",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": }\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json is not valid JSON: Unexpected token '}', \"{\"agent\": }\n\" is not valid JSON: fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\"agent\": }\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a long config with a comma too many",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\n  \"agent\": \"opencode\",\n  \"zebra\": false,\n}\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json is not valid JSON: Expected double-quoted property name in JSON at position 43 (line 4 column 1): fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\",\n  \"zebra\": false,\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a config that is no object",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "[\"pi\"]\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json must hold a JSON object, e.g. {\"agent\": \"opencode\"}: fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "[\"pi\"]\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a config with an empty agent",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": \"  \"}\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json: agent must be the name of an agent, e.g. \"opencode\": fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\"agent\": \"  \"}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a config with zebra that is no boolean",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"agent\": \" pi \", \"zebra\": 1}\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json: zebra must be true or false: fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\"agent\": \" pi \", \"zebra\": 1}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a config with its agent and zebra",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json": "{\"zebra\": false, \"agent\": \" opencode \"}\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  .board/config.json: kept (exists already, agent opencode)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\"zebra\": false, \"agent\": \" opencode \"}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\n.board/config.json",
+    "status": ""
+  },
+  {
+    "name": "a config that is a directory",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/config.json/x": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  <dir>/app/.board/config.json is not valid JSON: EISDIR: illegal operation on a directory, read: fix or delete it, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json/x": "x\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/config.json/x",
+    "status": "?? .board/check.sh\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a .board that is a file",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n",
+    "err": "ENOTDIR: not a directory, mkdir '<dir>/app/.board/workflows'\n",
+    "code": 1,
+    "left": {
+      ".board": "x\n"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board",
+    "status": ""
+  },
+  {
+    "name": "a check.sh that is a directory",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/check.sh/x": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: kept (exists already)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n",
+    "err": "EISDIR: illegal operation on a directory, read\n",
+    "code": 1,
+    "left": {
+      ".board/check.sh/x": "x\n",
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/check.sh/x",
+    "status": "?? .board/config.json\n?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n?? .board/workflows/lib/deliver-pr.dot\n?? .board/workflows/lib/update.dot\n?? .board/workflows/prompts/forge/ci-fix.md\n?? .board/workflows/prompts/ticket/audit.md\n?? .board/workflows/prompts/ticket/feature-audit-review.md\n?? .board/workflows/prompts/ticket/feature-audit.md\n?? .board/workflows/prompts/ticket/implement.md\n?? .board/workflows/prompts/ticket/next-version.md\n?? .board/workflows/prompts/ticket/research-review.md\n?? .board/workflows/prompts/ticket/research.md\n?? .board/workflows/prompts/ticket/review.md\n?? .board/workflows/prompts/ticket/second-review.md\n?? .board/workflows/prompts/update/resolve.md\n?? .board/workflows/quick-ticket.dot\n?? .board/workflows/research-ticket.dot\n?? .board/workflows/scripts/check.sh\n?? .board/workflows/scripts/forge/ci-wait.sh\n?? .board/workflows/scripts/forge/pr-create.sh\n?? .board/workflows/scripts/ticket/check-audit.sh\n?? .board/workflows/scripts/ticket/check-research.sh\n?? .board/workflows/scripts/ticket/find-spec.sh\n?? .board/workflows/scripts/ticket/next-audit.sh\n?? .board/workflows/scripts/ticket/resolve.sh\n?? .board/workflows/scripts/update/check-resolved.sh\n?? .board/workflows/scripts/update/merge-base.sh\n?? .board/workflows/thorough-ticket.dot\n?? .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "a lib of the workflows that is a file",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "files": {
+      ".board/workflows/lib": "x\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n",
+    "err": "EEXIST: file already exists, mkdir '<dir>/app/.board/workflows/lib'\n",
+    "code": 1,
+    "left": {
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib": "x\n"
+    },
+    "commits": "Setup <setup@example.com> Before\n\n.board/workflows/lib",
+    "status": "?? .board/workflows/audit-ticket.dot\n?? .board/workflows/implement-ticket.dot\n"
+  },
+  {
+    "name": "a ruff that cannot be started",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "git": "commit",
+    "ruff": "noexec",
+    "files": {
+      "requirements.txt": "\n"
+    },
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff could not check the code, so the checks will fail until that is solved (ruff check --select E9,F .): spawnSync <dir>/bin/ruff EACCES\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  ruff check --select E9,F .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nruff check --select E9,F .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "requirements.txt": "\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\nrequirements.txt",
+    "status": ""
+  },
+  {
+    "name": "no git",
+    "argv": [
+      "init",
+      "app",
+      "--yes"
+    ],
+    "nogit": true,
+    "out": "1. Git repository\n",
+    "err": "git init -q -b main: spawn git ENOENT\n",
+    "code": 1,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "a directory that is a file",
+    "argv": [
+      "init",
+      "app/afile",
+      "--yes"
+    ],
+    "files": {
+      "afile": "x\n"
+    },
+    "out": "1. Git repository\n",
+    "err": "EEXIST: file already exists, mkdir '<dir>/app/afile'\n",
+    "code": 1,
+    "left": {
+      "afile": "x\n"
+    },
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "an option init does not know",
+    "argv": [
+      "init",
+      "--rust"
+    ],
+    "out": "",
+    "err": "Unknown option for init: --rust (see agent-fab --help)\n",
+    "code": 2,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "two directories",
+    "argv": [
+      "init",
+      "a",
+      "b"
+    ],
+    "out": "",
+    "err": "init takes one directory, got a and b\n",
+    "code": 2,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "an unknown agent",
+    "argv": [
+      "--agent",
+      "claude",
+      "init",
+      "--yes"
+    ],
+    "out": "",
+    "err": "Unknown agent \"claude\" from --agent (available: pi, opencode)\n",
+    "code": 2,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "--agent without a value",
+    "argv": [
+      "init",
+      "--yes",
+      "--agent"
+    ],
+    "out": "",
+    "err": "--agent needs a value\n",
+    "code": 2,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "at a terminal: a new directory, with answers it does not take",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "typed": [
+      "x",
+      "y",
+      "kotlin",
+      "2",
+      "vielleicht",
+      "n",
+      "2",
+      "nein"
+    ],
+    "out": "1. Git repository\n  ? No git repository in <dir>/app. Create one there? [Y/n] x\n  ? No git repository in <dir>/app. Create one there? [Y/n] y\n  ? Project type for the skeleton (project file, README, .gitignore)\n    1) node  2) python  3) plain (default): kotlin\n  ? Project type for the skeleton (project file, README, .gitignore)\n    1) node  2) python  3) plain (default): 2\n  created: <dir>/app (branch main, python skeleton, first commit)\n2. agent-fab files\n  ruff, a linter for Python, is not installed (brew install ruff, or uv tool install ruff)\n  ? Run ruff in the checks (real errors only, no style rules)? [y/N] vielleicht\n  ? Run ruff in the checks (real errors only, no style rules)? [y/N] n\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python)\n3. Agent\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: 2\n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  ? Commit .board/ now? Runs only see committed files. [Y/n] nein\n  not committed. Before the first run: git add .board && git commit -m \"Set up agent-fab\"\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      ".gitignore": "__pycache__/\n*.pyc\n.venv/\n.pytest_cache/\n",
+      "README.md": "# app\n\nProject run with agent-fab.\n",
+      "pyproject.toml": "[project]\nname = \"app\"\nversion = \"0.0.0\"\nrequires-python = \">=3.10\"\n"
+    },
+    "commits": "Ann <ann@example.com> init\n\n.gitignore\nREADME.md\npyproject.toml",
+    "status": "A  .board/check.sh\nA  .board/config.json\nA  .board/workflows/audit-ticket.dot\nA  .board/workflows/implement-ticket.dot\nA  .board/workflows/lib/deliver-pr.dot\nA  .board/workflows/lib/update.dot\nA  .board/workflows/prompts/forge/ci-fix.md\nA  .board/workflows/prompts/ticket/audit.md\nA  .board/workflows/prompts/ticket/feature-audit-review.md\nA  .board/workflows/prompts/ticket/feature-audit.md\nA  .board/workflows/prompts/ticket/implement.md\nA  .board/workflows/prompts/ticket/next-version.md\nA  .board/workflows/prompts/ticket/research-review.md\nA  .board/workflows/prompts/ticket/research.md\nA  .board/workflows/prompts/ticket/review.md\nA  .board/workflows/prompts/ticket/second-review.md\nA  .board/workflows/prompts/update/resolve.md\nA  .board/workflows/quick-ticket.dot\nA  .board/workflows/research-ticket.dot\nA  .board/workflows/scripts/check.sh\nA  .board/workflows/scripts/forge/ci-wait.sh\nA  .board/workflows/scripts/forge/pr-create.sh\nA  .board/workflows/scripts/ticket/check-audit.sh\nA  .board/workflows/scripts/ticket/check-research.sh\nA  .board/workflows/scripts/ticket/find-spec.sh\nA  .board/workflows/scripts/ticket/next-audit.sh\nA  .board/workflows/scripts/ticket/resolve.sh\nA  .board/workflows/scripts/update/check-resolved.sh\nA  .board/workflows/scripts/update/merge-base.sh\nA  .board/workflows/thorough-ticket.dot\nA  .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "at a terminal: files without a repo, with defaults and names",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    },
+    "typed": [
+      "",
+      "ja",
+      "nein",
+      "opencode",
+      "N"
+    ],
+    "out": "1. Git repository\n  ? No git repository in <dir>/app. Create one there? [Y/n] \n  ? The directory has files. Commit them as the first commit? [Y/n] ja\n  created: <dir>/app (branch main, existing files, first commit)\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for an unknown stack, adapt it)\n3. Agent\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: nein\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: opencode\n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  echo \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\n  exit 1\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  ? Commit .board/ now? Runs only see committed files. [Y/n] N\n  not committed. Before the first run: git add .board && git commit -m \"Set up agent-fab\"\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\necho \"FAIL: no stack detected: adapt .board/check.sh (build, lint, tests)\"\nexit 1\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "a.txt": "a\n"
+    },
+    "commits": "Ann <ann@example.com> init\n\na.txt",
+    "status": "A  .board/check.sh\nA  .board/config.json\nA  .board/workflows/audit-ticket.dot\nA  .board/workflows/implement-ticket.dot\nA  .board/workflows/lib/deliver-pr.dot\nA  .board/workflows/lib/update.dot\nA  .board/workflows/prompts/forge/ci-fix.md\nA  .board/workflows/prompts/ticket/audit.md\nA  .board/workflows/prompts/ticket/feature-audit-review.md\nA  .board/workflows/prompts/ticket/feature-audit.md\nA  .board/workflows/prompts/ticket/implement.md\nA  .board/workflows/prompts/ticket/next-version.md\nA  .board/workflows/prompts/ticket/research-review.md\nA  .board/workflows/prompts/ticket/research.md\nA  .board/workflows/prompts/ticket/review.md\nA  .board/workflows/prompts/ticket/second-review.md\nA  .board/workflows/prompts/update/resolve.md\nA  .board/workflows/quick-ticket.dot\nA  .board/workflows/research-ticket.dot\nA  .board/workflows/scripts/check.sh\nA  .board/workflows/scripts/forge/ci-wait.sh\nA  .board/workflows/scripts/forge/pr-create.sh\nA  .board/workflows/scripts/ticket/check-audit.sh\nA  .board/workflows/scripts/ticket/check-research.sh\nA  .board/workflows/scripts/ticket/find-spec.sh\nA  .board/workflows/scripts/ticket/next-audit.sh\nA  .board/workflows/scripts/ticket/resolve.sh\nA  .board/workflows/scripts/update/check-resolved.sh\nA  .board/workflows/scripts/update/merge-base.sh\nA  .board/workflows/thorough-ticket.dot\nA  .board/workflows/versions-ticket.dot\n"
+  },
+  {
+    "name": "at a terminal: no repo is wanted",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "typed": [
+      "no"
+    ],
+    "out": "1. Git repository\n  ? No git repository in <dir>/app. Create one there? [Y/n] no\n  nothing changed.\n",
+    "err": "",
+    "code": 1,
+    "left": {},
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "at a terminal: the files are not wanted as the first commit",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "files": {
+      "a.txt": "a\n"
+    },
+    "typed": [
+      "Y",
+      "n"
+    ],
+    "out": "1. Git repository\n  ? No git repository in <dir>/app. Create one there? [Y/n] Y\n  ? The directory has files. Commit them as the first commit? [Y/n] n\n  nothing changed.\n",
+    "err": "",
+    "code": 1,
+    "left": {
+      "a.txt": "a\n"
+    },
+    "commits": null,
+    "status": null
+  },
+  {
+    "name": "at a terminal: a repo without a commit, that stays so",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "typed": [
+      "nein"
+    ],
+    "out": "1. Git repository\n  found: <dir>/app\n  ? The repo has no commit yet. Commit the files that are there as the first commit? [Y/n] nein\n  agent-fab needs at least one commit. Commit something first, then run agent-fab init again.\n",
+    "err": "",
+    "code": 1,
+    "left": {},
+    "commits": "",
+    "status": ""
+  },
+  {
+    "name": "at a terminal: a repo without a commit, with one",
+    "argv": [
+      "init"
+    ],
+    "cwd": "app",
+    "git": "empty",
+    "files": {
+      "go.mod": "module app\n"
+    },
+    "typed": [
+      "j",
+      "",
+      ""
+    ],
+    "out": "1. Git repository\n  found: <dir>/app\n  ? The repo has no commit yet. Commit the files that are there as the first commit? [Y/n] j\n  created the first commit\n2. agent-fab files\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for go)\n3. Agent\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: \n  .board/config.json: created (agent pi; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  go vet ./...\n  go test ./...\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  ? Commit .board/ now? Runs only see committed files. [Y/n] \n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\ngo vet ./...\ngo test ./...\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"pi\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "go.mod": "module app\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nAnn <ann@example.com> init\n\ngo.mod",
+    "status": ""
+  },
+  {
+    "name": "at a terminal: a Python repo whose ruff finds something, by numbers",
+    "argv": [
+      "init",
+      "app"
+    ],
+    "git": "commit",
+    "ruff": "dirty",
+    "files": {
+      "pyproject.toml": "[project]\n"
+    },
+    "typed": [
+      "",
+      "0",
+      "3",
+      "2.0",
+      "y"
+    ],
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ? Run ruff in the checks (real errors only, no style rules)? [Y/n] \n  ruff reports 3 place(s) in the code there is: fix them before the first run (ruff check --select E9,F .), or that run has to\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: 0\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: 3\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi (default)  2) opencode: 2.0\n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  ruff check --select E9,F .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  ? Commit .board/ now? Runs only see committed files. [Y/n] y\n  committed .board/ (only .board/, nothing else in the repo).\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nruff check --select E9,F .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "pyproject.toml": "[project]\n"
+    },
+    "commits": "Ann <ann@example.com> Set up agent-fab\n\n.board/check.sh\n.board/config.json\n.board/workflows/audit-ticket.dot\n.board/workflows/implement-ticket.dot\n.board/workflows/lib/deliver-pr.dot\n.board/workflows/lib/update.dot\n.board/workflows/prompts/forge/ci-fix.md\n.board/workflows/prompts/ticket/audit.md\n.board/workflows/prompts/ticket/feature-audit-review.md\n.board/workflows/prompts/ticket/feature-audit.md\n.board/workflows/prompts/ticket/implement.md\n.board/workflows/prompts/ticket/next-version.md\n.board/workflows/prompts/ticket/research-review.md\n.board/workflows/prompts/ticket/research.md\n.board/workflows/prompts/ticket/review.md\n.board/workflows/prompts/ticket/second-review.md\n.board/workflows/prompts/update/resolve.md\n.board/workflows/quick-ticket.dot\n.board/workflows/research-ticket.dot\n.board/workflows/scripts/check.sh\n.board/workflows/scripts/forge/ci-wait.sh\n.board/workflows/scripts/forge/pr-create.sh\n.board/workflows/scripts/ticket/check-audit.sh\n.board/workflows/scripts/ticket/check-research.sh\n.board/workflows/scripts/ticket/find-spec.sh\n.board/workflows/scripts/ticket/next-audit.sh\n.board/workflows/scripts/ticket/resolve.sh\n.board/workflows/scripts/update/check-resolved.sh\n.board/workflows/scripts/update/merge-base.sh\n.board/workflows/thorough-ticket.dot\n.board/workflows/versions-ticket.dot\nSetup <setup@example.com> Before\n\npyproject.toml",
+    "status": ""
+  },
+  {
+    "name": "at a terminal: ruff that is not installed, wanted all the same",
+    "argv": [
+      "init",
+      "app",
+      "--agent",
+      "opencode"
+    ],
+    "git": "commit",
+    "files": {
+      "requirements.txt": "\n"
+    },
+    "typed": [
+      "J",
+      "",
+      "no"
+    ],
+    "out": "1. Git repository\n  found: <dir>/app\n2. agent-fab files\n  ruff, a linter for Python, is not installed (brew install ruff, or uv tool install ruff)\n  ? Run ruff in the checks (real errors only, no style rules)? [y/N] J\n  the checks fail until ruff is installed\n  .board/workflows/: 29 file(s) created\n  .board/check.sh: created (template for python, with ruff)\n3. Agent\n  ? Coding agent for this repo's runs (--agent and AGENT_FAB_AGENT still win)\n    1) pi  2) opencode (default): \n  .board/config.json: created (agent opencode; change it there, the daemon reads it when it starts)\n4. .board/check.sh: every run's checks call it; it fails without tests. Adapt it to your project:\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n  #!/bin/sh\n  # Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n  # Convention: fails if tests fail or no tests are found;\n  # with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\n  set -e\n  # ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\n  ruff check --select E9,F .\n  \n  if python3 -c 'import pytest' 2>/dev/null; then\n    set +e; python3 -m pytest -q; rc=$?; set -e\n    # pytest: exit 5 = no tests found\n    if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    exit $rc\n  fi\n  dir=.\n  if [ -d tests ]; then dir=tests; fi\n  set +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\n  printf '%s\\n' \"$out\"\n  if printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n    if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n    echo \"FAIL: no tests found\"\n    exit 1\n  fi\n  exit $rc\n  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n5. Commit\n  ? Commit .board/ now? Runs only see committed files. [Y/n] no\n  not committed. Before the first run: git add .board && git commit -m \"Set up agent-fab\"\n\nReady. Next:\n  agent-fab <dir>/app\n      open the board (n: new ticket, s: start it)\n  pi install npm:agent-fab\n      optional: see and answer the board from pi\n",
+    "err": "",
+    "code": 0,
+    "left": {
+      ".board/check.sh": {
+        "executable": "#!/bin/sh\n# Checks for agent-fab runs (runs in the run's worktree). Adapt and commit.\n# Convention: fails if tests fail or no tests are found;\n# with AGENT_FAB_ALLOW_NO_TESTS=1 (or PI_FAB_ALLOW_NO_TESTS=1) missing tests are allowed.\nset -e\n# ruff: real errors only (syntax, unknown names, unused imports and variables), no style rules\nruff check --select E9,F .\n\nif python3 -c 'import pytest' 2>/dev/null; then\n  set +e; python3 -m pytest -q; rc=$?; set -e\n  # pytest: exit 5 = no tests found\n  if [ $rc = 5 ] && [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  exit $rc\nfi\ndir=.\nif [ -d tests ]; then dir=tests; fi\nset +e; out=$(python3 -m unittest discover -s \"$dir\" -v 2>&1); rc=$?; set -e\nprintf '%s\\n' \"$out\"\nif printf '%s\\n' \"$out\" | grep -q '^Ran 0 tests'; then\n  if [ \"${AGENT_FAB_ALLOW_NO_TESTS:-${PI_FAB_ALLOW_NO_TESTS:-0}}\" = 1 ]; then exit 0; fi\n  echo \"FAIL: no tests found\"\n  exit 1\nfi\nexit $rc\n"
+      },
+      ".board/config.json": "{\n  \"agent\": \"opencode\"\n}\n",
+      ".board/workflows/audit-ticket.dot": "<bundled>",
+      ".board/workflows/implement-ticket.dot": "<bundled>",
+      ".board/workflows/lib/deliver-pr.dot": "<bundled>",
+      ".board/workflows/lib/update.dot": "<bundled>",
+      ".board/workflows/prompts/forge/ci-fix.md": "<bundled>",
+      ".board/workflows/prompts/ticket/audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/feature-audit.md": "<bundled>",
+      ".board/workflows/prompts/ticket/implement.md": "<bundled>",
+      ".board/workflows/prompts/ticket/next-version.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research-review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/research.md": "<bundled>",
+      ".board/workflows/prompts/ticket/review.md": "<bundled>",
+      ".board/workflows/prompts/ticket/second-review.md": "<bundled>",
+      ".board/workflows/prompts/update/resolve.md": "<bundled>",
+      ".board/workflows/quick-ticket.dot": "<bundled>",
+      ".board/workflows/research-ticket.dot": "<bundled>",
+      ".board/workflows/scripts/check.sh": "<bundled>",
+      ".board/workflows/scripts/forge/ci-wait.sh": "<bundled>",
+      ".board/workflows/scripts/forge/pr-create.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/check-research.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/find-spec.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/next-audit.sh": "<bundled>",
+      ".board/workflows/scripts/ticket/resolve.sh": "<bundled>",
+      ".board/workflows/scripts/update/check-resolved.sh": "<bundled>",
+      ".board/workflows/scripts/update/merge-base.sh": "<bundled>",
+      ".board/workflows/thorough-ticket.dot": "<bundled>",
+      ".board/workflows/versions-ticket.dot": "<bundled>",
+      "requirements.txt": "\n"
+    },
+    "commits": "Setup <setup@example.com> Before\n\nrequirements.txt",
+    "status": "A  .board/check.sh\nA  .board/config.json\nA  .board/workflows/audit-ticket.dot\nA  .board/workflows/implement-ticket.dot\nA  .board/workflows/lib/deliver-pr.dot\nA  .board/workflows/lib/update.dot\nA  .board/workflows/prompts/forge/ci-fix.md\nA  .board/workflows/prompts/ticket/audit.md\nA  .board/workflows/prompts/ticket/feature-audit-review.md\nA  .board/workflows/prompts/ticket/feature-audit.md\nA  .board/workflows/prompts/ticket/implement.md\nA  .board/workflows/prompts/ticket/next-version.md\nA  .board/workflows/prompts/ticket/research-review.md\nA  .board/workflows/prompts/ticket/research.md\nA  .board/workflows/prompts/ticket/review.md\nA  .board/workflows/prompts/ticket/second-review.md\nA  .board/workflows/prompts/update/resolve.md\nA  .board/workflows/quick-ticket.dot\nA  .board/workflows/research-ticket.dot\nA  .board/workflows/scripts/check.sh\nA  .board/workflows/scripts/forge/ci-wait.sh\nA  .board/workflows/scripts/forge/pr-create.sh\nA  .board/workflows/scripts/ticket/check-audit.sh\nA  .board/workflows/scripts/ticket/check-research.sh\nA  .board/workflows/scripts/ticket/find-spec.sh\nA  .board/workflows/scripts/ticket/next-audit.sh\nA  .board/workflows/scripts/ticket/resolve.sh\nA  .board/workflows/scripts/update/check-resolved.sh\nA  .board/workflows/scripts/update/merge-base.sh\nA  .board/workflows/thorough-ticket.dot\nA  .board/workflows/versions-ticket.dot\n"
+  }
+]

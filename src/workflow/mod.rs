@@ -227,19 +227,9 @@ fn normal(path: &Path) -> PathBuf {
 /// Read and check a workflow file, its files and imports with it. `chain`: the files that import it
 pub fn load_file(path: &Path, chain: &[PathBuf]) -> Result<Loaded, String> {
     let path = normal(&std::env::current_dir().map_err(|e| e.to_string())?.join(path));
-    let source = std::fs::read(&path).map_err(|why| unreadable(&path, &why))?;
+    let source = std::fs::read(&path).map_err(|why| crate::node::unreadable(&path, &why))?;
     let source = String::from_utf8_lossy(&source);
     load(&source, &path, chain)
-}
-
-/// Node's words for a file it cannot read, as agent-fab ends with them
-fn unreadable(path: &Path, why: &std::io::Error) -> String {
-    match why.kind() {
-        std::io::ErrorKind::NotFound => format!("ENOENT: no such file or directory, open '{}'", path.display()),
-        std::io::ErrorKind::IsADirectory => "EISDIR: illegal operation on a directory, read".into(),
-        std::io::ErrorKind::PermissionDenied => format!("EACCES: permission denied, open '{}'", path.display()),
-        _ => format!("{}: {why}", path.display()),
-    }
 }
 
 pub fn load(source: &str, path: &Path, chain: &[PathBuf]) -> Result<Loaded, String> {
@@ -260,7 +250,7 @@ pub fn load(source: &str, path: &Path, chain: &[PathBuf]) -> Result<Loaded, Stri
                 continue;
             }
             // agent-fab ends at one it cannot read
-            let bytes = std::fs::read(&file).map_err(|why| unreadable(&file, &why))?;
+            let bytes = std::fs::read(&file).map_err(|why| crate::node::unreadable(&file, &why))?;
             node.attrs.insert(key.into(), quoted(String::from_utf8_lossy(&bytes).into_owned()));
         }
     }
