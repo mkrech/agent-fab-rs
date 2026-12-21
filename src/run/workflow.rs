@@ -422,6 +422,17 @@ pub struct House {
     pub goal: String,
     /// How the run's error begins when it fails in there, as attachedFailure in agent-fab's runner.ts says it
     pub failed: String,
+    /// The model of each of its agent and prompt nodes: their own and their workflow's stylesheet's, never the
+    /// run's, which Petri would give them (resolveModel in agent-fab's runner.ts)
+    pub models: HashMap<String, Model>,
+}
+
+/// What pi is started with for a stage, where it says it
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Model {
+    pub model: Option<String>,
+    pub provider: Option<String>,
+    pub reasoning_effort: Option<String>,
 }
 
 /// {{ inputs.x }} and {{ context.x }} of a run, as agent-fab renders the templates of a house node's inputs
@@ -468,13 +479,13 @@ pub fn with_house(text: &str, attach: &Attach, at: Option<&str>) -> Result<(Stri
                     Some(key) => values.iter().find(|(k, _)| k == key.as_str()).map(|(_, value)| value),
                     None => Some(&goal),
                 };
-                match value {
+                let value = match value {
                     Some(value) if shell => super::quoted(value),
-                    // a value is no template
-                    Some(value) if value.contains('{') => format!("{{% raw %}}{value}{{% endraw %}}"),
                     Some(value) => value.clone(),
-                    None => found[0].to_string(),
-                }
+                    None => return found[0].to_string(),
+                };
+                // a value is no template: Petri renders the text once more
+                if value.contains('{') { format!("{{% raw %}}{value}{{% endraw %}}") } else { value }
             })
             .into_owned()
     };
@@ -549,7 +560,21 @@ pub fn with_house(text: &str, attach: &Attach, at: Option<&str>) -> Result<(Stri
     text.insert_str(end, &added);
     let base = crate::node::js_string(attach.context.get("update_base"));
     let failed = format!("Update with {base} failed");
-    Ok((text, House { name: sub.name.clone(), goal, failed }))
+    let of = |node: &crate::workflow::Node, key: &str| crate::workflow::text(&node.attrs, key);
+    let models = model
+        .nodes
+        .values()
+        .filter(|node| node.scope.as_deref() == Some(house) && node.llm())
+        .map(|node| {
+            let own = Model {
+                model: of(node, "model"),
+                provider: of(node, "provider"),
+                reasoning_effort: of(node, "reasoning_effort"),
+            };
+            (node.id.clone(), own)
+        })
+        .collect();
+    Ok((text, House { name: sub.name.clone(), goal, failed, models }))
 }
 
 /// true or false, as agent-fab reads them: whatever the case
@@ -850,6 +875,31 @@ mod tests {
         // without a workflow hung on, all is as before
         let (plain, _) = super::adapted(&own(text)).unwrap();
         assert!(plain.contains("graph [max_node_visits=2, retry_target=a]") && !plain.contains("max_visits=\"2\""));
+    }
+
+    #[test]
+    fn hangs_on_an_update_with_its_own_models_and_values_that_are_no_templates() {
+        let run = "digraph W {\n  graph [model_stylesheet=\"* { model: parent/m; }\"]\n  start [shape=Mdiamond]\n  \
+                   exit [shape=Msquare]\n  start -> exit\n}\n";
+        let update = "digraph U {\n  graph [model_stylesheet=\"#fix { model: child/m; }\"]\n  \
+                      start [shape=Mdiamond]\n  exit [shape=Msquare]\n  fix [prompt=\"Fix {{ inputs.task }}\"]\n  \
+                      look [prompt=\"Look\"]\n  say [shape=parallelogram, script=\"echo {{ inputs.task }}\"]\n  \
+                      start -> fix -> look -> say -> exit\n}\n";
+        let path = std::path::Path::new("w.dot");
+        let mut model = crate::workflow::load(run, path, &[]).unwrap().workflow.unwrap();
+        let loaded = crate::workflow::load(update, std::path::Path::new("u.dot"), &[]);
+        assert!(crate::workflow::attach_update(&mut model, std::path::Path::new("u.dot"), loaded).is_empty());
+        let inputs = serde_json::json!({ "task": "a {{ x }}" }).as_object().cloned().unwrap();
+        let context = serde_json::json!({ "update_base": "main" }).as_object().cloned().unwrap();
+        let attach = Attach { workflow: &model, house: "update", inputs: &inputs, context: &context };
+        let (text, house) = with_house(run, &attach, None).unwrap();
+        // the update's stylesheet is applied as it is copied in, and the run's is not its nodes'
+        let own = |model: Option<&str>| Model { model: model.map(String::from), ..Model::default() };
+        assert_eq!(house.models.get("update/fix"), Some(&own(Some("child/m"))));
+        assert_eq!(house.models.get("update/look"), Some(&own(None)));
+        // a value with a placeholder is put in once, also in a script
+        assert!(text.contains(r#""prompt"="Fix {% raw %}a {{ x }}{% endraw %}""#), "{text}");
+        assert!(text.contains(r#""script"="echo {% raw %}'a {{ x }}'{% endraw %}""#), "{text}");
     }
 
     #[test]

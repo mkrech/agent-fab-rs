@@ -1186,6 +1186,17 @@ pub struct AgentConfig {
     reasoning_effort: Option<String>,
 }
 
+impl AgentConfig {
+    /// A node of a workflow hung on has its own model: Petri gives it the run's stylesheet, too
+    fn housed(mut self, run: &Run) -> AgentConfig {
+        if let Some((_, house)) = run.house_of(&self.node) {
+            let own = house.models.get(&self.node).cloned().unwrap_or_default();
+            (self.model, self.provider, self.reasoning_effort) = (own.model, own.provider, own.reasoning_effort);
+        }
+        self
+    }
+}
+
 #[async_trait::async_trait]
 impl Step for AgentStep {
     const NAME: &'static str = "attractor/agent";
@@ -1193,6 +1204,7 @@ impl Step for AgentStep {
 
     async fn run(&self, config: AgentConfig, mut ctx: StepCtx) -> Outcome {
         let Some(run) = run_of(&ctx) else { return no_run() };
+        let config = config.housed(&run);
         let mut state = run.state.lock().await;
         let begun = run.begin(&mut state, &config.node, "agent");
         let fidelity = config.fidelity.clone().unwrap_or_else(|| "compact".into());

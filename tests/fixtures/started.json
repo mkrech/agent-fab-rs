@@ -11675,5 +11675,433 @@
       "steered": [],
       "dialogs": []
     }
+  },
+  {
+    "name": "takes the models of its update from the update's own stylesheet, and tells when the base moved on",
+    "code": 0,
+    "answers": [
+      {
+        "id": 1,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Tiny",
+            "status": "running",
+            "column": "working",
+            "cost": 0,
+            "tokens": 0,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "start"
+          },
+          "ticket": {
+            "id": "calc/01",
+            "feature": "calc",
+            "number": "01",
+            "title": "Add two numbers",
+            "status": "ready-for-agent",
+            "state": "ready",
+            "blockedBy": [],
+            "criteria": {
+              "done": 0,
+              "total": 1
+            },
+            "workflow": "tiny",
+            "path": ".scratch/calc/issues/01-add.md",
+            "uncommitted": false,
+            "warnings": [],
+            "run": {
+              "id": "<id0>",
+              "status": "running"
+            }
+          }
+        }
+      }
+    ],
+    "calls": [
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": {
+          "behind": 1,
+          "conflicts": []
+        }
+      },
+      {
+        "id": 4,
+        "result": null
+      },
+      {
+        "id": 4,
+        "result": null
+      }
+    ],
+    "details": [
+      {
+        "id": 3,
+        "result": {
+          "run": {
+            "id": "<id0>",
+            "title": "01: Add two numbers",
+            "repoName": "app",
+            "workflow": "Tiny",
+            "status": "succeeded",
+            "column": "merge",
+            "cost": 0,
+            "tokens": 3,
+            "branch": "run/<id0>",
+            "baseBranch": "main",
+            "worktree": "<root>/app-run-<id0>",
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "node": "exit",
+            "diff": {
+              "files": 0,
+              "added": 0,
+              "removed": 0
+            },
+            "base": {
+              "branch": "main",
+              "behind": 0,
+              "conflicts": []
+            }
+          },
+          "goal": "Do .scratch/calc/issues/01-add.md",
+          "workflowPath": "<root>/app/.board/workflows/tiny.dot",
+          "history": [
+            {
+              "nodeId": "start",
+              "type": "start",
+              "label": "Start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "work",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "work",
+              "type": "agent",
+              "label": "Work",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "model": "parent/m",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "update/start",
+              "type": "start",
+              "label": "start",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "Update",
+              "next": "update/merge",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "update/merge",
+              "type": "command",
+              "label": "Merge",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "summary": "exit 0",
+              "next": "update/fix",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "update/fix",
+              "type": "agent",
+              "label": "Fix",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "model": "child/m",
+              "next": "update/look",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "update/look",
+              "type": "agent",
+              "label": "Look",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "edge without condition",
+              "next": "update",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "update",
+              "type": "stack.manager_loop",
+              "label": "Update with base",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "attempts": 1,
+              "route": "condition outcome=succeeded",
+              "summary": "Update ✓",
+              "next": "exit",
+              "endedAt": "<time>"
+            },
+            {
+              "nodeId": "exit",
+              "type": "exit",
+              "label": "Exit",
+              "visit": 1,
+              "status": "succeeded",
+              "startedAt": "<time>",
+              "endedAt": "<time>"
+            }
+          ],
+          "activeMs": "<ms>",
+          "lastResponse": {
+            "nodeId": "update/look",
+            "text": "looked"
+          },
+          "finishedAt": "<time>"
+        }
+      }
+    ],
+    "saved": {
+      "<id0>.json": {
+        "id": "<id0>",
+        "title": "01: Add two numbers",
+        "workflowPath": "<root>/app/.board/workflows/tiny.dot",
+        "workflowName": "Tiny",
+        "repo": "<root>/app",
+        "repoName": "app",
+        "worktree": "<root>/app-run-<id0>",
+        "branch": "run/<id0>",
+        "baseBranch": "main",
+        "inputs": {
+          "task": "01: Add two numbers",
+          "ticket": ".scratch/calc/issues/01-add.md"
+        },
+        "goal": "Do .scratch/calc/issues/01-add.md",
+        "status": "succeeded",
+        "verifyStarted": true,
+        "history": [
+          {
+            "nodeId": "start",
+            "type": "start",
+            "label": "Start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "work",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "work",
+            "type": "agent",
+            "label": "Work",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "model": "parent/m",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "update/start",
+            "type": "start",
+            "label": "start",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "Update",
+            "next": "update/merge",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "update/merge",
+            "type": "command",
+            "label": "Merge",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "summary": "exit 0",
+            "next": "update/fix",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "update/fix",
+            "type": "agent",
+            "label": "Fix",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "model": "child/m",
+            "next": "update/look",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "update/look",
+            "type": "agent",
+            "label": "Look",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "edge without condition",
+            "next": "update",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "update",
+            "type": "stack.manager_loop",
+            "label": "Update with base",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "attempts": 1,
+            "route": "condition outcome=succeeded",
+            "summary": "Update ✓",
+            "next": "exit",
+            "endedAt": "<time>"
+          },
+          {
+            "nodeId": "exit",
+            "type": "exit",
+            "label": "Exit",
+            "visit": 1,
+            "status": "succeeded",
+            "startedAt": "<time>",
+            "endedAt": "<time>"
+          }
+        ],
+        "visits": {
+          "start": 1,
+          "work": 1,
+          "update/start": 1,
+          "update/merge": 1,
+          "update/fix": 1,
+          "update/look": 1,
+          "update": 1,
+          "exit": 1
+        },
+        "context": {
+          "graph.goal": "Do .scratch/calc/issues/01-add.md",
+          "internal.run_id": "<id0>",
+          "internal.work_dir": "<root>/app-run-<id0>",
+          "internal.elapsed_min": "<ms>",
+          "internal.budget_exhausted": false,
+          "internal.stop_requested": false,
+          "internal.version_count": 0,
+          "current_node": "exit",
+          "internal.node_visit_count": 1,
+          "internal.stage_changed": false,
+          "outcome": "succeeded",
+          "internal.fidelity": "compact",
+          "last_stage": "update/look",
+          "last_response": "looked",
+          "response.work": "worked",
+          "internal.update_node": "update",
+          "update_base": "main",
+          "command.output": "",
+          "response.update/fix": "fixed",
+          "response.update/look": "looked"
+        },
+        "stats": {
+          "tokens": 3,
+          "cost": 0
+        },
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "threads": {},
+        "versions": [],
+        "activeMs": "<ms>",
+        "currentNode": "exit",
+        "currentType": "exit",
+        "diff": {
+          "files": 0,
+          "added": 0,
+          "removed": 0
+        },
+        "model": "child/m",
+        "agent": "pi",
+        "finishedAt": "<time>",
+        "baseStatus": {
+          "behind": 0,
+          "conflicts": [],
+          "checkedAt": "<time>"
+        }
+      }
+    },
+    "commits": [
+      []
+    ],
+    "pi": {
+      "told": [
+        {
+          "name": "agent-fab · 01: Add two numbers · work",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow Tiny, run <id0>)\nGoal: Do .scratch/calc/issues/01-add.md\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n\nContext:\n- outcome: succeeded\n\n---\n\n## Task: Work\nWork on .scratch/calc/issues/01-add.md"
+        },
+        {
+          "name": "agent-fab · 01: Add two numbers · update/fix",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow Tiny, run <id0>)\nGoal: Do .scratch/calc/issues/01-add.md\nSub-workflow Update, its goal: Up to date with main\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n- work (agent): succeeded\n- exit (exit): succeeded\n- update/start (start): succeeded – Update\n- update/merge (command): succeeded – exit 0\n\nContext:\n- outcome: succeeded\n- last_stage: update/merge\n- update_base: main\n\nLast response from work:\n```\nworked\n```\n\n---\n\n## Task: Fix\nFix what main broke"
+        },
+        {
+          "name": "agent-fab · 01: Add two numbers · update/look",
+          "session": "new",
+          "message": "## Context from the run so far (agent-fab, workflow Tiny, run <id0>)\nGoal: Do .scratch/calc/issues/01-add.md\nSub-workflow Update, its goal: Up to date with main\nWorking directory: separate git worktree on branch run/<id0> (base: main)\n\nStages so far:\n- start (start): succeeded\n- work (agent): succeeded\n- exit (exit): succeeded\n- update/start (start): succeeded – Update\n- update/merge (command): succeeded – exit 0\n- update/fix (agent): succeeded\n\nContext:\n- outcome: succeeded\n- last_stage: update/fix\n- update_base: main\n\nLast response from update/fix:\n```\nfixed\n```\n\n---\n\n## Task: Look\nLook at it"
+        }
+      ],
+      "steered": [],
+      "dialogs": []
+    }
   }
 ]

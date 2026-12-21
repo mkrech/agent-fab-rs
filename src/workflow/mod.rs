@@ -438,6 +438,11 @@ fn copy_child(parent: &mut Workflow, child: &Workflow, copy: &Copy) {
     let fidelity = text(&child.attrs, "default_fidelity");
     let thread = text(&child.attrs, "default_thread");
     let thread_default = copy.defaults.iter().any(|(key, _)| *key == "thread_id");
+    // the child's stylesheet, at load time; node attributes win, and one with placeholders is none
+    let sheet = text(&child.attrs, "model_stylesheet")
+        .filter(|sheet| !sheet.contains("{{"))
+        .and_then(|sheet| text::parse_stylesheet(&sheet).ok())
+        .unwrap_or_default();
     for node in child.nodes.values() {
         if skip(&node.id) {
             continue;
@@ -459,6 +464,14 @@ fn copy_child(parent: &mut Workflow, child: &Workflow, copy: &Copy) {
                 && !attrs.contains_key(node_key)
             {
                 attrs.insert(node_key.into(), value.clone());
+            }
+        }
+        let style = text::resolve_style(&sheet, &node.id, &node.shape, &node.classes);
+        for key in ["model", "provider", "reasoning_effort"] {
+            if let Some((_, value)) = style.iter().find(|(prop, _)| prop == key)
+                && !attrs.contains_key(key)
+            {
+                attrs.insert(key.into(), quoted(value.clone()));
             }
         }
         // the copies keep their own fidelity and threads; one with the parent only by the import's thread_id

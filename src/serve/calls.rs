@@ -154,6 +154,10 @@ pub async fn call(board: Arc<Board>, name: Option<&Value>, args: &[Value]) -> Re
             Ok(why.map_err(|e| e.to_string())?.map_or(Value::Null, Value::from))
         }
         Some("update") => start::update(board, id).await,
+        Some("needsUpdate") => {
+            let board = board.clone();
+            tokio::task::spawn_blocking(move || start::needs_update(&board, &id)).await.map_err(|e| e.to_string())?
+        }
         Some(name) if BOARD_CALLS.contains(&name) => Err(format!("{name} is not in agent-fab-rs yet")),
         _ => Err(format!("Unknown board call: {}", js_string(name))),
     }

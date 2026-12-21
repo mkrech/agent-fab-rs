@@ -1071,6 +1071,58 @@
       "start": [
         "calc/01"
       ]
+    },
+    {
+      "name": "takes the models of its update from the update's own stylesheet, and tells when the base moved on",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** tiny\n\n- [ ] works\n",
+        ".board/workflows/tiny.dot": "digraph Tiny {\n    graph [goal=\"Do {{ inputs.ticket }}\", model_stylesheet=\"* { model: parent/m; }\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    work [label=\"Work\", prompt=\"Work on {{ inputs.ticket }}\"]\n\n    start -> work -> exit\n}\n",
+        ".board/workflows/lib/update.dot": "digraph Update {\n    graph [goal=\"Up to date with {{ inputs.base }}\", model_stylesheet=\"#fix { model: child/m; }\"]\n\n    start [shape=Mdiamond]\n    exit  [shape=Msquare]\n\n    merge [shape=parallelogram, label=\"Merge\", script=\"git merge -q --no-edit {{ inputs.base }}\"]\n    fix   [label=\"Fix\", prompt=\"Fix what {{ inputs.base }} broke\"]\n    look  [label=\"Look\", prompt=\"Look at it\"]\n\n    start -> merge -> fix -> look -> exit\n}\n",
+        ".board/check.sh": "true\n",
+        "calc.txt": "start\n"
+      },
+      "answers": [
+        {
+          "say": "worked"
+        },
+        {
+          "say": "fixed"
+        },
+        {
+          "say": "looked"
+        }
+      ],
+      "steps": [
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "needsUpdate"
+        },
+        {
+          "base": {
+            "files": {
+              "other.txt": "from main\n"
+            },
+            "message": "main moves on"
+          }
+        },
+        {
+          "call": "needsUpdate"
+        },
+        {
+          "call": "update"
+        },
+        {
+          "status": "succeeded"
+        },
+        {
+          "call": "needsUpdate"
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
     }
   ]
 }

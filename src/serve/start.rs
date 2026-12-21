@@ -309,6 +309,30 @@ fn diff_stat(worktree: &Path, base: &str) -> Option<Value> {
     )
 }
 
+/// Whether a run lacks commits of its base, asked from git now: needsUpdate in agent-fab's manager.ts. The board
+/// has the answer as the run's baseStatus, too; null when it lacks none, or has versions or no worktree
+pub fn needs_update(board: &Board, id: &str) -> Result<Value, String> {
+    let (base, branch) = {
+        let runs = board.runs.lock().unwrap();
+        let Some(state) = runs.get(id) else { return Ok(Value::Null) };
+        let versions = state.get("versions").and_then(Value::as_array).is_some_and(|v| !v.is_empty());
+        let worktree = node::js_string(state.get("worktree"));
+        if versions || worktree.is_empty() || !Path::new(&worktree).exists() {
+            return Ok(Value::Null);
+        }
+        (node::js_string(state.get("baseBranch")), node::js_string(state.get("branch")))
+    };
+    let started = now_ms();
+    let (behind, conflicts) = base_status(Path::new(&board.repo), &base, &branch)
+        .ok_or_else(|| format!("Whether {base} moved could not be checked"))?;
+    if let Some(state) = board.runs.lock().unwrap().get_mut(id) {
+        let checked = node::number_value(started);
+        state.insert("baseStatus".into(), json!({ "behind": behind, "conflicts": conflicts, "checkedAt": checked }));
+    }
+    board.touched(id);
+    Ok(if behind > 0 { json!({ "behind": behind, "conflicts": conflicts }) } else { Value::Null })
+}
+
 /// How many commits of its base a branch lacks, and the files that would conflict in a merge now
 fn base_status(repo: &Path, base: &str, branch: &str) -> Option<(u64, Vec<String>)> {
     let behind = git(repo, &["rev-list", "--count", &format!("{branch}..{base}")]).ok()?.trim().parse().unwrap_or(0);
@@ -576,24 +600,29 @@ pub fn update_blocker(board: &Board, id: &str) -> Option<String> {
 /// as update in agent-fab's manager.ts. The answer is null, as the run goes on in the daemon
 pub async fn update(board: Arc<Board>, id: String) -> Result<Value, String> {
     // one update of a run at a time, from its check on: a second must not abort the merge of the first, as
-    // agent-fab, which does it all at once, answers it
+    // agent-fab, which does it all at once, answers it. Its ticket, too, so that no start or resume of it goes
+    // meanwhile
     let ticket = {
         let runs = board.runs.lock().unwrap();
         let inputs = runs.get(&id).and_then(|state| state.get("inputs"));
         inputs.and_then(|inputs| inputs.get("ticket")).and_then(Value::as_str).map(String::from)
     };
-    if let Some(ticket) = &ticket
-        && !board.starting.lock().unwrap().insert(ticket.clone())
+    let keys: Vec<String> = [Some(format!("update:{id}")), ticket].into_iter().flatten().collect();
     {
-        return Err("The run is still active".into());
+        let mut starting = board.starting.lock().unwrap();
+        if keys.iter().any(|key| starting.contains(key)) {
+            return Err("The run is still active".into());
+        }
+        starting.extend(keys.iter().cloned());
     }
     let prepared = {
         let (board, id) = (board.clone(), id.clone());
         tokio::task::spawn_blocking(move || prepare_update(&board, &id)).await.map_err(|e| e.to_string())
     };
     let updated = prepared.and_then(|prepared| prepared.and_then(|prepared| go_into(&board, &id, prepared)));
-    if let Some(ticket) = &ticket {
-        board.starting.lock().unwrap().remove(ticket);
+    let mut starting = board.starting.lock().unwrap();
+    for key in &keys {
+        starting.remove(key);
     }
     updated.map(|()| Value::Null)
 }
@@ -660,7 +689,8 @@ fn go_into(board: &Arc<Board>, id: &str, updating: Updating) -> Result<(), Strin
     board.save(id);
     board.touched(id);
     let sessions = board.board_dir.join("sessions").join(id);
-    let n = std::fs::read_dir(&sessions).map_or(0, |entries| entries.count());
+    // the first number that no update had
+    let n = (0..).find(|n| !sessions.join(format!("update-{n}")).exists()).unwrap_or_default();
     let given = Given {
         id: id.to_string(),
         title,
