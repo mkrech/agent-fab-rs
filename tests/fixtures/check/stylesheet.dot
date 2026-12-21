@@ -1,0 +1,6 @@
+digraph Sheet {
+  model_stylesheet="* { model } /* open"
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}

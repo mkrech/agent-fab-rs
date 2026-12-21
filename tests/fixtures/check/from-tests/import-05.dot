@@ -1,0 +1,1 @@
+digraph O { start [shape=Mdiamond] exit [shape=Msquare] inner [import="checks.dot"] start -> inner -> exit }

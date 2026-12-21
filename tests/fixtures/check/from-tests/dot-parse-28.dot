@@ -1,0 +1,6 @@
+digraph G {
+      early
+      node [fidelity="full", thread_id="t"]
+      late
+      own [thread_id="mine"]
+    }

@@ -9,6 +9,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "clap",
+ "indexmap",
  "libc",
  "petri-frontend-attractor",
  "petri-runtime",

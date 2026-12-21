@@ -1,0 +1,1 @@
+digraph G { graph [agent=kiro] start [shape=Mdiamond] exit [shape=Msquare] a [prompt="a"] start -> a -> exit }

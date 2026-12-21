@@ -1,0 +1,12 @@
+digraph G {
+      node [model=outer, reasoning_effort=low]
+      subgraph cluster_a {
+        node [model=middle]
+        subgraph cluster_b {
+          node [reasoning_effort=high]
+          inner
+        }
+        middle
+      }
+      after
+    }

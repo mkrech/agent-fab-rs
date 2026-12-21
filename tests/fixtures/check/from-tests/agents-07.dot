@@ -1,0 +1,1 @@
+digraph W { start [shape=Mdiamond] exit [shape=Msquare] a [prompt="a", agent=kiro] start -> a -> exit }

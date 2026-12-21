@@ -4,6 +4,7 @@
 
 mod act;
 mod boards;
+mod check;
 mod client;
 mod diff;
 mod log;
@@ -17,6 +18,7 @@ mod status;
 mod tickets;
 mod tool;
 mod watch;
+mod workflow;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -38,6 +40,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// What agent-fab says of workflow files: their errors and warnings
+    Check {
+        /// The .dot files; as for agent-fab, one may begin with - (also --)
+        files: Vec<String>,
+    },
     /// The open tickets
     Tickets {
         /// Only those of this feature
@@ -374,10 +381,15 @@ pub fn column_title(column: &str) -> &str {
 }
 
 fn main() -> ExitCode {
-    let outcome = run(Cli::parse()).unwrap_or_else(|message| Outcome {
-        out: String::new(),
-        notes: vec![message],
-        code: exit::FAILED,
+    // check reads its arguments as agent-fab does: a file may begin with -
+    let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|a| a.into_string().ok()).collect();
+    let checked = args.and_then(|args| check::from_args(&args));
+    let outcome = checked.unwrap_or_else(|| {
+        run(Cli::parse()).unwrap_or_else(|message| Outcome {
+            out: String::new(),
+            notes: vec![message],
+            code: exit::FAILED,
+        })
     });
     if !outcome.out.is_empty() {
         // a reader that is gone (status | head -1) is no failure
@@ -392,6 +404,7 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
     let on_run = |on: OnRun, action| (Action::Run { run: on.run, action }, on.asking);
     let on_pass = |on: OnPass, action| (Action::Pass { action, pass: on.pass }, on.asking);
     let (action, asking) = match command {
+        Commands::Check { files } => return check::check(&files),
         Commands::Tickets { feature, common } => {
             return tickets::tickets(&the_repo(common.repo, daemon)?, feature.as_deref(), common.json);
         }

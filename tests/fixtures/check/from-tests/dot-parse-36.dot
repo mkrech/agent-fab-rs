@@ -1,0 +1,1 @@
+digraph G { a -> b -> c [weight=1]; a; b; c }

@@ -1,0 +1,3 @@
+
+      digraph T { start [shape=Mdiamond] exit [shape=Msquare]
+        a [prompt="x", thread_id="t"] start -> a -> exit }

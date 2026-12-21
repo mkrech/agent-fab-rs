@@ -1,0 +1,15 @@
+digraph Review {
+  graph [default_fidelity=full, retry_target=ask, "pi.mcp"=false, agent=pi, default_thread=rev]
+  model_stylesheet="* { provider: z }"
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  ask [prompt="review", retry_target=exit]
+  fix [shape=tab, prompt="fix", thread_id=own, fallback_retry_target=start]
+  gate [shape=hexagon, "human.default_choice"=exit]
+  start -> ask
+  ask -> fix [condition="internal.label.gate=Redo"]
+  ask -> gate
+  gate -> exit [label="Done"]
+  gate -> fix [label="Redo"]
+  fix -> ask
+}

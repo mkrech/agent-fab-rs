@@ -1,0 +1,1 @@
+digraph G { start [shape=Mdiamond] exit [shape=Msquare] c [script="true", agent=opencode] start -> c -> exit }

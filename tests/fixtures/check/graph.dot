@@ -1,0 +1,15 @@
+digraph Graph {
+  graph [retry_target=gone, fallback_retry_target=work, default_fidelity=lossy, "pi.mcp"=yes, budget=soon]
+  pull_request=1
+  delivery=" false "
+  update=no
+  budget_steer=maybe
+  model_stylesheet="* { model: x } .fast, #work { provider: y } a-b { model: z }"
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  work [prompt="w", fidelity=full, thread_id=main, "pi.skills"=none]
+  more [prompt="m", fidelity=full, thread_id=main]
+  start -> work -> more
+  more -> exit [condition="internal.remaining_min > 5"]
+  more -> work
+}

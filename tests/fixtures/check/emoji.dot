@@ -1,0 +1,6 @@
+digraph Emoji {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit [condition="label=😀😀 x"]
+  model_stylesheet="* { model: x } 123456789012345678901234567890123456789😀 tail"
+}

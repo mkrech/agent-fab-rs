@@ -1,0 +1,17 @@
+digraph "Sub graphs" {
+  node [shape=box]
+  edge [weight=2]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  subgraph cluster_loop {
+    label="Loop A"
+    node [fidelity=full]
+    edge [label=again]
+    plan [prompt="plan"]
+    { work [prompt="@parts/work.md"] }
+    plan -> work
+  }
+  start -> plan; work -> exit
+  later -> exit
+  later [prompt="declared after its edge"]
+}

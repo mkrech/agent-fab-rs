@@ -1,0 +1,12 @@
+digraph Imports {
+  graph [retry_target=review]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  plan [prompt="plan", retry_target=review]
+  review [import="parts/review.dot", model=big, thread_id=t, class="slow"]
+  check [import="./parts/check.dot", fidelity=full]
+  start -> plan -> review
+  review -> check [condition="outcome=succeeded"]
+  review -> plan
+  check -> exit
+}

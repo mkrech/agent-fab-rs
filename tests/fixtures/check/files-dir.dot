@@ -1,0 +1,6 @@
+digraph FilesDir {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  a [prompt="@parts"]
+  start -> a -> exit
+}

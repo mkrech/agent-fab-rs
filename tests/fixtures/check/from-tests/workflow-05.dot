@@ -1,0 +1,22 @@
+
+    digraph S {
+      start [shape=Mdiamond] exit [shape=Msquare]
+      checks [script="npm test"]
+      fix [prompt="fix"]
+      review [prompt="review"]
+      gate [shape=hexagon, label="Mergen?"]
+      soft [script="x", on_failure="succeed"]
+      hard [script="x", on_failure="exit", retry_target="fix"]
+      start -> checks
+      checks -> review [condition="outcome=succeeded"]
+      checks -> fix
+      fix -> checks
+      review -> gate [weight=1]
+      review -> exit
+      review -> fix [label="Changes"]
+      gate -> exit [label="[M] Merge"]
+      gate -> fix  [label="[R] Rework"]
+      soft -> exit [condition="outcome=succeeded"]
+      soft -> fix [condition="outcome=failed"]
+      hard -> exit
+    }

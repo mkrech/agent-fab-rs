@@ -1,0 +1,1 @@
+digraph B { start [shape=Mdiamond] exit [shape=Msquare] a [prompt="x"] start -> a }

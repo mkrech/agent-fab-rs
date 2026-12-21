@@ -1,0 +1,33 @@
+// Deliver PR: delivers the work of a run as a pull request (GitHub) or merge request (GitLab)
+// instead of a local merge. A building block, not a workflow of its own (it is in lib/, so
+// no ticket can name it). agent-fab runs it
+//   - when you press p on a finished run,
+//   - automatically after a successful run of a workflow with graph [pull_request=true].
+//
+//   push and open PR/MR → wait for CI ⇄ fix CI (only when the CI is red) → done
+//
+// It has no gate of its own: pressing p or pull_request=true is the decision to push. The PR/MR body is the plan.md of the run if there is one (scripts/forge/pr-create.sh).
+// Needs: origin on GitHub or GitLab (or AGENT_FAB_FORGE=github|gitlab), gh or glab logged in
+// (gh auth login / glab auth login). After the run its line shows the PR link; merge it there
+// and remove the run with d.
+// agent-fab uses .board/workflows/lib/deliver-pr.dot of the repo if it exists (agent-fab init
+// copies this file there), otherwise this one.
+
+digraph DeliverPR {
+    graph [goal="{{ inputs.task }}", max_node_visits=4]
+
+    start [shape=Mdiamond, label="Start"]
+    exit  [shape=Msquare, label="Exit"]
+
+    pr     [label="Open PR/MR", shape=parallelogram, phase="verify", output_schema="routing", script="@../scripts/forge/pr-create.sh"]
+    ci     [label="Wait for CI", shape=parallelogram, phase="verify", timeout="60m", output_schema="routing", script="@../scripts/forge/ci-wait.sh"]
+    fix_ci [label="Fix CI", phase="verify", max_visits=3, prompt="@../prompts/forge/ci-fix.md"]
+
+    start -> pr
+    pr -> ci [condition="outcome=succeeded"]
+    ci -> exit [condition="outcome=succeeded"]
+    // only a red CI goes to fix_ci (ci-wait.sh sets the label); a logged-out gh/glab, an API
+    // error or the timeout end the run with their FAIL line instead of a pointless fix round
+    ci -> fix_ci [condition="preferred_label=ci_red"]
+    fix_ci -> pr
+}

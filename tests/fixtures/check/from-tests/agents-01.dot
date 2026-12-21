@@ -1,0 +1,1 @@
+digraph G { graph [agent=opencode] start [shape=Mdiamond] exit [shape=Msquare] a [prompt="a"] b [prompt="b", agent=pi] start -> a -> b -> exit }

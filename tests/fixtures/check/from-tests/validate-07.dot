@@ -1,0 +1,6 @@
+digraph T {
+      start [shape=Mdiamond] exit [shape=Msquare]
+      a [prompt="a", thread_id="t", fidelity="full"]
+      p [shape=tab, prompt="p", thread_id="t", fidelity="full", "pi.skills"="none"]
+      start -> a -> p -> exit
+    }

@@ -1,0 +1,8 @@
+digraph Budget {
+  budget="0"
+  model_stylesheet="{{ inputs.sheet }}"
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  work [prompt="w", goal_gate=true]
+  start -> work -> exit
+}

@@ -1,0 +1,1 @@
+digraph T { exit [shape=Msquare] a [prompt="x"] a -> exit }

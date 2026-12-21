@@ -1,0 +1,1 @@
+digraph G { a -> b [label="[A] Approve", condition="outcome=succeeded", weight=-2, freeform=true]; a; b }
