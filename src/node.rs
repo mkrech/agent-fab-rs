@@ -23,8 +23,17 @@ fn code(why: &Error) -> Option<(&'static str, &'static str)> {
         ErrorKind::StorageFull => Some(("ENOSPC", "no space left on device")),
         ErrorKind::InvalidFilename => Some(("ENAMETOOLONG", "name too long")),
         ErrorKind::ResourceBusy => Some(("EBUSY", "resource busy or locked")),
+        ErrorKind::AddrInUse => Some(("EADDRINUSE", "address already in use")),
         _ => None,
     })
+}
+
+/// A socket that could not be listened on, e.g. "listen EADDRINUSE: address already in use <path>"
+pub fn listen_error(why: &Error, path: &Path) -> String {
+    match code(why) {
+        Some((code, description)) => format!("listen {code}: {description} {}", path.display()),
+        None => format!("{}: {why}", path.display()),
+    }
 }
 
 /// A call on a file that failed, e.g. "EACCES: permission denied, open '<file>'"
@@ -286,7 +295,7 @@ impl Json<'_> {
                 }
                 value = match open.pop() {
                     Some(Open::Array(items)) => Value::Array(items),
-                    Some(Open::Object(fields, _)) => Value::Object(fields),
+                    Some(Open::Object(fields, _)) => Value::Object(js_order(fields)),
                     Some(Open::Deeper(true)) => Value::Object(serde_json::Map::new()),
                     Some(Open::Deeper(false)) | None => Value::Array(vec![]),
                 };
@@ -332,7 +341,7 @@ impl Json<'_> {
             match unit {
                 0x22 => {
                     self.at += 1;
-                    return Ok(String::from_utf16_lossy(&units));
+                    return Ok(from_units(&units));
                 }
                 0x5C => {
                     self.at += 1;
@@ -416,13 +425,272 @@ impl Json<'_> {
         }
         let number: f64 = String::from_utf16_lossy(&self.text[start..self.at]).parse().unwrap_or(f64::NAN);
         // too big for a number of JSON, as Infinity is for JS
-        Ok(serde_json::Number::from_f64(number).map_or(serde_json::Value::Null, serde_json::Value::Number))
+        Ok(number_value(number))
     }
+}
+
+/// Where half a character stands for itself: JS keeps a surrogate without its pair in a text, which Rust
+/// cannot. A text read here has each as a character of its own, the one of the last 2048 of Unicode that
+/// is this far above U+10F800 as the half is above U+D800, and JSON written here has the half again. A
+/// text that has one of these characters itself loses it so: they are private, and left to programs
+const HALF: u32 = 0x10F800;
+
+/// A text from its UTF-16 units, as JS has it
+pub fn from_units(units: &[u16]) -> String {
+    char::decode_utf16(units.iter().copied())
+        .map(|c| {
+            c.unwrap_or_else(|half| {
+                char::from_u32(HALF + u32::from(half.unpaired_surrogate()) - 0xD800).unwrap_or('\u{fffd}')
+            })
+        })
+        .collect()
+}
+
+/// The UTF-16 units of a text, as JS counts and cuts them
+pub fn units(text: &str) -> Vec<u16> {
+    let mut units = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u32::from(c).checked_sub(HALF) {
+            Some(half) => units.push(0xD800 + half as u16),
+            None => units.extend_from_slice(c.encode_utf16(&mut [0; 2])),
+        }
+    }
+    units
+}
+
+/// JSON as JSON.stringify writes it, with each half character as \udxxx
+pub fn stringify(value: &serde_json::Value) -> String {
+    halves(value.to_string())
+}
+
+/// JSON as JSON.stringify(value, null, 2) writes it
+pub fn stringify_pretty(value: &serde_json::Value) -> String {
+    halves(serde_json::to_string_pretty(value).unwrap_or_default())
+}
+
+/// A half character is only ever in a text, so in the JSON it is written in a text
+fn halves(json: String) -> String {
+    if !json.chars().any(|c| u32::from(c) >= HALF) {
+        return json;
+    }
+    json.chars().fold(String::with_capacity(json.len()), |mut out, c| {
+        match u32::from(c).checked_sub(HALF) {
+            Some(half) => out.push_str(&format!("\\u{:04x}", 0xD800 + half)),
+            None => out.push(c),
+        }
+        out
+    })
+}
+
+/// The fields of an object in the order JS keeps them: those named by an array index first, by number
+fn js_order(fields: serde_json::Map<String, serde_json::Value>) -> serde_json::Map<String, serde_json::Value> {
+    let index = |key: &str| {
+        let canonical = key == "0" || (!key.starts_with('0') && key.bytes().all(|b| b.is_ascii_digit()));
+        key.parse::<u64>().ok().filter(|n| canonical && *n < u64::from(u32::MAX))
+    };
+    if !fields.keys().any(|key| index(key).is_some()) {
+        return fields;
+    }
+    let (mut indices, others): (Vec<_>, Vec<_>) = fields.into_iter().partition(|(key, _)| index(key).is_some());
+    indices.sort_by_key(|(key, _)| index(key));
+    indices.into_iter().chain(others).collect()
+}
+
+/// A number as JS writes it (String(), JSON.stringify): 1, 0.000001, 1e-7, 1e+21; NaN and the
+/// infinities as JS names them
+pub fn number_text(number: f64) -> String {
+    if number.is_nan() {
+        return "NaN".into();
+    }
+    if number.is_infinite() {
+        return if number > 0.0 { "Infinity" } else { "-Infinity" }.into();
+    }
+    if number == 0.0 {
+        return "0".into();
+    }
+    let sign = if number < 0.0 { "-" } else { "" };
+    // Rust gives the shortest digits that read back as the number, as JS does
+    let exponential = format!("{:e}", number.abs());
+    let (mantissa, exponent) = exponential.split_once('e').unwrap_or((&exponential, "0"));
+    let digits = mantissa.replace('.', "");
+    let k = digits.len() as i64;
+    let n = exponent.parse::<i64>().unwrap_or(0) + 1;
+    let text = if k <= n && n <= 21 {
+        format!("{digits}{}", "0".repeat((n - k) as usize))
+    } else if 0 < n && n <= 21 {
+        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
+    } else if -6 < n && n <= 0 {
+        format!("0.{}{digits}", "0".repeat((-n) as usize))
+    } else {
+        let rest = if k > 1 { format!(".{}", &digits[1..]) } else { String::new() };
+        let e = n - 1;
+        format!("{}{rest}e{}{}", &digits[..1], if e >= 0 { "+" } else { "-" }, e.abs())
+    };
+    format!("{sign}{text}")
+}
+
+/// A number for JSON, written as JS writes it; NaN and the infinities are null there
+pub fn number_value(number: f64) -> serde_json::Value {
+    if !number.is_finite() {
+        return serde_json::Value::Null;
+    }
+    serde_json::from_str(&number_text(number)).map_or(serde_json::Value::Null, serde_json::Value::Number)
+}
+
+/// A text as JS Number() reads it: None for NaN
+pub fn js_number(text: &str) -> Option<f64> {
+    let text = crate::workflow::trim(text);
+    if text.is_empty() {
+        return Some(0.0);
+    }
+    let radix =
+        |prefix: [&str; 2], radix| {
+            let digits = text.strip_prefix(prefix[0]).or_else(|| text.strip_prefix(prefix[1]))?;
+            let valid = !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix));
+            // as a float: many digits are no error for JS
+            Some(valid.then(|| {
+                digits.chars().fold(0.0, |n, c| n * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0)))
+            }))
+        };
+    for (prefix, base) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
+        if let Some(number) = radix(prefix, base) {
+            return number;
+        }
+    }
+    match text {
+        "Infinity" | "+Infinity" => return Some(f64::INFINITY),
+        "-Infinity" => return Some(f64::NEG_INFINITY),
+        _ => {}
+    }
+    // Rust also takes inf and NaN, which JS does not
+    let decimal = text.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-'));
+    decimal.then(|| text.parse().ok()).flatten()
+}
+
+/// A value as JS Number() makes it of what JSON gives: None for NaN
+pub fn to_number(value: Option<&serde_json::Value>) -> Option<f64> {
+    use serde_json::Value;
+    match value {
+        None => None,
+        Some(Value::Null) => Some(0.0),
+        Some(Value::Bool(b)) => Some(f64::from(u8::from(*b))),
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => js_number(s),
+        Some(Value::Array(items)) => match items.as_slice() {
+            [] => Some(0.0),
+            [one] if !one.is_array() && !one.is_object() => js_number(&js_string(Some(one))),
+            _ => None,
+        },
+        Some(Value::Object(_)) => None,
+    }
+}
+
+/// A value as JS String() and a template literal make it; None is undefined
+pub fn js_string(value: Option<&serde_json::Value>) -> String {
+    use serde_json::Value;
+    match value {
+        None => "undefined".into(),
+        Some(Value::Null) => "null".into(),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(Value::Number(n)) => n.to_string(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| if item.is_null() { String::new() } else { js_string(Some(item)) })
+            .collect::<Vec<_>>()
+            .join(","),
+        Some(Value::Object(_)) => "[object Object]".into(),
+    }
+}
+
+/// Is it true for JS (if, &&)? None is undefined
+pub fn truthy(value: Option<&serde_json::Value>) -> bool {
+    use serde_json::Value;
+    match value {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|n| n != 0.0),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(Value::Array(_) | Value::Object(_)) => true,
+    }
+}
+
+/// Node's path.resolve: path against base, its . and .. taken out as text, without looking at the disk
+pub fn resolve(base: &Path, path: &str) -> std::path::PathBuf {
+    let whole = if path.starts_with('/') { path.to_string() } else { format!("{}/{path}", base.display()) };
+    let mut parts: Vec<&str> = vec![];
+    for part in whole.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    format!("/{}", parts.join("/")).into()
+}
+
+/// Node's path.relative between two resolved paths
+pub fn relative(from: &Path, to: &Path) -> String {
+    let parts =
+        |path: &Path| path.to_string_lossy().split('/').filter(|p| !p.is_empty()).map(String::from).collect::<Vec<_>>();
+    let (from, to) = (parts(from), parts(to));
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let up = std::iter::repeat_n("..".to_string(), from.len() - common);
+    up.chain(to[common..].iter().cloned()).collect::<Vec<_>>().join("/")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn writes_numbers_as_js_does() {
+        // String() of each, from node
+        let numbers = [
+            (1.0, "1"),
+            (0.1, "0.1"),
+            (1e-7, "1e-7"),
+            (1.5e-7, "1.5e-7"),
+            (0.000001, "0.000001"),
+            (0.0000015, "0.0000015"),
+            (1e21, "1e+21"),
+            (1.5e21, "1.5e+21"),
+            (123456789012345680000.0, "123456789012345680000"),
+            (-0.0, "0"),
+            (-2.5, "-2.5"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (0.30000000000000004, "0.30000000000000004"),
+            (100.0, "100"),
+            (1e20, "100000000000000000000"),
+            (123e-20, "1.23e-18"),
+            (9007199254740994.0, "9007199254740994"),
+            (0.5e-6, "5e-7"),
+            (1234.5678, "1234.5678"),
+        ];
+        for (number, text) in numbers {
+            assert_eq!(number_text(number), text);
+        }
+        // as JSON.parse and JSON.stringify give them back
+        let read = json_parse(r#"{"b":1.0E3,"2":-0,"a":1e-7,"10":[0.10,1E21]}"#).unwrap();
+        assert_eq!(read.to_string(), r#"{"2":0,"10":[0.1,1e+21],"b":1000,"a":1e-7}"#);
+    }
+
+    #[test]
+    fn keeps_half_characters_as_js_does() {
+        // as JSON.stringify(JSON.parse(text)) gives them back
+        let text = r#"{"\udc00k":["\ud83d","x\ude00\ud83d\ude00\ud83dy",{"a":"\uDBFF"}]}"#;
+        let read = json_parse(text).unwrap();
+        assert_eq!(stringify(&read), r#"{"\udc00k":["\ud83d","x\ude00😀\ud83dy",{"a":"\udbff"}]}"#);
+        assert!(stringify_pretty(&read).contains(r#""\udc00k": ["#));
+        let half = read["\u{10fc00}k"][1].as_str().unwrap();
+        assert_eq!(units(half), [0x78, 0xDE00, 0xD83D, 0xDE00, 0xD83D, 0x79]);
+        assert_eq!(from_units(&units(half)), half);
+        // a cut in the middle of a character, as JS slices
+        assert_eq!(stringify(&serde_json::json!(from_units(&units("😀😀")[1..3]))), r#""\ude00\ud83d""#);
+    }
 
     /// What JSON.parse says of thousands of broken texts, recorded with scripts/record-json.mjs
     #[test]

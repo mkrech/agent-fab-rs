@@ -17,6 +17,8 @@ mod repo;
 #[cfg(unix)]
 mod run;
 mod runs;
+#[cfg(unix)]
+mod serve;
 mod start;
 mod status;
 mod tickets;
@@ -224,6 +226,19 @@ enum Commands {
     Tool {
         /// E.g. board_status
         name: Vec<String>,
+    },
+    /// The repo's daemon in the foreground, until stop, SIGTERM, ^C or idle (AGENT_FAB_IDLE_MINUTES, default
+    /// 10, 0 never): it serves the runs saved in the repo, and does not run them yet
+    #[cfg(unix)]
+    Serve {
+        /// The git repo [default: current directory]
+        repo: Option<String>,
+    },
+    /// Stop the repo's daemon, agent-fab's or this one's: active runs are saved as interrupted
+    #[cfg(unix)]
+    Stop {
+        /// The git repo [default: current directory]
+        repo: Option<String>,
     },
     /// The repo's daemon, its runs and the autopilot (starts no daemon)
     Status {
@@ -445,6 +460,10 @@ fn run(Cli { command, daemon }: Cli) -> Result<Outcome, String> {
             return diff::diff(&the_repo(common.repo, daemon)?, &run, stat, common.json);
         }
         Commands::Tool { name } => return tool::tool(&name, daemon),
+        #[cfg(unix)]
+        Commands::Serve { repo } => return Ok(args::daemon_command("serve", repo, daemon)),
+        #[cfg(unix)]
+        Commands::Stop { repo } => return Ok(args::daemon_command("stop", repo, daemon)),
         Commands::Status { which, json } => return status::status(which.repo()?.as_deref(), json),
         Commands::Watch { which, json, until_eof } => {
             watch::watch(&watch::Options { repo: which.repo()?.as_deref(), json, until_eof })?;

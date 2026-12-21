@@ -91,7 +91,7 @@ impl Ask for Terminal {
                 return default;
             }
             // as agent-fab looks up options[Number(answer) - 1]
-            let index = js_number(&answer).map(|n| n - 1.0).filter(|i| i.fract() == 0.0 && *i >= 0.0);
+            let index = node::js_number(&answer).map(|n| n - 1.0).filter(|i| i.fract() == 0.0 && *i >= 0.0);
             if let Some(option) = index.and_then(|i| options.get(i as usize)) {
                 return option;
             }
@@ -100,32 +100,6 @@ impl Ask for Terminal {
             }
         }
     }
-}
-
-/// A text as JS Number() reads it, for a text without space around it that is not empty: None for NaN
-fn js_number(text: &str) -> Option<f64> {
-    let radix =
-        |prefix: [&str; 2], radix| {
-            let digits = text.strip_prefix(prefix[0]).or_else(|| text.strip_prefix(prefix[1]))?;
-            let valid = !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix));
-            // as a float: many digits are no error for JS
-            Some(valid.then(|| {
-                digits.chars().fold(0.0, |n, c| n * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0)))
-            }))
-        };
-    for (prefix, base) in [(["0x", "0X"], 16), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
-        if let Some(number) = radix(prefix, base) {
-            return number;
-        }
-    }
-    match text {
-        "Infinity" | "+Infinity" => return Some(f64::INFINITY),
-        "-Infinity" => return Some(f64::NEG_INFINITY),
-        _ => {}
-    }
-    // Rust also takes inf and NaN, which JS does not
-    let decimal = text.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-'));
-    decimal.then(|| text.parse().ok()).flatten()
 }
 
 /// One line of what it does, at once
@@ -447,7 +421,7 @@ fn write_executable(path: &Path, text: &str) -> Result<(), String> {
 
 /// The agent in the repo's .board/config.json, as agent-fab reads it: none without the file, and why
 /// the file is wrong. One that cannot be read is wrong, too; one that is not UTF-8 is read as Node does
-fn config_agent(repo: &Path) -> Result<Option<String>, String> {
+pub fn config_agent(repo: &Path) -> Result<Option<String>, String> {
     let file = repo.join(CONFIG_FILE);
     let invalid = |why: String| format!("{} is not valid JSON: {why}", file.display());
     let text = match std::fs::read(&file) {
@@ -682,7 +656,7 @@ mod tests {
             (".", None),
         ];
         for (text, number) in numbers {
-            assert_eq!(js_number(text), number, "{text}");
+            assert_eq!(node::js_number(text), number, "{text}");
         }
     }
 
