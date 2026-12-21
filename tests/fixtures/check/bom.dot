@@ -1,0 +1,8 @@
+﻿digraph Bom {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  ask [shape=hexagon]
+  start -> ask
+  ask -> exit [label=""]
+  ask -> ask [label="Again", condition="﻿outcome=succeeded"]
+}

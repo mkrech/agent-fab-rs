@@ -1,0 +1,1 @@
+digraph C { start [shape=Mdiamond] exit [shape=Msquare] a [script="a"] start -> a a -> exit [condition="internal.label.b=Approve"] a -> exit }

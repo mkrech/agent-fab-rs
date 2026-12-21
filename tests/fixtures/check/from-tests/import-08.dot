@@ -1,0 +1,1 @@
+digraph C { start [shape=Mdiamond] exit [shape=Msquare] test [shape=parallelogram, script="test"] start -> test -> exit }

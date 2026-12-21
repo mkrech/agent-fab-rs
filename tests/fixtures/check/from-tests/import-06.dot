@@ -1,0 +1,6 @@
+digraph C { start [shape=Mdiamond] exit [shape=Msquare] first [script="first", shape=parallelogram, output_schema="routing"]
+      second [script="second", shape=parallelogram] redo [script="redo", shape=parallelogram]
+      start -> first -> second
+      second -> redo [condition="outcome=succeeded && !internal.label.first=Approve"]
+      second -> exit
+      redo -> exit }

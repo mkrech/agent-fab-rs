@@ -1,0 +1,12 @@
+digraph Checks {
+  graph [max_node_visits=3, model_stylesheet="* { model: child/m; }"]
+  start [shape=Mdiamond]
+  exit  [shape=Msquare]
+  lint  [shape=parallelogram, script="lint"]
+  test  [shape=parallelogram, script="test"]
+  fix   [prompt="fix {{ inputs.task }}"]
+  start -> lint -> test
+  test -> exit [condition="outcome=succeeded"]
+  test -> fix
+  fix -> lint
+}

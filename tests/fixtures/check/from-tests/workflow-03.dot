@@ -1,0 +1,13 @@
+
+      digraph Bad {
+        start [shape=Mdiamond]
+        exit [shape=Msquare]
+        a [label="no prompt"]
+        lonely [prompt="never reached"]
+        fan [shape=component]
+        start -> a -> fixx
+        a -> fan -> exit
+        lonely -> exit
+        exit -> a
+        a -> exit [condition="outcome=succeeded &&"]
+      }

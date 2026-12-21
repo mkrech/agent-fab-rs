@@ -1,0 +1,2 @@
+digraph G { graph [model_stylesheet="* { model: m1; }"] start [shape=Mdiamond] exit [shape=Msquare]
+      a [prompt="a"] b [prompt="b", agent=opencode] start -> a -> b -> exit }

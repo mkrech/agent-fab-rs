@@ -1,0 +1,6 @@
+digraph Sheet2 {
+  model_stylesheet="* { model: x } junk { a: b } trailing"
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  start -> exit
+}

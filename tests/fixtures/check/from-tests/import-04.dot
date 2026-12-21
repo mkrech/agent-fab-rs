@@ -1,0 +1,6 @@
+digraph C { start [shape=Mdiamond] exit [shape=Msquare]
+      a [prompt="a"] p [shape=tab, prompt="p"]
+      g [shape=parallelogram, script="g", goal_gate=true, retry_target="start", selection="random"]
+      start -> a -> p -> g
+      g -> exit [condition="outcome=succeeded"]
+      g -> a }

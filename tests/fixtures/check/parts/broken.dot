@@ -1,0 +1,6 @@
+digraph Broken {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  lost [prompt="x"]
+  start -> exit
+}

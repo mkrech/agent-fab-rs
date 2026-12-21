@@ -1,0 +1,5 @@
+digraph G {
+      subgraph { node [x=1] a }
+      { node [x=2] b }
+      subgraph "quoted name" { label="Q"; c }
+    }

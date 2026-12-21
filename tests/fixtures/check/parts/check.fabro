@@ -1,0 +1,6 @@
+digraph Check {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  run [script="make check"]
+  start -> run -> exit
+}

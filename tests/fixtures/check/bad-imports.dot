@@ -1,0 +1,10 @@
+digraph BadImports {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  extra [import="parts/review.dot", prompt="no"]
+  missing [import="parts/nothing.dot"]
+  broken [import="parts/broken.dot"]
+  branching [import="parts/branching.dot"]
+  cycle [import="parts/cycle-a.dot"]
+  start -> extra -> missing -> broken -> branching -> cycle -> exit
+}

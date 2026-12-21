@@ -1,0 +1,8 @@
+digraph Files {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  a [prompt="@parts/missing.md"]
+  b [script="@parts/check.sh"]
+  c [prompt="@parts/work.md", output_schema="@parts/schema.json"]
+  start -> a -> b -> c -> exit
+}

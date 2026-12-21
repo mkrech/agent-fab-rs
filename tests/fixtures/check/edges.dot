@@ -1,0 +1,12 @@
+digraph Edges {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  a [prompt="Work"]
+  start -> a
+  a -> exit [condition="outcome=succeeded &&"]
+  a -> start [condition="internal.label.nobody=Yes || context.internal.label.a=No"]
+  a -> exit [fidelity=huge, loop_restart=TRUE]
+  a -> a [condition="outcome = \"a b"]
+  a -> exit [condition="  "]
+  a -> exit [condition="internal.remaining_min < 5 && internal.budget_exhausted!=true"]
+}

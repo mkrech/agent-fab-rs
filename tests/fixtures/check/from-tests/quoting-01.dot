@@ -1,0 +1,5 @@
+
+      digraph Q { graph [goal="{{ inputs.task }}"]
+        start [shape=Mdiamond] exit [shape=Msquare]
+        run [script="echo '{{ inputs.task }}'"]
+        start -> run -> exit }

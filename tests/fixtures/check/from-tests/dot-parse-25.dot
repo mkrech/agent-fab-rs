@@ -1,0 +1,1 @@
+DiGraph G { NODE [prompt="p"] a; Edge [weight=2] a -> b; b }

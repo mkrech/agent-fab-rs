@@ -1,0 +1,11 @@
+digraph Agents {
+  graph [agent=opencode]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  a [prompt="a", "pi.extensions"=none, "pi.mcp"=false]
+  b [prompt="b", agent=claude]
+  c [prompt="c", agent=pi, fidelity=full, thread_id=shared]
+  d [prompt="d", fidelity=full, thread_id=shared]
+  e [shape=tab, prompt="e", agent=pi, "pi.skills"=none]
+  start -> a -> b -> c -> d -> e -> exit
+}

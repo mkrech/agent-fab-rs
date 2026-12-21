@@ -1,0 +1,1379 @@
+[
+  {
+    "argv": [
+      "check",
+      "agents.dot"
+    ],
+    "out": "✗ agents.dot (Agents, 7 nodes, 6 edges)\n  warning line 5: \"a\": pi.extensions, pi.mcp only apply to agent=pi; the node runs with opencode\n  error line 6: \"b\": unknown agent \"claude\" (available: pi, opencode)\n  error: Thread \"shared\": nodes use different agents (pi, opencode); a thread is one session of one agent\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "bad-imports.dot"
+    ],
+    "out": "✗ bad-imports.dot (BadImports, 7 nodes, 6 edges)\n  error line 4: \"extra\": prompt not allowed on an import (allowed: label, shape, class, model, provider, reasoning_effort, fidelity, max_retries, thread_id, agent)\n  error line 5: \"missing\": file parts/nothing.dot not found\n  error line 6: \"broken\": parts/broken.dot line 4: Node \"lost\" is not reachable from the start\n  error line 6: \"broken\": parts/broken.dot line 4: Node \"lost\" has no outgoing edge\n  error line 7: \"branching\": parts/branching.dot: the imported workflow must lead from its start to its first step with one plain edge\n  error line 8: \"cycle\": parts/cycle-a.dot line 4: \"b\": cycle-b.dot line 4: \"a\": import cycle (bad-imports.dot → cycle-a.dot → cycle-b.dot → cycle-a.dot)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "bom.dot"
+    ],
+    "out": "✓ bom.dot (Bom, 3 nodes, 3 edges)\n  warning line 6: Edge ask -> exit at the human gate has no label\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot"
+    ],
+    "out": "✗ budget.dot (Budget, 3 nodes, 2 edges)\n  error line 6: Goal gate \"work\" needs a retry_target (on the node or the graph)\n  error: budget \"0\" is not a duration (e.g. 20m, 1h)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "edges.dot"
+    ],
+    "out": "✗ edges.dot (Edges, 3 nodes, 7 edges)\n  error line 6: Key expected at position 21 in condition \"outcome=succeeded &&\"\n  error line 7: Edge a -> start: the start node must not have incoming edges\n  error line 7: Edge a -> start: internal.label.nobody names no node of this workflow\n  error line 8: Unknown fidelity \"huge\"\n  warning line 8: loop_restart is ignored in v1 (a -> exit)\n  error line 9: Unclosed string at position 15 in condition \"outcome = \"a b\"\n  warning: Conditions use internal.remaining_min/budget_exhausted, but the graph has no budget\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "emoji.dot"
+    ],
+    "out": "✗ emoji.dot (Emoji, 2 nodes, 1 edges)\n  error line 4: Unexpected 'x' at position 12 in condition \"label=😀😀 x\"\n  error: model_stylesheet: Unreadable part '123456789012345678901234567890123456789�'\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "files-dir.dot"
+    ],
+    "out": "",
+    "err": "EISDIR: illegal operation on a directory, read\n",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "files.dot"
+    ],
+    "out": "✗ files.dot (Files, 5 nodes, 4 edges)\n  error line 4: \"a\": file @parts/missing.md not found\n  error line 6: \"c\": output_schema=\"{}\n\" is not supported in v1, only \"routing\"\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "graph.dot"
+    ],
+    "out": "✗ graph.dot (Graph, 4 nodes, 4 edges)\n  error: Graph retry_target \"gone\" does not exist\n  error: Unknown default_fidelity \"lossy\"\n  error: Graph attribute pi.mcp must be true or false\n  error: budget \"soon\" is not a duration (e.g. 20m, 1h)\n  error: Graph attribute pull_request must be true or false\n  error: Graph attribute update must be true or false\n  error: Graph attribute budget_steer must be true or false\n  warning: Thread \"main\": nodes have different pi.extensions/pi.skills/pi.mcp; the setting of the first executed node applies\n  error: model_stylesheet: Unknown selector 'a-b'\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "imports.dot"
+    ],
+    "out": "✗ imports.dot (Imports, 9 nodes, 11 edges)\n  error line 6: \"review\": thread_id requires fidelity=\"full\"\n  warning line 6: \"review.gate\": agent only applies to agent and prompt nodes\n  warning line 6: \"review.gate\": pi.extensions/pi.skills/pi.mcp only apply to agent and prompt nodes\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "nodes.dot"
+    ],
+    "out": "✗ nodes.dot (Nodes, 19 nodes, 21 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 2\n  error line 27: Edge ask2 -> stamp: the start node must not have incoming edges\n  error line 5: Unknown node type \"magic\" on \"odd\"\n  error line 6: Node type \"parallel\" (fan) is not supported in agent-fab v1\n  error line 7: \"both\" has both prompt and script; only one of them is allowed\n  error line 8: LLM node \"silent\" needs a prompt attribute\n  error line 9: Command node \"cmd\" needs a script attribute\n  warning line 10: \"quoted\": {{ inputs.ticket }}, {{ goal }} stands inside quotes in the script. agent-fab quotes placeholder values itself; inside '…' or \"…\" that no longer protects, so $(…) in the value would run. Remove the quotes around the placeholder (e.g. spec={{ inputs.spec }}).\n  error line 12: Conditional node \"choose\" needs several outgoing edges with conditions\n  warning line 24: Edge ask -> ask2 at the human gate has no label\n  warning line 27: Edge ask2 -> stamp at the human gate has no label\n  error line 15: Human gate \"ask3\" needs at least one option (edge label) or a freeform edge\n  error line 16: Unknown fidelity \"wide\" on \"agent\"\n  error line 16: \"agent\": thread_id requires fidelity=\"full\"\n  error line 16: retry_target \"nowhere\" on \"agent\" does not exist\n  error line 16: Unknown phase \"ship\" on \"agent\" (allowed: plan, work, verify)\n  error line 17: \"schema\": output_schema=\"custom\" is not supported in v1, only \"routing\"\n  error line 17: \"schema\": backend=\"acp\" is not supported (pi is the backend)\n  warning line 17: \"schema\": selection=\"random\" is treated deterministically in v1\n  error line 17: \"schema\": version must be true or false\n  error line 18: Node \"stamp\" has no outgoing edge\n  warning line 18: \"stamp\": version=true only has an effect on agent, prompt and command nodes\n  error line 19: \"cmd2\": pi.mcp must be true or false\n  warning line 19: \"cmd2\": agent only applies to agent and prompt nodes\n  warning line 19: \"cmd2\": pi.extensions/pi.skills/pi.mcp only apply to agent and prompt nodes\n  error line 20: \"house\": sub-workflows with shape=house are no longer supported since agent-fab 0.8.0. To reuse another workflow, import it: house [import=\"file.dot\"]; for a PR/MR at the end use pull_request=true or p on the board\n  error line 21: Goal gate \"gate\" needs a retry_target (on the node or the graph)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "structure.dot"
+    ],
+    "out": "✗ structure.dot (Structure, 5 nodes, 4 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 2\n  error line 8: Node \"ghost\" is used in an edge but never declared\n  error line 9: Edge done -> a: the exit node must not have outgoing edges\n  error line 6: Node \"orphan\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "stylesheet.dot"
+    ],
+    "out": "✗ stylesheet.dot (Sheet, 2 nodes, 1 edges)\n  error: model_stylesheet: Unclosed comment\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "stylesheet2.dot"
+    ],
+    "out": "✗ stylesheet2.dot (Sheet2, 2 nodes, 1 edges)\n  error: model_stylesheet: Unreadable part 'trailing'\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "subgraphs.dot"
+    ],
+    "out": "✗ subgraphs.dot (Sub graphs, 5 nodes, 4 edges)\n  error line 16: Node \"later\" is not reachable from the start\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/brace.dot"
+    ],
+    "out": "✗ parse/brace.dot (unreadable)\n  error line 3: '}' expected (line 3, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/bracket.dot"
+    ],
+    "out": "✗ parse/bracket.dot (unreadable)\n  error line 3: ']' expected (line 3, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/char.dot"
+    ],
+    "out": "✗ parse/char.dot (unreadable)\n  error line 2: Unexpected character '@' (line 2, column 5)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/comment.dot"
+    ],
+    "out": "✗ parse/comment.dot (unreadable)\n  error line 2: Unclosed block comment (line 2, column 3)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/edge.dot"
+    ],
+    "out": "✗ parse/edge.dot (unreadable)\n  error line 2: Subgraphs as edge targets are not supported (line 2, column 8)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/emoji.dot"
+    ],
+    "out": "✗ parse/emoji.dot (unreadable)\n  error line 2: Unexpected character '@' (line 2, column 20)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/expected.dot"
+    ],
+    "out": "✗ parse/expected.dot (unreadable)\n  error line 1: '{' expected, found '[' (line 1, column 11)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/graph.dot"
+    ],
+    "out": "✗ parse/graph.dot (unreadable)\n  error line 1: Only 'digraph' is supported, not 'graph' (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/id.dot"
+    ],
+    "out": "✗ parse/id.dot (unreadable)\n  error line 2: Invalid node ID '9lives' (letter or _ first, then letters, digits, _) (line 2, column 12)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/key.dot"
+    ],
+    "out": "✗ parse/key.dot (unreadable)\n  error line 2: Attribute name expected (line 2, column 6)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/name.dot"
+    ],
+    "out": "✗ parse/name.dot (unreadable)\n  error line 1: Graph name missing (line 1, column 9)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/nothing.dot"
+    ],
+    "out": "✗ parse/nothing.dot (unreadable)\n  error line 2: 'digraph' expected (line 2, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/strict.dot"
+    ],
+    "out": "✗ parse/strict.dot (unreadable)\n  error line 1: 'strict' is not supported (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/string.dot"
+    ],
+    "out": "✗ parse/string.dot (unreadable)\n  error line 2: Unclosed string (line 2, column 13)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/trailing.dot"
+    ],
+    "out": "✗ parse/trailing.dot (unreadable)\n  error line 1: Nothing may follow the graph (line 1, column 15)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parse/value.dot"
+    ],
+    "out": "✗ parse/value.dot (unreadable)\n  error line 2: Value expected, found ']' (line 2, column 8)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parts/branching.dot"
+    ],
+    "out": "✓ parts/branching.dot (Branching, 3 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "parts/broken.dot"
+    ],
+    "out": "✗ parts/broken.dot (Broken, 3 nodes, 1 edges)\n  error line 4: Node \"lost\" is not reachable from the start\n  error line 4: Node \"lost\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parts/cycle-a.dot"
+    ],
+    "out": "✗ parts/cycle-a.dot (CycleA, 3 nodes, 2 edges)\n  error line 4: \"b\": cycle-b.dot line 4: \"a\": import cycle (cycle-a.dot → cycle-b.dot → cycle-a.dot)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parts/cycle-b.dot"
+    ],
+    "out": "✗ parts/cycle-b.dot (CycleB, 3 nodes, 2 edges)\n  error line 4: \"a\": cycle-a.dot line 4: \"b\": import cycle (cycle-b.dot → cycle-a.dot → cycle-b.dot)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parts/review.dot"
+    ],
+    "out": "✓ parts/review.dot (Review, 5 nodes, 6 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-01.dot"
+    ],
+    "out": "✓ from-tests/agents-01.dot (G, 4 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-02.dot"
+    ],
+    "out": "✓ from-tests/agents-02.dot (G, 3 nodes, 2 edges)\n  warning line 1: \"c\": agent only applies to agent and prompt nodes\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-03.dot"
+    ],
+    "out": "✓ from-tests/agents-03.dot (G, 4 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-04.dot"
+    ],
+    "out": "✗ from-tests/agents-04.dot (G, 3 nodes, 2 edges)\n  error line 1: \"a\": unknown agent \"kiro\" (available: pi, opencode)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-05.dot"
+    ],
+    "out": "✓ from-tests/agents-05.dot (G, 4 nodes, 3 edges)\n  warning line 1: \"a\": pi.mcp only apply to agent=pi; the node runs with opencode\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-06.dot"
+    ],
+    "out": "✓ from-tests/agents-06.dot (G, 4 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/agents-07.dot"
+    ],
+    "out": "✗ from-tests/agents-07.dot (W, 3 nodes, 2 edges)\n  error line 1: \"a\": unknown agent \"kiro\" (available: pi, opencode)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-01.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-01.dot (G, 3 nodes, 2 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"c\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-02.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-02.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-03.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-03.dot (G, 1 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"b\" is used in an edge but never declared\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-04.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-04.dot (G, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: LLM node \"b\" needs a prompt attribute\n  error line 1: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-05.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-05.dot (unreadable)\n  error line 1: Only 'digraph' is supported, not 'graph' (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-06.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-06.dot (G, 0 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: Node \"a\" is used in an edge but never declared\n  error line 2: Node \"b\" is used in an edge but never declared\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-07.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-07.dot (unreadable)\n  error line 1: Graph name missing (line 1, column 8)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-08.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-08.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-09.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-09.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 5: LLM node \"a\" needs a prompt attribute\n  error line 5: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-10.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-10.dot (unreadable)\n  error line 3: Unclosed block comment (line 3, column 3)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-11.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-11.dot (unreadable)\n  error line 2: Unexpected character '#' (line 2, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-12.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-12.dot (unreadable)\n  error line 2: '=' expected, found ' back\\slash d+ {' (line 2, column 13)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-13.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-13.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-14.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-14.dot (My Flow, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: LLM node \"b\" needs a prompt attribute\n  error line 1: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-15.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-15.dot (unreadable)\n  error line 2: Invalid node ID 'a b' (letter or _ first, then letters, digits, _) (line 2, column 3)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-16.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-16.dot (unreadable)\n  error line 1: Invalid node ID '1a' (letter or _ first, then letters, digits, _) (line 1, column 13)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-17.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-17.dot (unreadable)\n  error line 1: Invalid node ID 'a-b' (letter or _ first, then letters, digits, _) (line 1, column 13)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-18.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-18.dot (unreadable)\n  error line 2: Unclosed string (line 2, column 13)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-19.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-19.dot (G, 2 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: Node \"a\" has no outgoing edge\n  error line 5: LLM node \"b\" needs a prompt attribute\n  error line 5: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-20.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-20.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 2: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-21.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-21.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-22.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-22.dot (G, 2 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n  error line 1: LLM node \"b\" needs a prompt attribute\n  error line 1: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-23.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-23.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 2: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-24.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-24.dot (G, 0 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-25.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-25.dot (G, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-26.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-26.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-27.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-27.dot (Empty, 0 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-28.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-28.dot (G, 3 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"early\" needs a prompt attribute\n  error line 2: Node \"early\" has no outgoing edge\n  error line 4: LLM node \"late\" needs a prompt attribute\n  error line 4: Node \"late\" has no outgoing edge\n  error line 5: LLM node \"own\" needs a prompt attribute\n  error line 5: Node \"own\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-29.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-29.dot (G, 3 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 7: LLM node \"inner\" needs a prompt attribute\n  error line 7: Node \"inner\" has no outgoing edge\n  error line 9: LLM node \"middle\" needs a prompt attribute\n  error line 9: Node \"middle\" has no outgoing edge\n  error line 11: LLM node \"after\" needs a prompt attribute\n  error line 11: Node \"after\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-30.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-30.dot (G, 3 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 4: LLM node \"x\" needs a prompt attribute\n  error line 4: Node \"x\" has no outgoing edge\n  error line 7: LLM node \"y\" needs a prompt attribute\n  error line 7: Node \"y\" has no outgoing edge\n  error line 10: LLM node \"z\" needs a prompt attribute\n  error line 10: Node \"z\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-31.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-31.dot (G, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 3: LLM node \"b\" needs a prompt attribute\n  error line 3: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-32.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-32.dot (G, 3 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 2: Node \"a\" has no outgoing edge\n  error line 3: LLM node \"b\" needs a prompt attribute\n  error line 3: Node \"b\" has no outgoing edge\n  error line 4: LLM node \"c\" needs a prompt attribute\n  error line 4: Node \"c\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-33.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-33.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-34.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-34.dot (G, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 2: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-35.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-35.dot (G, 4 nodes, 3 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: LLM node \"a\" needs a prompt attribute\n  error line 3: LLM node \"b\" needs a prompt attribute\n  error line 4: LLM node \"c\" needs a prompt attribute\n  error line 5: LLM node \"d\" needs a prompt attribute\n  error line 5: Node \"d\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-36.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-36.dot (G, 3 nodes, 2 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: LLM node \"b\" needs a prompt attribute\n  error line 1: LLM node \"c\" needs a prompt attribute\n  error line 1: Node \"c\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-37.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-37.dot (G, 3 nodes, 4 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 10: LLM node \"a\" needs a prompt attribute\n  error line 10: LLM node \"b\" needs a prompt attribute\n  error line 10: LLM node \"c\" needs a prompt attribute\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-38.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-38.dot (G, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: LLM node \"a\" needs a prompt attribute\n  error line 1: LLM node \"b\" needs a prompt attribute\n  error line 1: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-39.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-39.dot (G, 1 nodes, 3 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 2: Node \"x\" is used in an edge but never declared\n  error line 3: Node \"y\" is used in an edge but never declared\n  error line 5: LLM node \"a\" needs a prompt attribute\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-40.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-40.dot (G, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"b\" has no outgoing edge\n  error line 1: LLM node \"a\" needs a prompt attribute\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-41.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-41.dot (unreadable)\n  error line 2: Subgraphs as edge targets are not supported (line 2, column 7)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-42.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-42.dot (unreadable)\n  error line 1: Subgraphs as edge targets are not supported (line 1, column 18)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-43.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-43.dot (unreadable)\n  error line 3: Node ID expected (line 3, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-44.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-44.dot (unreadable)\n  error line 1: 'strict' is not supported (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-45.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-45.dot (unreadable)\n  error line 1: Only 'digraph' is supported, not 'graph' (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-46.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-46.dot (unreadable)\n  error line 1: Graph name missing (line 1, column 9)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-47.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-47.dot (unreadable)\n  error line 1: '{' expected, found 'a' (line 1, column 11)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-48.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-48.dot (unreadable)\n  error line 1: '{' expected, found 'end of file' (line 1, column 10)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-49.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-49.dot (unreadable)\n  error line 3: '}' expected (line 3, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-50.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-50.dot (unreadable)\n  error line 4: '}' expected (line 4, column 2)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-51.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-51.dot (unreadable)\n  error line 2: Nothing may follow the graph (line 2, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-52.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-52.dot (unreadable)\n  error line 2: '=' expected, found 'x' (line 2, column 12)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-53.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-53.dot (unreadable)\n  error line 2: Value expected, found ']' (line 2, column 12)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-54.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-54.dot (unreadable)\n  error line 2: Attribute name expected (line 2, column 5)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-55.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-55.dot (unreadable)\n  error line 2: ']' expected (line 2, column 8)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-56.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-56.dot (unreadable)\n  error line 2: Unexpected character '@' (line 2, column 10)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-57.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-57.dot (unreadable)\n  error line 1: Invalid node ID '--' (letter or _ first, then letters, digits, _) (line 1, column 15)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/dot-parse-58.dot"
+    ],
+    "out": "✗ from-tests/dot-parse-58.dot (unreadable)\n  error line 3: Value expected, found ']' (line 3, column 9)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-01.dot"
+    ],
+    "out": "✓ from-tests/import-01.dot (Checks, 5 nodes, 5 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-02.dot"
+    ],
+    "out": "✗ from-tests/import-02.dot (L, 3 nodes, 2 edges)\n  error line 1: \"again\": file parent.dot not found\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-03.dot"
+    ],
+    "out": "✗ from-tests/import-03.dot (B, 3 nodes, 1 edges)\n  error line 1: Node \"exit\" is not reachable from the start\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-04.dot"
+    ],
+    "out": "✓ from-tests/import-04.dot (C, 5 nodes, 5 edges)\n  warning line 3: \"g\": selection=\"random\" is treated deterministically in v1\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-05.dot"
+    ],
+    "out": "✗ from-tests/import-05.dot (O, 3 nodes, 2 edges)\n  error line 1: \"inner\": file checks.dot not found\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-06.dot"
+    ],
+    "out": "✓ from-tests/import-06.dot (C, 5 nodes, 5 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-07.dot"
+    ],
+    "out": "✗ from-tests/import-07.dot (C, 3 nodes, 3 edges)\n  error line 1: Edge a -> exit: internal.label.b names no node of this workflow\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/import-08.dot"
+    ],
+    "out": "✓ from-tests/import-08.dot (C, 3 nodes, 2 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/quoting-01.dot"
+    ],
+    "out": "✓ from-tests/quoting-01.dot (Q, 3 nodes, 2 edges)\n  warning line 4: \"run\": {{ inputs.task }} stands inside quotes in the script. agent-fab quotes placeholder values itself; inside '…' or \"…\" that no longer protects, so $(…) in the value would run. Remove the quotes around the placeholder (e.g. spec={{ inputs.spec }}).\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/quoting-02.dot"
+    ],
+    "out": "✓ from-tests/quoting-02.dot (Q, 4 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-01.dot"
+    ],
+    "out": "✗ from-tests/validate-01.dot (unreadable)\n  error line 1: Only 'digraph' is supported, not 'graph' (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-02.dot"
+    ],
+    "out": "✗ from-tests/validate-02.dot (unreadable)\n  error line 1: 'digraph' expected (line 1, column 1)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-03.dot"
+    ],
+    "out": "✓ from-tests/validate-03.dot (Ok, 7 nodes, 8 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-04.dot"
+    ],
+    "out": "✗ from-tests/validate-04.dot (T, 2 nodes, 1 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-05.dot"
+    ],
+    "out": "✗ from-tests/validate-05.dot (T, 2 nodes, 2 edges)\n  error: Exactly one exit node required (shape=Msquare), found: 0\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-06.dot"
+    ],
+    "out": "✗ from-tests/validate-06.dot (T, 3 nodes, 2 edges)\n  error line 1: \"sub\": sub-workflows with shape=house are no longer supported since agent-fab 0.8.0. To reuse another workflow, import it: sub [import=\"file.dot\"]; for a PR/MR at the end use pull_request=true or p on the board\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/validate-07.dot"
+    ],
+    "out": "✓ from-tests/validate-07.dot (T, 4 nodes, 3 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-01.dot"
+    ],
+    "out": "✓ from-tests/workflow-01.dot (ImplementFeature, 9 nodes, 10 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-02.dot"
+    ],
+    "out": "✗ from-tests/workflow-02.dot (G, 3 nodes, 0 edges)\n  error line 1: Node \"build\" is not reachable from the start\n  error line 1: Node \"End\" is not reachable from the start\n  error line 1: Node \"build\" has no outgoing edge\n  error line 1: Node \"start\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-03.dot"
+    ],
+    "out": "✗ from-tests/workflow-03.dot (Bad, 5 nodes, 7 edges)\n  error line 8: Node \"fixx\" is used in an edge but never declared\n  error line 11: Edge exit -> a: the exit node must not have outgoing edges\n  error line 12: Key expected at position 21 in condition \"outcome=succeeded &&\"\n  error line 6: Node \"lonely\" is not reachable from the start\n  error line 5: LLM node \"a\" needs a prompt attribute\n  error line 7: Node type \"parallel\" (fan) is not supported in agent-fab v1\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-04.dot"
+    ],
+    "out": "✗ from-tests/workflow-04.dot (T, 3 nodes, 2 edges)\n  error line 3: \"a\": thread_id requires fidelity=\"full\"\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-05.dot"
+    ],
+    "out": "✗ from-tests/workflow-05.dot (S, 8 nodes, 12 edges)\n  error line 8: Node \"soft\" is not reachable from the start\n  error line 9: Node \"hard\" is not reachable from the start\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-06.dot"
+    ],
+    "out": "✗ from-tests/workflow-06.dot (H, 4 nodes, 3 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 3: Node \"a\" has no outgoing edge\n  error line 3: Node \"b\" has no outgoing edge\n  error line 3: Node \"c\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-07.dot"
+    ],
+    "out": "✗ from-tests/workflow-07.dot (B, 4 nodes, 3 edges)\n  error line 4: \"a\": version must be true or false\n  warning line 5: \"g\": version=true only has an effect on agent, prompt and command nodes\n  error: budget \"soon\" is not a duration (e.g. 20m, 1h)\n  error: Graph attribute budget_steer must be true or false\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-08.dot"
+    ],
+    "out": "✓ from-tests/workflow-08.dot (B, 3 nodes, 3 edges)\n  warning: Conditions use internal.remaining_min/budget_exhausted, but the graph has no budget\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-09.dot"
+    ],
+    "out": "✗ from-tests/workflow-09.dot (R, 1 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 1: Node \"a\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-10.dot"
+    ],
+    "out": "✗ from-tests/workflow-10.dot (R, 2 nodes, 0 edges)\n  error: Exactly one start node required (shape=Mdiamond), found: 0\n  error: Exactly one exit node required (shape=Msquare), found: 0\n  error line 3: Node \"a\" has no outgoing edge\n  error line 4: Node \"b\" has no outgoing edge\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "from-tests/workflow-11.dot"
+    ],
+    "out": "✗ from-tests/workflow-11.dot (V, 5 nodes, 4 edges)\n  error line 4: \"b\": pi.mcp must be true or false\n  warning line 5: \"c\": pi.extensions/pi.skills/pi.mcp only apply to agent and prompt nodes\n  warning: Thread \"t\": nodes have different pi.extensions/pi.skills/pi.mcp; the setting of the first executed node applies\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "examples/lib/deliver-pr.dot"
+    ],
+    "out": "✓ examples/lib/deliver-pr.dot (DeliverPR, 5 nodes, 5 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "examples/lib/update.dot"
+    ],
+    "out": "✓ examples/lib/update.dot (Update, 8 nodes, 13 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/audit-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/audit-ticket.dot (AuditTicket, 9 nodes, 12 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/implement-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/implement-ticket.dot (ImplementTicket, 7 nodes, 10 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/quick-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/quick-ticket.dot (QuickTicket, 6 nodes, 7 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/research-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/research-ticket.dot (ResearchTicket, 7 nodes, 10 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/thorough-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/thorough-ticket.dot (ThoroughTicket, 8 nodes, 15 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "../../../workflows/versions-ticket.dot"
+    ],
+    "out": "✓ ../../../workflows/versions-ticket.dot (VersionsTicket, 7 nodes, 11 edges)\n",
+    "err": "",
+    "code": 0
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot",
+      "subgraphs.dot",
+      "parse/id.dot"
+    ],
+    "out": "✗ budget.dot (Budget, 3 nodes, 2 edges)\n  error line 6: Goal gate \"work\" needs a retry_target (on the node or the graph)\n  error: budget \"0\" is not a duration (e.g. 20m, 1h)\n✗ subgraphs.dot (Sub graphs, 5 nodes, 4 edges)\n  error line 16: Node \"later\" is not reachable from the start\n✗ parse/id.dot (unreadable)\n  error line 2: Invalid node ID '9lives' (letter or _ first, then letters, digits, _) (line 2, column 12)\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "subgraphs.dot",
+      "nothing.dot",
+      "edges.dot"
+    ],
+    "out": "✗ subgraphs.dot (Sub graphs, 5 nodes, 4 edges)\n  error line 16: Node \"later\" is not reachable from the start\n",
+    "err": "ENOENT: no such file or directory, open '<dir>/nothing.dot'\n",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "parts"
+    ],
+    "out": "",
+    "err": "EISDIR: illegal operation on a directory, read\n",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check"
+    ],
+    "out": "",
+    "err": "Please specify at least one workflow file.\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "--json",
+      "budget.dot"
+    ],
+    "out": "",
+    "err": "ENOENT: no such file or directory, open '<dir>/--json'\n",
+    "code": 1
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot",
+      "-x.dot",
+      "--",
+      "--agent=pi"
+    ],
+    "out": "✗ budget.dot (Budget, 3 nodes, 2 edges)\n  error line 6: Goal gate \"work\" needs a retry_target (on the node or the graph)\n  error: budget \"0\" is not a duration (e.g. 20m, 1h)\n",
+    "err": "ENOENT: no such file or directory, open '<dir>/-x.dot'\n",
+    "code": 1
+  },
+  {
+    "argv": [
+      "--agent",
+      "opencode",
+      "check",
+      "budget.dot",
+      "--pi",
+      "pi",
+      "--worktrees=/tmp",
+      "subgraphs.dot"
+    ],
+    "out": "✗ budget.dot (Budget, 3 nodes, 2 edges)\n  error line 6: Goal gate \"work\" needs a retry_target (on the node or the graph)\n  error: budget \"0\" is not a duration (e.g. 20m, 1h)\n✗ subgraphs.dot (Sub graphs, 5 nodes, 4 edges)\n  error line 16: Node \"later\" is not reachable from the start\n",
+    "err": "",
+    "code": 1
+  },
+  {
+    "argv": [
+      "--agent=claude",
+      "check",
+      "budget.dot"
+    ],
+    "out": "",
+    "err": "Unknown agent \"claude\" from --agent (available: pi, opencode)\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot",
+      "--agent"
+    ],
+    "out": "",
+    "err": "--agent needs a value\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot",
+      "--pi",
+      "-x"
+    ],
+    "out": "",
+    "err": "--pi needs a value\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot"
+    ],
+    "env": {
+      "AGENT_FAB_AGENT": "claude"
+    },
+    "out": "",
+    "err": "Unknown agent \"claude\" from AGENT_FAB_AGENT (available: pi, opencode)\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot"
+    ],
+    "env": {
+      "PI_FAB_AGENT": "x"
+    },
+    "out": "",
+    "err": "Unknown agent \"x\" from AGENT_FAB_AGENT (available: pi, opencode)\n",
+    "code": 2
+  },
+  {
+    "argv": [
+      "check",
+      "budget.dot"
+    ],
+    "env": {
+      "AGENT_FAB_AGENT": "",
+      "PI_FAB_AGENT": "x"
+    },
+    "out": "✗ budget.dot (Budget, 3 nodes, 2 edges)\n  error line 6: Goal gate \"work\" needs a retry_target (on the node or the graph)\n  error: budget \"0\" is not a duration (e.g. 20m, 1h)\n",
+    "err": "",
+    "code": 1
+  }
+]

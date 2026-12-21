@@ -1,0 +1,1 @@
+digraph L { start [shape=Mdiamond] exit [shape=Msquare] again [import="parent.dot"] start -> again -> exit }

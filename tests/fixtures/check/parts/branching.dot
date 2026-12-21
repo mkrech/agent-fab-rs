@@ -1,0 +1,8 @@
+digraph Branching {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  a [prompt="a"]
+  start -> a [condition="outcome=succeeded"]
+  start -> exit
+  a -> exit
+}

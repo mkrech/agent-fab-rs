@@ -1,0 +1,6 @@
+digraph CycleA {
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  b [import="cycle-b.dot"]
+  start -> b -> exit
+}

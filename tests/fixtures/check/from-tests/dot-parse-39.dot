@@ -1,0 +1,6 @@
+digraph G {
+ a -> x
+ a -> y
+ x -> y
+ a
+}

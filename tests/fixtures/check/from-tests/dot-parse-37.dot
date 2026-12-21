@@ -1,0 +1,11 @@
+digraph G {
+      edge [weight=1, fidelity="compact"]
+      a -> b
+      subgraph s {
+        edge [weight=2]
+        b -> c
+        c -> a [fidelity="full"]
+      }
+      c -> b
+      a; b; c
+    }

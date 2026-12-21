@@ -1,0 +1,7 @@
+digraph H {
+      g [shape=hexagon, label="Accept plan?"]
+      a [prompt="a"] b [prompt="b"] c [prompt="c"]
+      g -> a [label="[A] Accept"]
+      g -> b [label="[R] Revise"]
+      g -> c [freeform=true]
+    }

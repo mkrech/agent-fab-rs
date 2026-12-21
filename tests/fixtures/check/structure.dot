@@ -1,0 +1,12 @@
+// no start, two exits, edges where none may be
+digraph Structure {
+  done [shape=Msquare]
+  end
+  a [prompt="Do it"]
+  orphan [prompt="Nobody comes here"]
+  a -> done
+  a -> ghost
+  done -> a
+  b [shape=box, prompt="Start? No"]
+  b -> end
+}

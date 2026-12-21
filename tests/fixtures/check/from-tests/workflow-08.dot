@@ -1,0 +1,4 @@
+digraph B { start [shape=Mdiamond] exit [shape=Msquare]
+      a [script="true"] start -> a
+      a -> exit [condition="internal.budget_exhausted"]
+      a -> exit }

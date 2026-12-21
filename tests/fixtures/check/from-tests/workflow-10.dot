@@ -1,0 +1,5 @@
+digraph R {
+      graph ["pi.extensions"="none", "pi.mcp"=false]
+      a [prompt="x"]
+      b [prompt="y", "pi.extensions"="builtin:mcp, ./ext/guard.ts", "pi.skills"="./skills/tdd"]
+    }

@@ -1,0 +1,14 @@
+digraph Ok {
+      graph [goal="g", budget="20m", default_fidelity="compact", retry_target="plan", "pi.mcp"=true, pull_request=false, delivery=false, update=false, budget_steer=true]
+      start [shape=Mdiamond] exit [shape=Msquare]
+      plan [shape=tab, prompt="plan", phase=plan, output_schema="routing", version=true]
+      work [prompt="work", thread_id="t", fidelity="full", "pi.skills"="none", goal_gate=true]
+      check [script="npm test", phase=verify]
+      gate [shape=diamond]
+      ask [shape=hexagon, label="Ok?"]
+      start -> plan -> work -> check -> gate
+      gate -> ask [condition="outcome=succeeded"]
+      gate -> work [condition="outcome=failed && internal.remaining_min > 5", fidelity="summary:low"]
+      ask -> exit [label="[Y] Yes"]
+      ask -> plan [freeform=true]
+    }

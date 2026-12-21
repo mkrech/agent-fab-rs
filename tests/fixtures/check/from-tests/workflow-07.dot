@@ -1,0 +1,7 @@
+digraph B {
+      graph [budget="soon", budget_steer=maybe]
+      start [shape=Mdiamond] exit [shape=Msquare]
+      a [script="true", version=yes]
+      g [shape=hexagon, label="?", version=true]
+      start -> a -> g
+      g -> exit [label="[O] Ok"] }

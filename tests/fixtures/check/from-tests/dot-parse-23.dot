@@ -1,0 +1,4 @@
+digraph G {
+ a [x=1, y=1]
+ a [y=2]
+}

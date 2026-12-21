@@ -1,0 +1,1 @@
+digraph T { start [shape=Mdiamond] a [prompt="x"] start -> a -> a }

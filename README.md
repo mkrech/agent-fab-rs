@@ -13,6 +13,7 @@ cargo run -- watch --all --json --until-eof   # as the plugins for pi and openco
 cargo run -- tickets         # the open tickets; tickets <feature> for those of one
 cargo run -- log <run>       # its stages, last agent response and command output; --stages <n>
 cargo run -- diff <run>      # its changes as a patch; --stat for their size
+cargo run -- check <file…>   # the errors and warnings of workflow files, without the daemon
 ```
 
 And what changes something:
@@ -126,11 +127,12 @@ cargo clippy --all-targets   # needs: rustup component add clippy rustfmt
 cargo fmt --check
 ```
 
-The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
+The tests start boards that answer from `boards.json`, `repo.json` and `second.json` in `tests/fixtures/` and compare with `status.json`, `watch.json`, `commands.json` and `tools.json` next to them, which agent-fab itself wrote. The last two also have what each call told the board to do. `run` goes through the tickets of `runs.json` with a pi that gives fixed answers (`fake-pi.mjs`), each with the workflow it names, and has to have the same stages, commits, files, versions and messages to pi as agent-fab, whose are in `ran.json`, with the model that each pi was started with and what it was told while it worked. Some tickets have a workflow of their own, or run with the workflow of this program where agent-fab needs a copy in the repo. `check` has to say what agent-fab says, in `checked.json`, of the workflows in `tests/fixtures/check/`: one for each of its rules, with imports, files named with `@` and files it cannot read, the workflows in agent-fab's own tests (`from-tests/`) and its delivery and update (`examples/`), which the script copies there; and with the options of the daemon anywhere, as agent-fab takes them out before it reads the files. The test of the isolation needs srt and says so when it is not there. To write the files again after agent-fab changed:
 
 ```bash
 node scripts/record.mjs ../pi-fab
 node scripts/record-runs.mjs ../pi-fab
+node scripts/record-checks.mjs ../pi-fab
 ```
 
 agent-fab's own tests of its plugins run with this program, too, in a copy of its repo:
@@ -141,7 +143,7 @@ node scripts/plugin-tests.mjs
 
 ## Open
 
-- The daemon, the board itself, `init`, `check`, `serve` and `stop`
+- The daemon, the board itself, `init`, `serve` and `stop`. `run` checks a workflow with Petri and its own rules, not yet with `check`'s
 - `run` with opencode, and with a run to resume. `--isolation srt` is not tried with a login of pi that has to be renewed during a run
 - The installed plugins still call agent-fab, not this program. opencode itself with this one is not tried, only agent-fab's tests of its plugin
 - Windows: the program leaves the socket out there, as agent-fab has no daemon on Windows yet. Whether it builds there is not tried

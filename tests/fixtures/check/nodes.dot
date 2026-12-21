@@ -1,0 +1,32 @@
+digraph Nodes {
+  graph [default_fidelity=compact]
+  start [shape=Mdiamond]
+  exit [shape=Msquare]
+  odd [type=magic]
+  fan [shape=component]
+  both [prompt="p", script="echo"]
+  silent [shape=box]
+  cmd [shape=parallelogram]
+  quoted [script="echo \"{{ inputs.ticket }}\" '{{ goal }}' {{ inputs.safe }}\n# '{{ inputs.c }}'"]
+  py [script="print('{{ inputs.x }}')", language=python]
+  choose [shape=diamond]
+  ask [shape=hexagon, label="Ask"]
+  ask2 [shape=hexagon]
+  ask3 [shape=hexagon]
+  agent [prompt="go", fidelity=wide, thread_id=t1, retry_target=nowhere, fallback_retry_target=start, phase=ship]
+  schema [prompt="go", output_schema="custom", backend=acp, selection=random, version=maybe]
+  stamp [shape=Mdiamond, version=" True "]
+  cmd2 [script="make", agent=opencode, "pi.mcp"=sometimes, "pi.skills"=none]
+  house [shape=house]
+  gate [prompt="check", goal_gate=true]
+  start -> odd -> fan -> both -> silent -> cmd -> quoted -> py -> choose
+  choose -> ask [condition="outcome=succeeded"]
+  ask -> ask2
+  ask -> agent [label="Go"]
+  ask2 -> schema [condition="outcome=failed"]
+  ask2 -> stamp
+  ask2 -> cmd2 [freeform=true]
+  ask2 -> ask3 [label="More"]
+  ask3 -> exit [condition="outcome=failed"]
+  agent -> schema -> cmd2 -> house -> gate -> exit
+}

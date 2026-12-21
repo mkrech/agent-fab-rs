@@ -1,0 +1,6 @@
+digraph G {
+      graph [goal="Ship it", budget=20m]
+      rankdir=LR
+      "pi.mcp"=false;
+      graph [goal="Ship it now"]
+    }

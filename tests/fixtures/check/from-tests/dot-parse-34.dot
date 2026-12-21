@@ -1,0 +1,3 @@
+digraph G {
+      subgraph one { label="Same"; subgraph two { label="Same"; a } }
+    }
