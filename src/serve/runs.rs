@@ -17,10 +17,12 @@ const MAX_LOG_TEXT: usize = 8000;
 /// The runs in the order agent-fab's Map has them: as their files were read, each id once
 pub struct Runs {
     runs: Vec<(Key, Map<String, Value>)>,
+    /// the runs read only in part, too deep for the reader, whose files stay as they are
+    cut: Vec<Key>,
 }
 
 /// A run's id as a key of a JS Map: texts and numbers by value, anything else by itself
-#[derive(PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Key {
     Text(String),
     Number(String),
@@ -78,15 +80,19 @@ impl Runs {
     /// The runs of .board/runs that are still on the board; one that was active counts as interrupted. A
     /// file that cannot be read is left out
     pub fn load(board: &Path, now: f64) -> Runs {
-        let mut runs = Runs { runs: vec![] };
+        let mut runs = Runs { runs: vec![], cut: vec![] };
         let Ok(files) = std::fs::read_dir(board.join("runs")) else { return runs };
-        for file in files.flatten() {
-            let name = file.file_name();
+        // agent-fab takes them as the file system gives them, which differs from one to another
+        let mut files: Vec<_> = files.flatten().map(|file| (file.file_name(), file.path())).collect();
+        files.sort();
+        for (name, path) in files {
             if !name.to_str().is_some_and(|name| name.ends_with(".json")) {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(file.path()) else { continue };
-            let Ok(Value::Object(mut state)) = node::json_parse(&String::from_utf8_lossy(&bytes)) else { continue };
+            let Ok(bytes) = std::fs::read(path) else { continue };
+            let Ok((Value::Object(mut state), whole)) = node::json_read(&String::from_utf8_lossy(&bytes)) else {
+                continue;
+            };
             if truthy(state.get("merged")) {
                 continue;
             }
@@ -95,6 +101,10 @@ impl Runs {
                 continue;
             }
             let key = key(state.get("id"), runs.runs.len());
+            runs.cut.retain(|cut| *cut != key);
+            if !whole {
+                runs.cut.push(key.clone());
+            }
             match runs.runs.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, there)) => *there = state,
                 None => runs.runs.push((key, state)),
@@ -106,10 +116,10 @@ impl Runs {
     /// Writes each run to .board/runs again, as agent-fab does when it stops; as far as it can
     pub fn save(&self, board: &Path) {
         let dir = board.join("runs");
-        if std::fs::create_dir_all(&dir).is_err() {
+        if self.runs.is_empty() || std::fs::create_dir_all(&dir).is_err() {
             return;
         }
-        for (_, state) in &self.runs {
+        for (_, state) in self.runs.iter().filter(|(key, _)| !self.cut.contains(key)) {
             let file = dir.join(format!("{}.json", js_string(state.get("id"))));
             let _ = std::fs::write(file, format!("{}\n", node::stringify_pretty(&Value::Object(state.clone()))));
         }

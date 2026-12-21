@@ -65,8 +65,15 @@ pub fn spawn_error(why: &Error, syscall: &str, program: &str) -> String {
 /// 10 units around the place. Arrays and objects deeper than KEPT come empty: a value as deep as any
 /// text can be, which V8 reads, would take more stack than there is to drop
 pub fn json_parse(text: &str) -> Result<serde_json::Value, String> {
+    json_read(text).map(|(value, _)| value)
+}
+
+/// As json_parse, and whether the value is whole: false when something in it was deeper than KEPT
+pub fn json_read(text: &str) -> Result<(serde_json::Value, bool), String> {
     let units: Vec<u16> = text.encode_utf16().collect();
-    Json { text: &units, at: 0 }.parse()
+    let mut json = Json { text: &units, at: 0, cut: false };
+    let value = json.parse()?;
+    Ok((value, !json.cut))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -120,6 +127,8 @@ enum Open {
 struct Json<'a> {
     text: &'a [u16],
     at: usize,
+    /// whether something deeper than KEPT was left out
+    cut: bool,
 }
 
 impl Json<'_> {
@@ -216,7 +225,7 @@ impl Json<'_> {
         self.error(self.unit().map_or(Token::End, token), None)
     }
 
-    fn parse(mut self) -> Result<serde_json::Value, String> {
+    fn parse(&mut self) -> Result<serde_json::Value, String> {
         let value = self.value()?;
         match self.peek() {
             Token::End => Ok(value),
@@ -241,6 +250,7 @@ impl Json<'_> {
                         open.push(if open.len() < KEPT {
                             Open::Object(serde_json::Map::new(), name)
                         } else {
+                            self.cut = true;
                             Open::Deeper(true)
                         });
                         continue 'value;
@@ -251,7 +261,12 @@ impl Json<'_> {
                     if self.check(Token::CloseArray) {
                         Value::Array(vec![])
                     } else {
-                        open.push(if open.len() < KEPT { Open::Array(vec![]) } else { Open::Deeper(false) });
+                        open.push(if open.len() < KEPT {
+                            Open::Array(vec![])
+                        } else {
+                            self.cut = true;
+                            Open::Deeper(false)
+                        });
                         continue 'value;
                     }
                 }
@@ -509,8 +524,12 @@ pub fn number_text(number: f64) -> String {
         return "0".into();
     }
     let sign = if number < 0.0 { "-" } else { "" };
-    // Rust gives the shortest digits that read back as the number, as JS does
-    let exponential = format!("{:e}", number.abs());
+    // As many digits as the shortest that read back as the number, which Rust finds: of those as long,
+    // JS takes the nearest, and the even one of two as near, which Rust rounds to when it is asked for
+    // so many digits. Its own shortest may be another one
+    let shortest = format!("{:e}", number.abs());
+    let k = shortest.split_once('e').map_or(shortest.len(), |(mantissa, _)| mantissa.replace('.', "").len());
+    let exponential = format!("{:.*e}", k - 1, number.abs());
     let (mantissa, exponent) = exponential.split_once('e').unwrap_or((&exponential, "0"));
     let digits = mantissa.replace('.', "");
     let k = digits.len() as i64;
@@ -692,6 +711,28 @@ mod tests {
         assert_eq!(stringify(&serde_json::json!(from_units(&units("😀😀")[1..3]))), r#""\ude00\ud83d""#);
     }
 
+    /// How JS writes thousands of numbers, recorded with scripts/record-numbers.mjs
+    #[test]
+    fn writes_numbers_as_string_does() {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/numbers.tsv");
+        let text = std::fs::read_to_string(file).unwrap();
+        let wrong: Vec<String> = text
+            .lines()
+            .filter_map(|line| {
+                let (bits, js) = line.split_once('\t').unwrap();
+                let here = number_text(f64::from_bits(u64::from_str_radix(bits, 16).unwrap()));
+                (here != js).then(|| format!("{bits}: node {js}, here {here}"))
+            })
+            .collect();
+        assert!(
+            wrong.is_empty(),
+            "{} of {} differ:\n{:#?}",
+            wrong.len(),
+            text.lines().count(),
+            &wrong[..wrong.len().min(15)]
+        );
+    }
+
     /// What JSON.parse says of thousands of broken texts, recorded with scripts/record-json.mjs
     #[test]
     fn says_what_json_parse_says() {
@@ -715,7 +756,12 @@ mod tests {
         let value = json_parse("{\"a\": 1, \"a\": [true, null, \"\\u00e9\\ud83d\\ude00\"], \"b\": {}}").unwrap();
         assert_eq!(value, serde_json::json!({ "a": [true, null, "é😀"], "b": {} }));
         let deep = format!("{{\"a\": {}1{}}}", "[{\"b\": ".repeat(100_000), "}]".repeat(100_000));
-        let Ok(serde_json::Value::Object(deep)) = json_parse(&deep) else { panic!("not read") };
+        let Ok((serde_json::Value::Object(deep), false)) = json_read(&deep) else { panic!("not read as cut") };
         assert!(deep["a"].is_array());
+        assert!(matches!(json_read(&format!("{}{}{}", "[".repeat(KEPT), "1", "]".repeat(KEPT))), Ok((_, true))));
+        assert!(matches!(
+            json_read(&format!("{}{}{}", "[".repeat(KEPT + 1), "1", "]".repeat(KEPT + 1))),
+            Ok((_, false))
+        ));
     }
 }

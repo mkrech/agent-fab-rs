@@ -49,7 +49,8 @@ const NOT_YET: [&str; 16] = [
     "call",
 ];
 
-fn failed(note: String, code: u8) -> Outcome {
+/// What the command says on stderr, and its exit code
+fn noted(note: String, code: u8) -> Outcome {
     Outcome { out: String::new(), notes: vec![note], code }
 }
 
@@ -59,11 +60,11 @@ pub fn command(rest: &[String], agent: Option<String>, from_env: Option<String>,
     let rest: Vec<&str> = rest.iter().map(String::as_str).filter(|a| *a != "--no-daemon").collect();
     let (command, args) = rest.split_first().map_or(("serve", &[][..]), |(c, args)| (*c, args));
     if args.len() > 1 {
-        return failed(format!("Too many arguments: {} (see agent-fab --help)", args.join(" ")), exit::USAGE);
+        return noted(format!("Too many arguments: {} (see agent-fab --help)", args.join(" ")), exit::USAGE);
     }
     let repo = match find_repo(args.first().copied()) {
         Ok(repo) => repo,
-        Err(why) => return failed(why, exit::FAILED),
+        Err(why) => return noted(why, exit::FAILED),
     };
     if command == "stop" {
         return stop(&repo);
@@ -71,14 +72,14 @@ pub fn command(rest: &[String], agent: Option<String>, from_env: Option<String>,
     // --agent, then AGENT_FAB_AGENT, then the repo's .board/config.json, then pi
     let config = match init::config_agent(Path::new(&repo)) {
         Ok(config) => config,
-        Err(why) => return failed(why, exit::USAGE),
+        Err(why) => return noted(why, exit::USAGE),
     };
     let chosen = [(agent, "--agent"), (from_env, "AGENT_FAB_AGENT"), (config, ".board/config.json")]
         .into_iter()
         .find_map(|(agent, from)| agent.map(|agent| (agent, from)));
     let known: Vec<&str> = AGENTS.iter().map(|a| a.id).collect();
     if let Some((agent, from)) = chosen.as_ref().filter(|(agent, _)| !known.contains(&agent.as_str())) {
-        return failed(format!("Unknown agent \"{agent}\" from {from} (available: {})", known.join(", ")), exit::USAGE);
+        return noted(format!("Unknown agent \"{agent}\" from {from} (available: {})", known.join(", ")), exit::USAGE);
     }
     let agent = chosen.map_or_else(|| known[0].to_string(), |(agent, _)| agent);
     serve(&repo, &agent, worktrees.as_deref())
@@ -186,7 +187,7 @@ fn serve(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build();
     match runtime {
         Ok(runtime) => runtime.block_on(daemon(repo, agent, worktrees)),
-        Err(why) => failed(why.to_string(), exit::FAILED),
+        Err(why) => noted(why.to_string(), exit::FAILED),
     }
 }
 
@@ -236,18 +237,17 @@ struct Board {
 async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
     let idle = idle();
     let board_dir = Path::new(repo).join(".board");
+    // before the lock is taken: agent-fab, which hears them once it listens, ends on one that comes sooner
+    let signals = [SignalKind::terminate(), SignalKind::interrupt(), SignalKind::hangup()].map(signal);
+    let [Ok(mut term), Ok(mut int), Ok(mut hup)] = signals else {
+        return noted("The daemon cannot hear signals".into(), exit::FAILED);
+    };
     exclude(repo, worktrees);
     let lock = match lock::acquire(&board_dir) {
         Ok(lock) => lock,
-        Err(why) => return failed(why, exit::FAILED),
+        Err(why) => return noted(why, exit::FAILED),
     };
     let runs = Runs::load(&board_dir, now_ms());
-    // before the socket is there: agent-fab, which hears them after, ends on one that comes sooner
-    let signals = [SignalKind::terminate(), SignalKind::interrupt(), SignalKind::hangup()].map(signal);
-    let [Ok(mut term), Ok(mut int), Ok(mut hup)] = signals else {
-        lock.release();
-        return failed("The daemon cannot hear signals".into(), exit::FAILED);
-    };
     let listened = socket_dir().and_then(|dir| {
         let path = socket_path(repo, &dir);
         listen(repo, &path).map(|listener| (path, listener))
@@ -256,7 +256,7 @@ async fn daemon(repo: &str, agent: &str, worktrees: Option<&str>) -> Outcome {
         Ok(listened) => listened,
         Err(why) => {
             lock.release();
-            return failed(why, exit::FAILED);
+            return noted(why, exit::FAILED);
         }
     };
     let name = Path::new(repo).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -398,25 +398,25 @@ fn stop(repo: &str) -> Outcome {
     let client = path.map(|path| Client::connect(&path));
     let mut client = match client {
         Ok(Ok(client)) => client,
-        Ok(Err(Error::NotListening)) => return failed(format!("No agent-fab daemon runs for {repo}."), exit::FAILED),
-        Ok(Err(why)) => return failed(why.to_string(), exit::FAILED),
-        Err(why) => return failed(why, exit::FAILED),
+        Ok(Err(Error::NotListening)) => return noted(format!("No agent-fab daemon runs for {repo}."), exit::FAILED),
+        Ok(Err(why)) => return noted(why.to_string(), exit::FAILED),
+        Err(why) => return noted(why, exit::FAILED),
     };
     let info = match client.request("hello") {
         Ok(info) => info,
-        Err(why) => return failed(why.to_string(), exit::FAILED),
+        Err(why) => return noted(why.to_string(), exit::FAILED),
     };
     if !node::truthy(info.get("daemon")) {
         let pid = js_string(info.get("pid"));
-        return failed(
+        return noted(
             format!("{repo} is open in a agent-fab board without a daemon (pid {pid}); quit it there."),
             exit::FAILED,
         );
     }
     if let Err(why) = client.request("shutdown") {
-        return failed(why.to_string(), exit::FAILED);
+        return noted(why.to_string(), exit::FAILED);
     }
     // it has stopped once it closes the connection
     while client.event().is_ok() {}
-    failed(format!("Stopped the agent-fab daemon for {repo}."), exit::OK)
+    noted(format!("Stopped the agent-fab daemon for {repo}."), exit::OK)
 }

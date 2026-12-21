@@ -73,11 +73,11 @@ pub fn own(args: &[String]) -> Option<Outcome> {
         let command = args.iter().find(|a| !a.starts_with('-'));
         return if command.is_some_and(|c| OWN.contains(&c.as_str())) { usage(why) } else { None };
     }
-    // serve and stop come after --no-daemon, too
+    // serve and stop come after --no-daemon, too; check and init only first, as agent-fab takes them
     let first = rest.first()?;
     let command = match first.as_str() {
         "check" | "init" => first,
-        _ => rest.iter().find(|a| *a != "--no-daemon").filter(|c| OWN.contains(&c.as_str()))?,
+        _ => rest.iter().find(|a| *a != "--no-daemon").filter(|c| matches!(c.as_str(), "serve" | "stop"))?,
     }
     .clone();
     let from_env = agent_from_env();
@@ -96,4 +96,31 @@ pub fn own(args: &[String]) -> Option<Outcome> {
         #[cfg(not(unix))]
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn words(text: &str) -> Vec<String> {
+        text.split(' ').map(String::from).collect()
+    }
+
+    #[test]
+    fn takes_check_and_init_only_first() {
+        // agent-fab takes these for its board with too many arguments, which clap answers here
+        for args in ["--no-daemon check x.dot", "--no-daemon init --yes .", "--no-daemon foo check"] {
+            assert!(own(&words(args)).is_none(), "{args}");
+        }
+        let checked = own(&words("check no-such.dot")).unwrap();
+        assert!(checked.notes[0].contains("no-such.dot"), "{:?}", checked.notes);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn takes_serve_and_stop_after_no_daemon() {
+        let served = own(&words("--no-daemon serve a b")).unwrap();
+        assert_eq!(served.notes, ["Too many arguments: a b (see agent-fab --help)"]);
+        assert_eq!(served.code, exit::USAGE);
+    }
 }

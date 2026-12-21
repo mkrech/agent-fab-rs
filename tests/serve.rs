@@ -29,9 +29,17 @@ fn hostname() -> String {
 
 /// The socket of a repo's board, as agent-fab names it
 fn socket_of(repo: &Path, dir: &Path) -> PathBuf {
-    let base = repo.file_name().unwrap().to_string_lossy();
-    let name: String =
-        base.chars().map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' }).take(24).collect();
+    let base = repo.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // one _ per UTF-16 unit, as agent-fab's regex replaces, and "repo" for a name of none
+    let name: String = base
+        .encode_utf16()
+        .map(|unit| match u8::try_from(unit).map(char::from) {
+            Ok(c) if c.is_ascii_alphanumeric() || "._-".contains(c) => c,
+            _ => '_',
+        })
+        .take(24)
+        .collect();
+    let name = if name.is_empty() { "repo".into() } else { name };
     let hash: String =
         Sha256::digest(repo.to_string_lossy().as_bytes()).iter().take(5).map(|b| format!("{b:02x}")).collect();
     dir.join(format!("{name}-{hash}.sock"))
@@ -156,6 +164,18 @@ fn ask(socket: &Path, text: &str, lines: usize) -> Vec<String> {
         .collect()
 }
 
+/// Waits until the daemon listens on its socket, or has ended, or 20 s are gone: whether it listens
+fn listening(child: &mut Child, socket: &Path) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while UnixStream::connect(socket).is_err() {
+        if Instant::now() > deadline || child.try_wait().unwrap().is_some() {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
 /// Its exit code, or the signal it ended by, as Node names it
 fn ended(child: &mut Child) -> Value {
     use std::os::unix::process::ExitStatusExt;
@@ -266,9 +286,7 @@ fn served(setup: &Value, requests: &[Value]) -> Value {
     let mut answers = vec![];
     let mut stop = None;
     if let Some(end) = setup["end"].as_str() {
-        while child.try_wait().unwrap().is_none() && UnixStream::connect(&place.socket).is_err() {
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        listening(&mut child, &place.socket);
         let wanted: Vec<&Value> = match &setup["requests"] {
             Value::Bool(true) => requests.iter().collect(),
             Value::Array(some) => some.iter().map(|i| &requests[i.as_u64().unwrap() as usize]).collect(),
@@ -353,11 +371,30 @@ fn does_what_agent_fab_does() {
 fn says_what_it_does_not_do_yet() {
     let place = place(&json!({}));
     let mut child = place.command(&["serve".into()], &place.cwd).stderr(Stdio::null()).spawn().unwrap();
-    while UnixStream::connect(&place.socket).is_err() {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    assert!(listening(&mut child, &place.socket), "serve did not listen: {}", ended(&mut child));
     let answer = ask(&place.socket, "{\"id\":1,\"method\":\"backlog\"}\n{\"id\":2,\"method\":\"shutdown\"}\n", 2);
     assert_eq!(answer[0], r#"{"id":1,"error":{"message":"backlog is not in agent-fab-rs yet"}}"#);
     assert_eq!(answer[1], r#"{"id":2,"result":true}"#);
     assert_eq!(ended(&mut child), json!(0));
+}
+
+#[test]
+fn leaves_alone_what_it_cannot_write_back_whole() {
+    // an empty board gets no .board/runs, as agent-fab makes it only to write a run
+    let empty = place(&json!({}));
+    let mut child = empty.command(&["serve".into()], &empty.cwd).stderr(Stdio::null()).spawn().unwrap();
+    assert!(listening(&mut child, &empty.socket), "serve did not listen: {}", ended(&mut child));
+    ask(&empty.socket, "{\"id\":1,\"method\":\"shutdown\"}\n", 1);
+    assert_eq!(ended(&mut child), json!(0));
+    assert!(!empty.root.join("app/.board/runs").exists());
+    // a run deeper than it reads is listed, and its file stays as it was
+    let deep = format!("{}1{}", "[".repeat(80), "]".repeat(80));
+    let run = format!(r#"{{"id":"cc0001","title":"deep","status":"running","history":[],"context":{{"a":{deep}}}}}"#);
+    let saved = place(&json!({ "files": { ".board/runs/cc0001.json": run } }));
+    let mut child = saved.command(&["serve".into()], &saved.cwd).stderr(Stdio::null()).spawn().unwrap();
+    assert!(listening(&mut child, &saved.socket), "serve did not listen: {}", ended(&mut child));
+    let answer = ask(&saved.socket, "{\"id\":1,\"method\":\"list\"}\n{\"id\":2,\"method\":\"shutdown\"}\n", 2);
+    assert!(answer[0].contains(r#""id":"cc0001""#) && answer[0].contains(r#""status":"interrupted""#), "{}", answer[0]);
+    assert_eq!(ended(&mut child), json!(0));
+    assert_eq!(std::fs::read_to_string(saved.root.join("app/.board/runs/cc0001.json")).unwrap(), run);
 }
