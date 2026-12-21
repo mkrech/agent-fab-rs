@@ -188,7 +188,15 @@ fn round_tenth(x: f64) -> f64 {
 
 /// The run as its journal has it now. kept: its stages before it went on where it stopped, which stay as the
 /// board has them, as agent-fab's runner keeps its history
-pub fn follow(state: &mut Map<String, Value>, journal: &Journal, shape: &Shape, kept: usize, now: f64) {
+/// asking: what the run asks the person now, and the stage that asks it
+pub fn follow(
+    state: &mut Map<String, Value>,
+    journal: &Journal,
+    shape: &Shape,
+    kept: usize,
+    asking: Option<(&Value, usize)>,
+    now: f64,
+) {
     let mut visits: IndexMap<String, u32> = IndexMap::new();
     let mut verify = state.get("verifyStarted").and_then(Value::as_bool).unwrap_or(false);
     let before = state.get("history").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -249,7 +257,24 @@ pub fn follow(state: &mut Map<String, Value>, journal: &Journal, shape: &Shape, 
         }
         history.push(record);
     }
+    // a run waits while it asks, and so does the stage that asks: ask in agent-fab's runner.ts
+    if let Some((_, at)) = asking
+        && let Some(Value::Object(stage)) = history.get_mut(at)
+    {
+        stage.insert("status".into(), "waiting".into());
+    }
     state.insert("history".into(), Value::Array(history));
+    match asking {
+        Some((pending, _)) => {
+            state.insert("pending".into(), pending.clone());
+            state.insert("status".into(), "waiting".into());
+        }
+        None => {
+            if state.shift_remove("pending").is_some() || state.get("status").is_some_and(|s| s == "waiting") {
+                state.insert("status".into(), "running".into());
+            }
+        }
+    }
     let visits: Map<String, Value> = visits.into_iter().map(|(node, n)| (node, json!(n))).collect();
     state.insert("visits".into(), Value::Object(visits));
     // the run's context, beside what the board gave it at the start; a key it dropped goes, and comes

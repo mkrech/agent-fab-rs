@@ -40,10 +40,9 @@ const PUSH_INTERVAL_MS: u64 = 250;
 /// How long the runs may take to end when the daemon stops
 const END_WAIT: Duration = Duration::from_secs(30);
 /// What agent-fab's daemon does, and this one does not do yet
-const NOT_YET: [&str; 14] = [
+const NOT_YET: [&str; 13] = [
     "backlog",
     "create_ticket",
-    "answer",
     "auto_list",
     "auto_preview",
     "auto_start",
@@ -547,6 +546,10 @@ impl Board {
                     Some(details) => vec![json!({ "id": id, "result": details })],
                     None => error(format!("Run {run} not found")),
                 },
+            },
+            Some("answer") => match calls::answer(self, params) {
+                Ok(result) => vec![json!({ "id": id, "result": result })],
+                Err(why) => error(why),
             },
             Some("shutdown") => return (vec![json!({ "id": id, "result": true })], true),
             Some(method) if NOT_YET.contains(&method) => error(format!("{method} is not in agent-fab-rs yet")),

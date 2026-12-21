@@ -2,6 +2,7 @@
 //! workflow; worktree, commits, pi and isolation are from here.
 
 pub mod backlog;
+mod gate;
 mod isolation;
 pub mod journal;
 mod login;
@@ -132,6 +133,7 @@ pub fn run(
         pi,
         sessions,
         ways: ways(&graph),
+        edges: edges(&graph),
         source: workflow.source.clone(),
         extras,
         started: std::time::Instant::now(),
@@ -140,6 +142,7 @@ pub fn run(
         stop: Default::default(),
         resumed_at: None,
         steering: Default::default(),
+        question: Default::default(),
         watcher: None,
     };
     let ended = follow(graph, run, place, login, &dir);
@@ -338,7 +341,8 @@ fn worktrees(repo: &Repo) -> Result<PathBuf, String> {
 }
 
 fn engine() -> Runtime {
-    Runtime::standard().frontend(frontend_attractor::Attractor::new()).step(StageStep).step(CommandStep).step(AgentStep)
+    let runtime = Runtime::standard().frontend(frontend_attractor::Attractor::new());
+    runtime.step(StageStep).step(CommandStep).step(AgentStep).step(gate::HumanStep)
 }
 
 /// A workflow as Petri runs it, and what this program does beyond that
@@ -390,6 +394,27 @@ fn ways(graph: &Graph) -> HashMap<String, (Vec<String>, Vec<String>)> {
         (text("label"), nodes)
     };
     graph.nodes.iter().map(|node| (node.name.to_string(), of(&node.meta))).collect()
+}
+
+/// By node: its edges, in the workflow's order, with the weight that Petri gave each: in the order of the
+/// workflow's
+fn edges(graph: &Graph) -> HashMap<String, Vec<steps::Way>> {
+    let of = |node: &runtime::ir::Node| {
+        let edges = node.meta["edges"].as_object().into_iter().flatten();
+        let mut edges: Vec<(u32, &Value)> = edges.filter_map(|(id, edge)| Some((id.parse().ok()?, edge))).collect();
+        edges.sort_by_key(|(id, _)| *id);
+        let arms = node.routing.groups.iter().flat_map(|group| &group.arms);
+        let weights: HashMap<u64, u32> = arms.map(|arm| (u64::from(arm.id.raw()), arm.weight)).collect();
+        let text = |edge: &Value, key: &str| edge[key].as_str().unwrap_or_default().to_string();
+        let way = |(id, edge): (u32, &Value)| steps::Way {
+            to: text(edge, "to"),
+            label: text(edge, "label"),
+            conditioned: edge.get("condition").is_some_and(|c| !c.is_null()),
+            weight: weights.get(&u64::from(id)).copied().unwrap_or_default(),
+        };
+        edges.into_iter().map(way).collect()
+    };
+    graph.nodes.iter().map(|node| (node.name.to_string(), of(node))).collect()
 }
 
 pub struct Ended {
@@ -586,6 +611,7 @@ pub fn in_daemon(
         pi,
         sessions,
         ways: ways(&plan.graph),
+        edges: edges(&plan.graph),
         source: plan.workflow.source.clone(),
         extras: plan.extras,
         started: std::time::Instant::now(),
@@ -594,6 +620,7 @@ pub fn in_daemon(
         stop: Default::default(),
         resumed_at,
         steering: Default::default(),
+        question: Default::default(),
         watcher: Some(watcher),
     });
     let driving = run.clone();
@@ -714,7 +741,7 @@ mod tests {
 
     #[test]
     fn refuses_nodes_it_cannot_run() {
-        for node in ["shape=hexagon, label=\"Ask\"", "shape=tab, prompt=\"Just say it\""] {
+        for node in ["shape=tab, prompt=\"Just say it\"", "shape=insulator, duration=\"1s\""] {
             let text = format!(
                 "digraph W {{\n  graph [goal=\"{{{{ inputs.ticket }}}}\"]\n  exit [shape=Msquare]\n  a [{node}]\n  \
                  start -> a -> exit\n}}\n"

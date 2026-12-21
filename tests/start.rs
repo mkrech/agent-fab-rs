@@ -179,15 +179,19 @@ fn until(place: &Place, id: &str, node: Option<&str>, status: Option<&str>) {
     for tries in 0.. {
         let list = ask(&place.socket, &json!({ "id": 2, "method": "list" }));
         let run = list["result"].as_array().unwrap().iter().find(|r| r["id"] == id).cloned();
+        // one that waits for an answer runs on
         let there = run.is_some_and(|run| match (node, status) {
             (Some(node), _) => run["node"] == node && run["status"] == "running",
             (None, Some(status)) => run["status"] == status,
-            (None, None) => run["status"] != "running",
+            (None, None) => run["status"] != "running" && run["status"] != "waiting",
         });
         if there {
             break;
         }
-        assert!(tries < 600, "run {id} did not get to {node:?} / {status:?}: {list}");
+        if tries >= 600 {
+            let run = ask(&place.socket, &json!({ "id": 3, "method": "run", "params": { "run": id } }));
+            panic!("run {id} did not get to {node:?} / {status:?}: {list}\n{run}");
+        }
         std::thread::sleep(Duration::from_millis(100));
     }
     // until pi has been asked, or what the board notes of an ended run, its diff and base, is there
@@ -214,9 +218,39 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
         if node.is_some() || status.is_some() {
             until(&place, &ids[0], node, status);
         }
+        // the question the run asks now
+        let asked = || {
+            let run = ask(&place.socket, &json!({ "id": 5, "method": "run", "params": { "run": ids[0] } }));
+            run["result"]["run"]["pending"]["id"].clone()
+        };
+        if step["look"] == true {
+            calls.push(ask(&place.socket, &json!({ "id": 5, "method": "run", "params": { "run": ids[0] } })));
+        }
+        if let Some(Value::Object(answer)) = step.get("answer") {
+            // run: null for none
+            let mut params = json!({ "run": ids[0] });
+            for (key, value) in answer {
+                params[key] = value.clone();
+            }
+            if params["run"].is_null() {
+                params.as_object_mut().unwrap().shift_remove("run");
+            }
+            if params["question"] == "<question>" {
+                params["question"] = asked();
+            }
+            calls.push(ask(&place.socket, &json!({ "id": 6, "method": "answer", "params": params })));
+        }
         if let Some(name) = step["call"].as_str() {
+            let question = asked();
             let given = step["args"].as_array().cloned().unwrap_or_else(|| vec![json!("<run>")]);
-            let args: Vec<Value> = given.into_iter().map(|a| if a == "<run>" { json!(ids[0]) } else { a }).collect();
+            let args: Vec<Value> = given
+                .into_iter()
+                .map(|a| match a.as_str() {
+                    Some("<run>") => json!(ids[0]),
+                    Some("<question>") => question.clone(),
+                    _ => a,
+                })
+                .collect();
             let params = json!({ "name": name, "args": args });
             calls.push(ask(&place.socket, &json!({ "id": 4, "method": "call", "params": params })));
         }
@@ -266,7 +300,8 @@ fn started(setup: &Value, scenarios: &Value) -> Value {
             let text = std::fs::read_to_string(place.root.join("pi").join(name)).unwrap_or_default();
             text.lines().filter(|l| !l.is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
         };
-        result["pi"] = json!({ "told": lines("told.jsonl"), "steered": lines("steered.jsonl") });
+        let (told, steered, dialogs) = (lines("told.jsonl"), lines("steered.jsonl"), lines("dialogs.jsonl"));
+        result["pi"] = json!({ "told": told, "steered": steered, "dialogs": dialogs });
     }
     let mut result = normal(&result, &place.root.to_string_lossy(), &ids, None);
     // by their ids, which are random
@@ -298,6 +333,7 @@ fn normal(value: &Value, root: &str, ids: &[String], key: Option<&str>) -> Value
         (Value::Number(_), Some(key)) if TIMES.contains(&key) => json!("<time>"),
         (Value::Number(_), Some(key)) if DURATIONS.contains(&key) => json!("<ms>"),
         (Value::String(_), Some("commit")) => json!("<commit>"),
+        (Value::String(t), _) if uuid(t) => json!("<uuid>"),
         (Value::String(t), _) => json!(text(t)),
         (Value::Array(items), _) => Value::Array(items.iter().map(|v| normal(v, root, ids, None)).collect()),
         (Value::Object(fields), _) => {
@@ -305,6 +341,16 @@ fn normal(value: &Value, root: &str, ids: &[String], key: Option<&str>) -> Value
         }
         (other, _) => other.clone(),
     }
+}
+
+/// Whether it is a random UUID, as randomUUID gives it
+fn uuid(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    let hex = |p: &str| p.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+    parts.iter().map(|p| p.len()).eq([8, 4, 4, 4, 12])
+        && parts.iter().all(|p| hex(p))
+        && parts[2].starts_with('4')
+        && parts[3].starts_with(['8', '9', 'a', 'b'])
 }
 
 /// The places where two values differ, with their paths

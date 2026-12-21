@@ -9,7 +9,7 @@ use runtime::executor::{
 use runtime::ir::LogStream;
 use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::time::{Instant, timeout_at};
 
 use super::journal::last;
@@ -38,6 +38,14 @@ pub struct Pi {
     pub steered: bool,
     /// The tokens and the cost of its session so far, as it said after the last prompt
     pub stats: Option<(f64, f64)>,
+    /// Whether its dialogs go to the one who reads them, while it works on a prompt
+    asking: bool,
+}
+
+/// A dialog of one of pi's extensions, and where its answer goes: pi's id of it, and what pi gets
+pub struct Dialog {
+    pub request: Value,
+    pub reply: UnboundedSender<(Value, Value)>,
 }
 
 #[derive(Debug)]
@@ -85,6 +93,7 @@ impl Pi {
             steer: None,
             steered: false,
             stats: None,
+            asking: false,
         };
         match pi.request(json!({ "type": "get_state" })).await {
             Ok(state) => pi.file = state["sessionFile"].as_str().map(String::from),
@@ -123,7 +132,8 @@ impl Pi {
         timeout_at(*until, self.lines.recv()).await.ok().flatten()
     }
 
-    /// The next thing pi says. There is nobody to ask in a run without a board: its questions get a no
+    /// The next thing pi says. Its dialogs come too while it works on a prompt that someone can answer; else
+    /// they get a no
     async fn next(&mut self) -> Result<Value, String> {
         while let Some(line) = self.line().await {
             if line.stream == LogStream::Stderr {
@@ -133,7 +143,7 @@ impl Pi {
             // half a character at the end of a text is no reason to miss an answer
             let Some(said) = parse(line.line.as_bytes()) else { continue };
             let asks = matches!(said["method"].as_str(), Some("select" | "confirm" | "input" | "editor"));
-            if said["type"] != "extension_ui_request" {
+            if said["type"] != "extension_ui_request" || (asks && self.asking) {
                 return Ok(said);
             } else if asks {
                 let no = json!({ "type": "extension_ui_response", "id": said["id"], "cancelled": true });
@@ -173,7 +183,27 @@ impl Pi {
     }
 
     /// What pi answers in the end. After one that was dropped, abort comes first
-    pub async fn prompt(&mut self, text: &str, orders: &mut UnboundedReceiver<Order>) -> Result<String, Failure> {
+    /// dialogs: where pi's dialogs go meanwhile, if someone can answer them
+    pub async fn prompt(
+        &mut self,
+        text: &str,
+        orders: &mut UnboundedReceiver<Order>,
+        dialogs: Option<&UnboundedSender<Dialog>>,
+    ) -> Result<String, Failure> {
+        self.asking = dialogs.is_some();
+        let said = self.prompting(text, orders, dialogs).await;
+        self.asking = false;
+        said
+    }
+
+    async fn prompting(
+        &mut self,
+        text: &str,
+        orders: &mut UnboundedReceiver<Order>,
+        dialogs: Option<&UnboundedSender<Dialog>>,
+    ) -> Result<String, Failure> {
+        // pi's dialogs, once they are answered
+        let (answered, mut answers) = unbounded_channel::<(Value, Value)>();
         // what came after the last answer does not belong to this one
         while let Ok(line) = self.lines.try_recv() {
             if line.stream == LogStream::Stderr {
@@ -199,6 +229,14 @@ impl Pi {
                     self.steered = true;
                     continue;
                 }
+                Some((id, payload)) = answers.recv() => {
+                    let mut reply = json!({ "type": "extension_ui_response", "id": id });
+                    for (key, value) in payload.as_object().into_iter().flatten() {
+                        reply[key] = value.clone();
+                    }
+                    self.send(&reply).await?;
+                    continue;
+                }
                 order = orders.recv(), if open => {
                     match order {
                         Some(Order { kind, message, reply }) => {
@@ -210,6 +248,12 @@ impl Pi {
                     continue;
                 }
             };
+            if said["type"] == "extension_ui_request" {
+                if let Some(dialogs) = dialogs {
+                    let _ = dialogs.send(Dialog { request: said, reply: answered.clone() });
+                }
+                continue;
+            }
             let answered = said["type"] == "response";
             if let Some(reply) = said["id"].as_str().filter(|_| answered).and_then(|id| asked.remove(id)) {
                 let why = || said["error"].as_str().map_or_else(|| "steer failed".to_string(), String::from);
@@ -235,6 +279,8 @@ impl Pi {
                 _ => {}
             }
         }
+        // what pi asks from here on gets a no, as nobody waits for it any more
+        self.asking = false;
         // pi had them, its answer comes no more
         for (_, reply) in asked {
             let _ = reply.send(Ok(true));
@@ -271,6 +317,8 @@ impl Pi {
 
     /// Stops the prompt that runs; false if pi does not react, and then it is of no more use
     pub async fn abort(&mut self) -> bool {
+        // a prompt that was dropped left it set
+        self.asking = false;
         self.requests += 1;
         let id = format!("b{}", self.requests);
         let stopped = async {

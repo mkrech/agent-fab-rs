@@ -128,12 +128,13 @@ async function stop({ env, app }, daemon) {
   return code;
 }
 
-/** Until the run is at this node, or has this status; for a minute at most */
+/** Until the run is at this node, or has this status; for a minute at most. One that waits for an answer runs on */
 async function until(socket, id, { node, status }) {
   for (let i = 0; ; i++) {
     const [line] = await ask(socket, `${JSON.stringify({ id: 2, method: "list" })}\n`, 1);
     const run = JSON.parse(line).result.find((r) => r.id === id);
-    if (run && (node ? run.node === node && run.status === "running" : status ? run.status === status : run.status !== "running")) break;
+    const going = (s) => s === "running" || s === "waiting";
+    if (run && (node ? run.node === node && run.status === "running" : status ? run.status === status : !going(run.status))) break;
     if (i === 600) throw new Error(`run ${id} did not get to ${node ?? status ?? "its end"}: ${JSON.stringify(run)}`);
     await delay(100);
   }
@@ -159,8 +160,26 @@ for (const setup of setups) {
   let stderr = "";
   for (const step of setup.steps ?? []) {
     if (step.node || step.status) await until(socket, ids[0], step);
+    // the question the run asks now
+    const asked = async () => {
+      const [line] = await ask(socket, `${JSON.stringify({ id: 5, method: "run", params: { run: ids[0] } })}\n`, 1);
+      return JSON.parse(line).result?.run?.pending?.id;
+    };
+    if (step.look) {
+      const [line] = await ask(socket, `${JSON.stringify({ id: 5, method: "run", params: { run: ids[0] } })}\n`, 1);
+      calls.push(JSON.parse(line));
+    }
+    if (step.answer) {
+      // run: null for none
+      const params = { run: ids[0], ...step.answer };
+      if (params.run === null) delete params.run;
+      if (params.question === "<question>") params.question = await asked();
+      const [line] = await ask(socket, `${JSON.stringify({ id: 6, method: "answer", params })}\n`, 1);
+      calls.push(JSON.parse(line));
+    }
     if (step.call) {
-      const args = (step.args ?? ["<run>"]).map((a) => (a === "<run>" ? ids[0] : a));
+      const question = await asked();
+      const args = (step.args ?? ["<run>"]).map((a) => (a === "<run>" ? ids[0] : a === "<question>" ? question : a));
       const [line] = await ask(socket, `${JSON.stringify({ id: 4, method: "call", params: { name: step.call, args } })}\n`, 1);
       calls.push(JSON.parse(line));
     }
@@ -187,7 +206,7 @@ for (const setup of setups) {
   );
   // what pi was told, and told while it worked
   const lines = (name) => (existsSync(join(root, "pi", name)) ? readFileSync(join(root, "pi", name), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
-  const pi = setup.steps ? { pi: { told: lines("told.jsonl"), steered: lines("steered.jsonl") } } : {};
+  const pi = setup.steps ? { pi: { told: lines("told.jsonl"), steered: lines("steered.jsonl"), dialogs: lines("dialogs.jsonl") } } : {};
   results.push({ name: setup.name, code, answers, ...(setup.steps ? { calls } : {}), details, saved, commits, ...pi, ids, root, stderr });
   console.log(`${setup.name}: ${answers.map((a) => a.error?.message ?? a.result.run.status).join(", ")} ${details.map((d) => d.result?.run?.status ?? d.error?.message).join(", ")}`);
   for (let i = 0; ; i++) {
@@ -215,6 +234,7 @@ export function normal({ root, ids, stderr, ...result }) {
     if (TIMES.has(key) && typeof v === "number") return "<time>";
     if (DURATIONS.has(key) && typeof v === "number") return "<ms>";
     if (key === "commit" && typeof v === "string") return "<commit>";
+    if (typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v)) return "<uuid>";
     if (typeof v === "string") return text(v);
     if (Array.isArray(v)) return v.map((x) => value(x));
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [text(k), value(x, k)]));

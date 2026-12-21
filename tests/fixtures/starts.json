@@ -309,6 +309,422 @@
         "f/02",
         "f/03"
       ]
+    },
+    {
+      "name": "answers a gate by choice, with a note, by free text and on the board, and refuses wrong answers",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** gate\n\n- [ ] works\n",
+        ".board/workflows/gate.dot": "digraph Gate {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build  [shape=parallelogram, label=\"Build\", script=\"echo built it\"]\n    review [shape=hexagon, label=\"Ship it?\"]\n    redo   [shape=parallelogram, label=\"Redo\", script=\"echo again\"]\n    other  [shape=parallelogram, label=\"Other\", script=\"echo other\"]\n    last   [shape=hexagon, label=\"Really?\"]\n\n    start -> build -> review\n    review -> exit  [label=\"[A] Approve\"]\n    review -> redo  [label=\"R) Redo\"]\n    review -> other [label=\"Stop\"]\n    review -> other [freeform=true]\n    review -> exit  [condition=\"outcome=failed\"]\n    redo -> review\n    other -> last\n    last -> exit [label=\"Yes\"]\n    last -> exit [label=\"No\"]\n}\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "run": null
+          }
+        },
+        {
+          "answer": {
+            "run": "nope"
+          }
+        },
+        {
+          "answer": {}
+        },
+        {
+          "answer": {
+            "choice": "Z"
+          }
+        },
+        {
+          "answer": {
+            "choice": "a",
+            "question": "old"
+          }
+        },
+        {
+          "answer": {
+            "choice": "a",
+            "question": 5
+          }
+        },
+        {
+          "call": "canSteer"
+        },
+        {
+          "answer": {
+            "choice": "r",
+            "text": " more tests ",
+            "question": "<question>"
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "text": "go another way"
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "text": "maybe"
+          }
+        },
+        {
+          "call": "answer",
+          "args": [
+            "nope",
+            {
+              "value": "Yes"
+            }
+          ]
+        },
+        {
+          "call": "answer",
+          "args": [
+            "<run>",
+            {
+              "text": "no"
+            }
+          ]
+        },
+        {
+          "status": "succeeded"
+        },
+        {
+          "answer": {
+            "choice": "yes"
+          }
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "goes on with a gate's default when the time is up",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** timed\n\n- [ ] works\n",
+        ".board/workflows/timed.dot": "digraph Timed {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    wait [shape=hexagon, label=\"Wait\", timeout=\"1s\", human.default_choice=\"done\"]\n    done [shape=parallelogram, label=\"Done\", script=\"echo done\"]\n\n    start -> wait\n    wait -> done [label=\"[D] Done\"]\n    wait -> exit [label=\"Stop\"]\n    done -> exit\n}\n"
+      },
+      "answers": [],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "fails a gate whose time is up without a default",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** timed\n\n- [ ] works\n",
+        ".board/workflows/timed.dot": "digraph Timed {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    wait [shape=hexagon, label=\"Wait\", timeout=\"1s\"]\n    done [shape=parallelogram, label=\"Done\", script=\"echo done\"]\n\n    start -> wait\n    wait -> done [label=\"[D] Done\"]\n    wait -> exit [label=\"Stop\"]\n    done -> exit\n}\n"
+      },
+      "answers": [],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "cancels a run that waits at a gate",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** gate\n\n- [ ] works\n",
+        ".board/workflows/gate.dot": "digraph Gate {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build  [shape=parallelogram, label=\"Build\", script=\"echo built it\"]\n    review [shape=hexagon, label=\"Ship it?\"]\n    redo   [shape=parallelogram, label=\"Redo\", script=\"echo again\"]\n    other  [shape=parallelogram, label=\"Other\", script=\"echo other\"]\n    last   [shape=hexagon, label=\"Really?\"]\n\n    start -> build -> review\n    review -> exit  [label=\"[A] Approve\"]\n    review -> redo  [label=\"R) Redo\"]\n    review -> other [label=\"Stop\"]\n    review -> other [freeform=true]\n    review -> exit  [condition=\"outcome=failed\"]\n    redo -> review\n    other -> last\n    last -> exit [label=\"Yes\"]\n    last -> exit [label=\"No\"]\n}\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "cancel"
+        },
+        {
+          "status": "cancelled"
+        },
+        {
+          "answer": {
+            "choice": "a"
+          }
+        },
+        {
+          "call": "answer",
+          "args": [
+            "<run>",
+            {
+              "value": "[A] Approve"
+            }
+          ]
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "asks again at a gate after the daemon stopped there",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** gate\n\n- [ ] works\n",
+        ".board/workflows/gate.dot": "digraph Gate {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build  [shape=parallelogram, label=\"Build\", script=\"echo built it\"]\n    review [shape=hexagon, label=\"Ship it?\"]\n    redo   [shape=parallelogram, label=\"Redo\", script=\"echo again\"]\n    other  [shape=parallelogram, label=\"Other\", script=\"echo other\"]\n    last   [shape=hexagon, label=\"Really?\"]\n\n    start -> build -> review\n    review -> exit  [label=\"[A] Approve\"]\n    review -> redo  [label=\"R) Redo\"]\n    review -> other [label=\"Stop\"]\n    review -> other [freeform=true]\n    review -> exit  [condition=\"outcome=failed\"]\n    redo -> review\n    other -> last\n    last -> exit [label=\"Yes\"]\n    last -> exit [label=\"No\"]\n}\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "restart": true
+        },
+        {
+          "call": "resumeBlocker"
+        },
+        {
+          "call": "resume"
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "choice": "A"
+          }
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "shows the dialogs of pi's extensions as questions",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** quick-ticket\n\n- [ ] works\n",
+        ".board/check.sh": "grep -q right calc.txt\n"
+      },
+      "answers": [
+        {
+          "do": "echo right > calc.txt",
+          "say": "built it",
+          "ask": [
+            {
+              "method": "select",
+              "title": "Which one?",
+              "options": [
+                "small",
+                "big"
+              ]
+            },
+            {
+              "method": "confirm",
+              "title": "Sure?",
+              "message": "It changes calc.txt"
+            },
+            {
+              "method": "input",
+              "title": "Name",
+              "placeholder": "a name"
+            },
+            {
+              "method": "editor",
+              "title": "Edit it",
+              "prefill": "first draft",
+              "message": ""
+            },
+            {
+              "method": "select",
+              "options": [
+                "x"
+              ]
+            },
+            {
+              "method": "confirm",
+              "title": "Again?"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "choice": "BIG"
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "choice": "y"
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "answer": {
+            "choice": "y"
+          }
+        },
+        {
+          "answer": {
+            "text": " Ann "
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "text": "second draft"
+          }
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "call": "answer",
+          "args": [
+            "<run>",
+            {
+              "cancelled": true
+            }
+          ]
+        },
+        {
+          "status": "waiting"
+        },
+        {
+          "call": "answer",
+          "args": [
+            "<run>",
+            {
+              "confirmed": true
+            }
+          ]
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "lets an agent wait for its dialog beyond its time limit, and routes by a label with its shortcut",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** labels\n\n- [ ] works\n",
+        ".board/workflows/labels.dot": "digraph Labels {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    decide [label=\"Decide\", timeout=\"1s\", prompt=\"Decide on {{ inputs.ticket }}\"]\n    yes    [shape=parallelogram, label=\"Yes\", script=\"echo yes\"]\n    no     [shape=parallelogram, label=\"No\", script=\"echo no\"]\n\n    start -> decide\n    decide -> yes [condition=\"preferred_label=\\\"[A] Approve\\\"\"]\n    decide -> no  [label=\"[A] Approve\"]\n    decide -> no  [label=\"[R] Reject\"]\n    yes -> exit\n    no -> exit\n}\n"
+      },
+      "answers": [
+        {
+          "say": "{\"preferred_next_label\": \"[A] Approve\"}",
+          "ask": [
+            {
+              "method": "confirm",
+              "title": "Go on?"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "choice": "y"
+          }
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "routes a label with a shortcut by the weight of its edges, then by the smallest target",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** weights\n\n- [ ] works\n",
+        ".board/workflows/weights.dot": "digraph Weights {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    decide [label=\"Decide\", prompt=\"Decide on {{ inputs.ticket }}\"]\n    low    [shape=parallelogram, label=\"Low\", script=\"echo low\"]\n    mid    [shape=parallelogram, label=\"Mid\", script=\"echo mid\"]\n    high   [shape=parallelogram, label=\"High\", script=\"echo high\"]\n\n    start -> decide\n    decide -> low  [label=\"[B] Build\"]\n    decide -> mid  [label=\"[B] Build\", weight=2]\n    decide -> high [label=\"B) build\", weight=2]\n    low -> exit\n    mid -> exit\n    high -> exit\n}\n"
+      },
+      "answers": [
+        {
+          "say": "{\"preferred_next_label\": \"[B] Build\"}"
+        }
+      ],
+      "steps": [],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "takes a time limit of 0 as none, for a command and a gate",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** zero\n\n- [ ] works\n",
+        ".board/workflows/zero.dot": "digraph Zero {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    build [shape=parallelogram, label=\"Build\", timeout=\"0s\", script=\"sleep 0.2; echo built\"]\n    ask   [shape=hexagon, label=\"Ship it?\", timeout=\"0s\"]\n\n    start -> build -> ask\n    ask -> exit [label=\"[Y] Yes\"]\n}\n"
+      },
+      "answers": [],
+      "steps": [
+        {
+          "status": "waiting"
+        },
+        {
+          "look": true
+        },
+        {
+          "answer": {
+            "choice": "y"
+          }
+        }
+      ],
+      "start": [
+        "calc/01"
+      ]
+    },
+    {
+      "name": "refuses a gate whose edges all have a condition",
+      "files": {
+        ".scratch/calc/issues/01-add.md": "# 01: Add two numbers\n\n**Status:** ready-for-agent\n**Workflow:** only\n\n- [ ] works\n",
+        ".board/workflows/only.dot": "digraph Only {\n    graph [goal=\"Do {{ inputs.ticket }}\"]\n\n    start [shape=Mdiamond, label=\"Start\"]\n    exit  [shape=Msquare, label=\"Exit\"]\n\n    ask  [shape=hexagon, label=\"Which way?\"]\n    done [shape=parallelogram, label=\"Done\", script=\"echo done\"]\n\n    start -> ask\n    ask -> done [label=\"Fine\", condition=\"context.fine=yes\"]\n    ask -> exit [condition=\"outcome=failed\"]\n    done -> exit\n}\n"
+      },
+      "answers": [],
+      "start": [
+        "calc/01"
+      ]
     }
   ]
 }

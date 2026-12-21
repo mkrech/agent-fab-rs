@@ -111,15 +111,23 @@ fn best<'a>(edges: impl Iterator<Item = &'a Edge>) -> Option<&'a Edge> {
 
 /// Whether two labels are the same to agent-fab: without a shortcut such as [A], A) or A -, whatever the case
 pub fn same_label(a: &str, b: &str) -> bool {
+    shortcut(a).1.to_lowercase() == shortcut(b).1.to_lowercase()
+}
+
+/// The shortcut of a label, such as A of [A], A) or A -, in capitals, and its text without it: parseAccelerator
+/// in agent-fab's src/workflow/human.ts
+pub fn shortcut(label: &str) -> (Option<String>, String) {
     static SHORTCUT: LazyLock<[Regex; 3]> = LazyLock::new(|| {
-        [r"^\[(\w)\]\s*(.*)$", r"^(\w)\)\s*(.*)$", r"^(\w)\s+-\s+(.*)$"].map(|re| Regex::new(re).unwrap())
+        // \w of JavaScript: ASCII only, where \s is not
+        [r"^\[([0-9A-Za-z_])\]\s*(.*)$", r"^([0-9A-Za-z_])\)\s*(.*)$", r"^([0-9A-Za-z_])\s+-\s+(.*)$"]
+            .map(|re| Regex::new(re).unwrap())
     });
-    let plain = |label: &str| {
-        let label = label.trim();
-        let text = SHORTCUT.iter().find_map(|re| Some(re.captures(label)?.get(2)?.as_str().trim().to_string()));
-        text.unwrap_or_else(|| label.into()).to_lowercase()
-    };
-    plain(a) == plain(b)
+    let label = label.trim();
+    let found = SHORTCUT.iter().find_map(|re| {
+        let found = re.captures(label)?;
+        Some((found.get(1)?.as_str().to_uppercase(), found.get(2)?.as_str().trim().to_string()))
+    });
+    found.map_or_else(|| (None, label.into()), |(key, text)| (Some(key), text))
 }
 
 pub fn select_next(
@@ -244,5 +252,18 @@ mod tests {
         assert_eq!(chosen(&exits, "failed", None, json!({})), (None, "on_failure=exit".into()));
         assert_eq!(number(" 1e3 "), Some(1000.0));
         assert_eq!(number("inf"), None);
+    }
+
+    #[test]
+    fn finds_a_shortcut_of_ascii_only() {
+        // as agent-fab's parseAccelerator gives them
+        let found = |label: &str| shortcut(label);
+        assert_eq!(found("[Ä] Weiter"), (None, "[Ä] Weiter".into()));
+        assert_eq!(found("Ü) Nein"), (None, "Ü) Nein".into()));
+        assert_eq!(found("é - Oui"), (None, "é - Oui".into()));
+        assert_eq!(found("[a] ok"), (Some("A".into()), "ok".into()));
+        assert_eq!(found("b) Yes"), (Some("B".into()), "Yes".into()));
+        assert_eq!(found("[x]\u{a0}Go"), (Some("X".into()), "Go".into()));
+        assert!(!same_label("[Ä] Weiter", "Weiter"));
     }
 }
